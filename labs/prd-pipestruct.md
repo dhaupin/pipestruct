@@ -162,6 +162,55 @@ Slow dropping is the good answer to the ban problem, because it spreads a burst 
 
 One rule cuts across all four: **a mutation is never dropped, only merged, deferred, or refused by name.** Silently losing a write is the one failure a transport must not have, because the caller has no way to find out it happened.
 
+### 4.9 The adapters: fam, connector, srv
+
+Completely flexible means the rendering is an adapter rather than a code path. Three kinds, and the third is what keeps the invariant while the first two make it useful.
+
+| adapter kind | speaks | dials | example |
+|---|---|---|---|
+| fam | a sibling's contract, in-process | no | a govstruct render, a railyard verb table |
+| connector | a host's connector contract, over a CLI or an API client | only if the connector does | vant's `lib/remote.js` provider, railyard's `cli` and `github` |
+| srv | an out-of-process worker over NDJSON stdio | no, stdio is not a socket | crashtest's `wordpress: { wpRoot }` spike, vant's `*-srv` connectors |
+
+The srv adapter is the one that matters, because it is how the layer stays flexible without opening a socket. A Python, Rust, Julia or PHP transport can be a worker that reads JSON lines on stdin and writes them on stdout, which is the pattern crashtest already uses for its WordPress spike and vant already uses for its sidecar connectors. So the zero-socket invariant was never a limit on languages or processes. It is a limit on dialing.
+
+The fam adapter is the mirror of section 7.1. It speaks a sibling's contract without importing the sibling's package, because a contract is text and an adapter to text is not a dependency. That is what lets pipestruct route to govstruct or railyard while still sitting above them.
+
+### 4.10 Delegated transparency
+
+A consumer delegates the credential and gets transparency back. The family already runs this axis twice: the mounts registry has three tiers, `public` ships upstream, `private` is ecosystem internal, `local` never pushes; and the branch slate has a permanent integration branch, a promotion branch, and a free-bird dev branch. pipestruct uses the same axis for disclosure, and the tier is a property of the pipe instance rather than of the host.
+
+| tier | the definition | the trace | the receipts | upstream |
+|---|---|---|---|---|
+| `public` | publishable | publishable | publishable | yes |
+| `private` | ecosystem only | ecosystem only | the consumer's | yes |
+| `local` | never leaves the machine | local only | local only | no |
+| `staging` | publishable | publishable | publishable | no, virtual rendering only |
+
+`staging` earns its place because it is the tier where the transparency promise and the safety invariant are the same fact. A `staging` pipe runs against the virtual rendering and cannot dial, so its receipts are safe to publish by construction. That makes it the right default for a consumer who wants to prove behavior before trusting a credential to it, and it is the tier a CI gate should run in.
+
+Two rules keep the tiers honest. A tier is never widened silently: `local` to `private` to `public` is a reviewed act with a receipt, the same way a mount moves between tiers. And a tier is a claim about disclosure, never a claim about safety, because `public` does not mean correct and `local` does not mean safe. The five properties are what mean safe, and they hold in every tier.
+
+### 4.11 The trace, simulation, and audit
+
+This is the part that extends crashtest rather than imitating it, and it is one artifact: **the trace**.
+
+A trace is the ordered record of a pipe's life, being the events in, the decisions, the renderings used, the outcomes, and the reasons. It is the same object in three postures.
+
+| posture | input | what it proves | dials |
+|---|---|---|---|
+| live | real events, a real rendering | the policy held under real load | yes, if armed |
+| simulate | a trace, replayed against the virtual rendering | the same policy produces the same decisions, deterministically | no |
+| audit | a trace, read offline against the five properties | what actually happened, and whether it was legal | no |
+
+Simulation is the crashtest posture applied to transport, and its harness already does the hard part: a deterministic seed, an in-process target, a decision dialect, and a ledger that fails only on new findings or regressions. pipestruct replays a recorded trace through the same machinery and asks a different question, which is whether the decisions were legal rather than whether the defense held.
+
+Audit is the posture that pays for the tunnel. Section 4.6 says identity delegation erases per-consumer attribution at the forge, so the trace is the only artifact that can answer "who did this, under which capability, against which budget" after the fact. An audit is therefore not a nicety. It is the compensating control for the strongest role in the design, and without it the tunnel is a place where accountability goes to disappear.
+
+The trace is also what makes the gate cheap. A trace is a file, so a CI job can diff one, replay one, and refuse a change in decisions without ever dialing. That is the trick eyestruct plays with its committed visual memory and the trick crashtest plays with its ledger: the proof is a committed artifact, not a live check.
+
+One rule: **a trace is written before the forward, not assembled after the run.** A record reconstructed at the end is a summary, and a summary is what you get when you could not afford a record.
+
 ## 5. Verdicts and the ledger
 
 ### 5.1 The vocabulary
@@ -215,6 +264,7 @@ A consumer that provisions a pipe is betting on behavior it cannot see. So the s
 | the host record | `{ ok, verb, class, ... }`, refusals by namespaced code, never throwing | `contract: 1`, the railyard shape |
 | the verdict vocabulary | HELD, SHAPED, LEAKED, BOUNDED, plus `skipped` and `unreadable` | `pipes: 1` |
 | the ledger | `pipeledger.json` keeps its shape, and an accepted risk never re-alarms | `ledger: 1` |
+| the trace | a recorded run replays to the same decisions | `trace: 1` |
 | the pack convention | `implements: packstruct@1` | the packstruct receipt row |
 
 The marker is a promise about the wire, not about the version. A consumer pins the marker and takes patch releases freely, which is the only arrangement that lets a safety layer be both stable and fixable.

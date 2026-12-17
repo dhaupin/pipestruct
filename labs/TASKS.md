@@ -19,6 +19,7 @@ The queue is ordered so that no item needs a later item to be true. P0 needs no 
 - [ ] `packstruct/profiles/pipe.md` plus the section 3 row. Write it the way `scenario.md` is written: declare the module shape here, link to the authoritative contract in this repo, never copy it. Gate: `npx packstruct lint packs/` over this repo's own packs.
 - [ ] `docs/reference/pipe-contract.md`, the host-owned authority: what `ctx` carries, the five normative properties from PRD section 6, the verdict vocabulary, the ledger shape, and the two honest non-verdicts.
 - [ ] `spec/refusals.json` with namespaced `pipestruct_*` codes, and a `src/refusals.mjs` that refuses to emit an unregistered code. Copy monoforge's shape: a typo cannot become a logged refusal. Exit codes 0/1/2.
+- [ ] `spec/trace.md`: the trace record, the three postures (live, simulate, audit), and the four disclosure tiers, with the rule that a tier never widens silently. The trace shape is a marker (`trace: 1`), because a replay that disagrees with its record is the failure mode worth naming.
 - [ ] `spec/SPEC.md` for the pipe grammar itself: pipe, policy, rendering, key. Keep it to what v0.1 ships, so the spec cannot describe a pipe the harness cannot run. It also carries the two taxonomies from PRD section 4.8, because a pack author cannot classify an operation without them: the operation classes (`squashable`, `coalescible`, `serial`) and the four drop outcomes (`hard`, `soft`, `slow`, `degrade`), with the rule that a mutation is never dropped.
 
 ### P2 - the harness (first running code)
@@ -31,6 +32,8 @@ The queue is ordered so that no item needs a later item to be true. P0 needs no 
 - [ ] `lib/registry.mjs`: provisioned pipe instances in their smallest honest form, `provision` and `revoke` over a local single-tenant registry. Design the isolation boundary now (own budget, own queue, own state, own receipt chain) and mark it designed rather than proven, because a tenancy test with one tenant proves nothing.
 - [ ] Attribution in every forward: the consumer, the capability, and the budget line it drew on. Identity delegation is what makes custody real and it is also what erases per-consumer attribution at the forge, so the receipt chain is the only place that record can exist. A forward without attribution is a LEAKED finding.
 - [ ] A maximum age on every deferral, enforced, with an aged-out event reported as LEAKED rather than deleted. The negative test is a slow drop whose age expires, because that is the case a queue with no age turns into a silent loss.
+- [ ] The trace writer, write-ahead: the record lands before the forward, so a crash cannot leave a forward with no record. Replay is the same harness with a trace as its input, and `pipestruct audit` reads a trace offline against the five properties.
+- [ ] Tier enforcement on the instance, with `staging` bound to the virtual rendering so a `staging` pipe cannot dial by construction. Widening a tier is a reviewed verb with a receipt, never a config edit.
 
 ### P3 - the four packs (v0.1 scope)
 
@@ -43,6 +46,8 @@ The queue is ordered so that no item needs a later item to be true. P0 needs no 
 ### P4 - the integrations (needs P2 green)
 
 - [ ] Implement `railyard/lib/connectors/CONTRACT.md` and register as a third factory in `railyard/lib/connectors/index.js`. The record shape, namespaced refusals, never throw, a missing tool reported. Gate: `connector.list` reports it and railyard's suite stays green.
+- [ ] The srv adapter contract: an out-of-process worker over NDJSON stdio, modelled on crashtest's WordPress spike and vant's `*-srv` connectors. One worker in a second language is the proof that flexibility did not cost the zero-socket invariant.
+- [ ] One fam adapter, against a sibling contract and never a sibling package: a govstruct render or a railyard verb. If it needs an import, the adapter is wrong and the contract is missing a field.
 - [ ] Write the relay receipt before touching either relay: render vant's `web/relay` and the r/2 webhook route, plus gistory's `sync-relay-shapes`, as pipes in one table. This is the describe half of describe-then-converge, and it is the deliverable that stops a fourth relay.
 - [ ] Point vant's `remote.js` at the `forge` rendering for one provider behind a config flag, and publish the before-and-after: requests per hour and how many answered 304. One provider, measured, is worth more than five providers claimed.
 - [ ] Add pipestruct to vant and railyard's own records, from their side only. The dependency is declared by the consumer and never claimed by the layer, so the arrow points down and the thing above stays a spec to the family rather than a member of it. If nothing in the family names pipestruct, the integration is prose.
@@ -68,6 +73,7 @@ The queue is ordered so that no item needs a later item to be true. P0 needs no 
 3. **Does SHAPED alarm?** Recommendation: no. It is the pipe doing its job, reported and never gating.
 4. **The first published number.** The PRD claims a budget saving and owes a measurement. Recommendation: vant sync, one provider, requests per hour before and after, with the 304 count named.
 5. **Does pipestruct ever join the roster?** Recommendation: no, and write the answer down once so it stops being reopened. If it later needs a member for a mechanical reason, such as a govstruct render or a compliance row, the honest move is an `adopters` entry plus a spec, not a role change. The only thing that would force membership is pipestruct becoming something the family governs, which is the opposite of sitting above it.
+6. **The default tier for a new pipe.** Recommendation: `staging`. It is the only tier where the transparency promise and the safety invariant are the same fact, so a consumer can prove behavior before delegating a credential to it.
 
 ## Work log
 
@@ -104,3 +110,15 @@ Newest last, the coreforge convention.
 **Two taxonomies fell out of the two examples.** Squashing needs an operation class, because meaning rather than volume decides: `squashable` (N file writes into one commit), `coalescible` (last wins), `serial` (a comment, a review, a release). Two comments cannot become one without lying. And slow dropping needs four named outcomes with legality per class, because a deferral that never expires is a black hole: every slow drop carries a maximum age, and an aged-out event is a LEAKED finding rather than a quiet deletion. The rule that cuts across all of it is that a mutation is never dropped, only merged, deferred, or refused by name.
 
 **The semantic squash got its own pack.** `pipe-write-coalesce` merges by time and `pipe-tree-squash` merges by meaning, and the second one is the case the project was originally argued for: a vant brain is a directory of markdown and a sync is usually many writes of one tree, so many writes become one commit with an identical result.
+
+### 2026-12-17 (closing) - five requirements, one artifact chain
+
+**The five requirements are not five features, they are one chain.** A pack defines a pipe, the pipe makes a decision, the decision emits a trace, the trace feeds a receipt and a ledger, and the same trace replays in simulation or reads in audit. The disclosure tier decides who may see the trace. Once it is written that way, simulation is not a mode bolted on for testing, it is the second posture of the artifact that a live run already produces.
+
+**Flexibility is the adapter, and srv is the adapter that preserves the invariant.** Three kinds: fam (a sibling contract, in process), connector (a host connector contract, dialing only if the connector does), and srv (an out-of-process worker over NDJSON stdio). The srv kind is the important one, because it means the zero-socket invariant was never a limit on languages or processes, only on dialing. Both precedents already exist in the family: crashtest's `wordpress: { wpRoot }` spike and vant's `*-srv` connectors. Nothing needed inventing, which is the best sign the boundary is in the right place.
+
+**The transparency axis was already in the family twice.** The mounts registry runs `public` / `private` / `local`, and the branch slate runs integration / promotion / free-bird. pipestruct runs the same axis as disclosure tiers, and `staging` is the one that earns its place: a `staging` pipe runs against the virtual rendering and cannot dial, so its receipts are publishable by construction. That is the only tier where the transparency promise and the safety invariant are the same fact, which is why it is the recommended default and the right tier for a CI gate.
+
+**The trace is the compensating control for the tunnel, not a logging feature.** Section 4.6 already recorded that identity delegation erases per-consumer attribution at the forge. The trace is therefore the only artifact that can answer who did what, under which capability, against which budget, after the fact. Writing it before the forward rather than assembling it after the run is the difference between a record and a summary, and a summary is what you get when you could not afford a record.
+
+**packstruct supplies the extension frame and needed no new grammar.** The fifth profile is sanctioned by section 3, `requires` and `provides` carry the rendering set, `armedByKey` carries the arming ceremony, and `armedCoverage` carries the armed end-to-end row. All four already exist and are already proven by two hosts. The extension frame was the one part of this design that required no design.
