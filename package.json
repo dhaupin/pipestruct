@@ -1,7 +1,7 @@
 {
   "name": "pipestruct",
   "version": "0.1.0",
-  "description": "The pipe: a request goes from A to B through a declared channel, and the channel carries the policy. Throttles, coalesces, squashes and budgets traffic, renders the same pipe as a virtual channel, a file, a forge call or a stdio worker, and leaves a replayable trace for every decision.",
+  "description": "An engine for extensions that need to do dangerous things safely. A broker of privileged operations: an extension asks the frame for the dangerous part and never holds it. Throttles, coalesces, squashes and paces traffic, renders a pipe as a virtual channel, a file, an HTTP call or a forge call, and leaves a replayable receipt for every decision.",
   "license": "MIT",
   "type": "module",
   "bin": {

@@ -19,6 +19,8 @@ The shape is a broker. An extension never holds the credential, the socket or th
 
 What an extension gets is **access to a level**. Routing is a level. Egress is a level. Scheduling, state and a listening port are levels. Each level is a layer with a fixed capability, so an extension does not get "more permission", it gets a specific level over a specific object. A pack gets to decide on one pipe and cannot dial. A connector dials to one repository and cannot decide. A service holds a clock and cannot reach the network. The registry is what turns that from a convention into a check.
 
+Among other things. The one line says why someone reaches for it, not the full inventory. It is also a mitigation layer (a response that cannot leave without a policy), a CI frame (a before that can stop a pipeline and an after that cannot rewrite it), a QoS throttle (four pure levers over a fixed list of events), and an audit trail (a trace you can read offline and check). The engine is the part that generalises; the rest is what it is currently good at.
+
 Inside that, it is part router, part firewall, part classifier and part proxy, and the policy is fully extensible. Each of those words is earned by a mechanism that is in this repository, and each has a limit worth stating before someone assumes more than it does.
 
 ## The five roles

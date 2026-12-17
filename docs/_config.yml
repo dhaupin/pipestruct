@@ -3,7 +3,7 @@
 # presentation lives in _layouts/default.html, kramdown GFM + rouge,
 # permalink pretty; freestruct generates the sitemap post-build).
 title: pipestruct docs
-description: The shared /packs SPEC - manifest contract, entry profiles, lifecycle, and the lint CLI.
+description: An engine for extensions that need to do dangerous things safely. A broker of privileged operations, a router of declared channels, and a frame that leaves a receipt for every decision.
 url: https://docs.creadev.org
 baseurl: /pipestruct
 

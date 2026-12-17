@@ -1,6 +1,6 @@
 ---
 title: "pipestruct"
-description: "pipestruct is the pipe: a request goes from A to B through a declared channel, and the channel carries the policy. One zero-dependency harness that throttles, coalesces, squashes, paces and budgets traffic, renders the same pipe as a virtual channel, an HTTP call, a forge API call, a local write or an out-of-process worker, and emits a receipt for every decision. It is a broker of privileged operations, a router across adapters, an outbound firewall, and a gate that turns a recorded trace into a verdict. Extensions ask the frame for the dangerous part and never hold it themselves."
+description: "pipestruct is an engine for extensions that need to do dangerous things safely. It is a broker of privileged operations: an extension asks the frame for the dangerous part and never holds it. One zero-dependency harness that throttles, coalesces, squashes, paces and budgets traffic, renders the same pipe as a virtual channel, an HTTP call, a forge API call, a local write or an out-of-process worker, and emits a receipt for every decision. It is a router across adapters, an outbound firewall, and a gate that turns a recorded trace into a verdict."
 author: "Creadev.org"
 lang: "en"
 date: 2026-12-17
