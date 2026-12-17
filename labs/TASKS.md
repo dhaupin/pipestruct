@@ -137,3 +137,13 @@ Newest last, the coreforge convention.
 **The first consumer exists, and it is a real binding rather than a sketch.** `examples/dotthis-consumer/` reads a `.this` tree and emits the events a pipe would carry. The four states map onto the four tiers as the identity function, because a state and a tier are the same claim about who may read the thing. Kinds are split into values (`brain`, `origin`, `recipe`) which may be squashed and events (`receipt`, `snapshot`, `tombstone`, `claim`, `grant`, `approval`, `escalation`) which may not, with an explicit allowlist so an unclassified kind defaults to serial. Two refusals come straight out of the other spec: `this_ref_staging` for rule 7, and `undeclared_kind` for a record the manifest cannot explain. Against the real `dhaupin/.this` tree it reports zero events, which is the honest answer because that tree holds no records yet.
 
 **Still open, and named rather than skipped:** the ledger (`labs/pipeledger.json`), the differential guard, per-forward attribution, `spec/trace.md`, `spec/SPEC.md`, and the `burst-wall` and `cost-amplification` migration out of crashtest. None of them are blocked; all of them are next.
+
+## P6 - the security posture across the family
+
+The working set is `.this`, coreforge, vant, memstruct, govstruct and eyestruct. The reading, the probes and the four findings live in [`labs/security-posture.md`](./security-posture.md).
+
+- [x] Read the trust boundary of each repo and probe the surfaces that cross it: secrets in tree, exec, egress, path handling, supply chain, fail-closed discipline.
+- [x] SEC-01, coreforge: a markdown link carried a script-capable scheme, which is stored XSS on every stamped site. Fixed in both renderer copies with six tests, green at 589 tests / 0 fail on a tree with dependencies installed. Local only, not pushed.
+- [ ] SEC-02, vant: one egress filter, twelve outbound modules. The fix is a chokepoint in pipestruct, not twelve call sites. This is the strongest argument for the project so far.
+- [ ] SEC-03, `.this`: a password in an artifact filename is permanent once a snapshot holds it. Producer change in vant, then a spec refusal so the next producer inherits the rule.
+- [ ] SEC-04, dotthis: two floating action pins against a family that pins SHAs.
