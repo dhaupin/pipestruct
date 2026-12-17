@@ -19,7 +19,7 @@ The queue is ordered so that no item needs a later item to be true. P0 needs no 
 - [ ] `packstruct/profiles/pipe.md` plus the section 3 row. Write it the way `scenario.md` is written: declare the module shape here, link to the authoritative contract in this repo, never copy it. Gate: `npx packstruct lint packs/` over this repo's own packs.
 - [ ] `docs/reference/pipe-contract.md`, the host-owned authority: what `ctx` carries, the five normative properties from PRD section 6, the verdict vocabulary, the ledger shape, and the two honest non-verdicts.
 - [ ] `spec/refusals.json` with namespaced `pipestruct_*` codes, and a `src/refusals.mjs` that refuses to emit an unregistered code. Copy monoforge's shape: a typo cannot become a logged refusal. Exit codes 0/1/2.
-- [ ] `spec/SPEC.md` for the pipe grammar itself: pipe, policy, rendering, key. Keep it to what v0.1 ships, so the spec cannot describe a pipe the harness cannot run.
+- [ ] `spec/SPEC.md` for the pipe grammar itself: pipe, policy, rendering, key. Keep it to what v0.1 ships, so the spec cannot describe a pipe the harness cannot run. It also carries the two taxonomies from PRD section 4.8, because a pack author cannot classify an operation without them: the operation classes (`squashable`, `coalescible`, `serial`) and the four drop outcomes (`hard`, `soft`, `slow`, `degrade`), with the rule that a mutation is never dropped.
 
 ### P2 - the harness (first running code)
 
@@ -29,12 +29,15 @@ The queue is ordered so that no item needs a later item to be true. P0 needs no 
 - [ ] The differential guard: a pack whose control defers or drops returns a vacuous result and never HELD. Negative test required, because this is the rule the lazy implementation defeats.
 - [ ] `bin/pipestruct.mjs` dispatcher plus `lib/verbs.js` as the one door, CLI first. MCP and headless come later and project the same table.
 - [ ] `lib/registry.mjs`: provisioned pipe instances in their smallest honest form, `provision` and `revoke` over a local single-tenant registry. Design the isolation boundary now (own budget, own queue, own state, own receipt chain) and mark it designed rather than proven, because a tenancy test with one tenant proves nothing.
+- [ ] Attribution in every forward: the consumer, the capability, and the budget line it drew on. Identity delegation is what makes custody real and it is also what erases per-consumer attribution at the forge, so the receipt chain is the only place that record can exist. A forward without attribution is a LEAKED finding.
+- [ ] A maximum age on every deferral, enforced, with an aged-out event reported as LEAKED rather than deleted. The negative test is a slow drop whose age expires, because that is the case a queue with no age turns into a silent loss.
 
-### P3 - the three packs (v0.1 scope)
+### P3 - the four packs (v0.1 scope)
 
 - [ ] `pipe-conditional-cache`: authenticated conditional requests, ETag and `If-None-Match` stored per endpoint, 304 counted as free and reported as SHAPED. This is the biggest single win for a user treating the forge as a database, so it goes first.
 - [ ] `pipe-write-coalesce`: per-key trailing debounce, `maxWaitMs` ceiling so continuous load cannot starve the merge, force-push exempt, conservation checked. Properties 1, 2, and 5 are the test set.
 - [ ] `pipe-mutative-pace`: serialized queue instead of concurrent requests, one second between mutative calls, `retry-after` obedience, `x-poll-interval` honored. Properties 3 and 4 are the test set.
+- [ ] `pipe-tree-squash`: the semantic squash, and the single biggest win available. A vant brain is a directory of markdown and a sync is usually many writes of one tree, so N file writes become one commit with an identical result. This is the pack the whole project was originally argued for, and it is a different mechanism from `pipe-write-coalesce`: that one merges by time, this one merges by meaning. Only operations classified `squashable` may enter it, and a `serial` operation that reaches it is a refusal, not a merge.
 - [ ] Migrate `burst-wall` and `cost-amplification` out of crashtest into pipestruct packs, with crashtest's catalog updated in the same wave so no finding is double-owned. Receipt: both repos' suites green, and the crashledger shows the two findings retired rather than lost.
 
 ### P4 - the integrations (needs P2 green)
@@ -89,3 +92,15 @@ Newest last, the coreforge convention.
 **The product shape sharpened into a VPS of pipes.** The unit is not a pipe in general but a provisioned pipe instance that does not otherwise exist for a consumer, with its own budget, queue, state, keys, and receipt chain: allocated, armed, audited, and revocable. That promoted the threat model from "the transport is privileged" to "the transport is a custodian", so tenant isolation and revocation are the product rather than hygiene. It also added the second half of the product, a versioned surface contract with markers, because a consumer that provisions a pipe is betting on behavior it cannot see, and a promise that is not checked is a comment.
 
 **v0.1 stays single tenant and says so.** The isolation boundary is designed now and proven when a second consumer exists. That is written as a named state rather than a green check, because a tenancy test with one tenant proves nothing.
+
+### 2026-12-17 (later still) - the layer model, and the word that needed correcting
+
+**The network framing holds, with two corrections.** Proxy, tunnel, routing and firewall all describe something real here, and none of them is a socket, which matters because each metaphor imports an assumption that does not survive contact with an in-process harness. The proxy is call-level, so it can never be bypass-proof: a library that calls the forge directly is invisible, and no policy changes that. Enforcement is therefore "the credential lives here" rather than "the traffic must pass here", which moves the load onto the tunnel.
+
+**The tunnel is identity delegation and it is the strongest part of the model.** You cannot throttle someone else's token, only your own, so pipestruct holds the credential (a GitHub App installation, not a personal token) and the consumer holds a capability. That is what makes budget custody real rather than advisory. It also has a cost worth designing rather than discovering: centralizing identity erases per-consumer attribution at the forge, because the forge's log will say pipestruct did everything. The receipt chain is the only place that record can be rebuilt, so attribution became a task with a LEAKED finding behind it.
+
+**"Completely flexible" needed a division, not a compromise.** A layer with no invariant is a man in the middle, so flexibility moved into the pack and invariants stayed in the host: the five properties, the arming ceremony, a named reason on every drop, and an owner on every accepted risk. A pack that needs one of those relaxed is a host change under review.
+
+**Two taxonomies fell out of the two examples.** Squashing needs an operation class, because meaning rather than volume decides: `squashable` (N file writes into one commit), `coalescible` (last wins), `serial` (a comment, a review, a release). Two comments cannot become one without lying. And slow dropping needs four named outcomes with legality per class, because a deferral that never expires is a black hole: every slow drop carries a maximum age, and an aged-out event is a LEAKED finding rather than a quiet deletion. The rule that cuts across all of it is that a mutation is never dropped, only merged, deferred, or refused by name.
+
+**The semantic squash got its own pack.** `pipe-write-coalesce` merges by time and `pipe-tree-squash` merges by meaning, and the second one is the case the project was originally argued for: a vant brain is a directory of markdown and a sync is usually many writes of one tree, so many writes become one commit with an identical result.

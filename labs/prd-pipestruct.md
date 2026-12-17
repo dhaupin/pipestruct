@@ -1,6 +1,6 @@
 # PRD: pipestruct (the pipe)
 
-**Status:** v0.2 - draft (2026-12-17) · Owner: dhaupin **Role:** standalone, deliberately outside the roster for now. It may sit above the family, so it cannot be a subordinate of it (section 7.1). **Package:** `pipestruct`, npm, zero runtime dependencies, Node ESM, exit codes 0/1/2. **Core law:** a pipe never dials unless its key is armed, and a throttle that stops everything proves nothing. **Family:** the arms are govstruct (govern), packstruct (spec), crashtest (attack), eyestruct (watch), poststruct (audit), tresridge (relate). pipestruct hosts their pack convention without joining their roster, and its first consumers are vant and railyard.
+**Status:** v0.3 - draft (2026-12-17) · Owner: dhaupin **Role:** standalone, deliberately outside the roster for now. It may sit above the family, so it cannot be a subordinate of it (section 7.1). **Package:** `pipestruct`, npm, zero runtime dependencies, Node ESM, exit codes 0/1/2. **Core law:** a pipe never dials unless its key is armed, a throttle that stops everything proves nothing, and flexibility lives in the pack while invariants live in the host. **Family:** the arms are govstruct (govern), packstruct (spec), crashtest (attack), eyestruct (watch), poststruct (audit), tresridge (relate). pipestruct hosts their pack convention without joining their roster, and its first consumers are vant and railyard.
 
 ## 1. One-line pitch
 
@@ -107,6 +107,60 @@ pipestruct adds no manifest grammar. Three existing fields do the work:
 ### 4.5 The vocabulary knob
 
 crashtest's `egress-guard-shapes` shows the pattern worth stealing: the pack asks the target for a declared knob (`ctx.guardRoute`), and when the target has not declared it the pack skips with a named reason instead of inventing a verdict. pipestruct packs do the same for their endpoints, so a pack is reusable across hosts and honest when it is not applicable.
+
+### 4.6 The layer model
+
+Four network roles, each real here, and none of them a socket.
+
+| role | what it is in pipestruct | what it is not |
+|---|---|---|
+| proxy | a call-level intermediary: the caller asks a pipe, the pipe decides, the pipe forwards | a wire interceptor. It cannot catch code that calls the forge directly |
+| tunnel | identity delegation: the consumer holds a capability, pipestruct holds the credential | encryption. TLS is the forge's job and pipestruct adds nothing to it |
+| routing | path selection: which rendering, which provider, which upstream, which fallback | a load balancer. There is no pool of equivalent upstreams, there is one budget |
+| firewall | outbound policy at the pipe boundary: what may leave, to where, how fast | a WAF. It protects the family's clients from overspending, not its servers from attackers |
+
+Two of those need correcting, because the network metaphor imports assumptions that do not hold.
+
+The proxy is not a socket proxy, so it can never be bypass-proof. A library that calls the forge directly is invisible to pipestruct and no amount of policy changes that. The honest consequence is that adoption is a choice, and the enforcement is "the credential lives here" rather than "the traffic must pass here". That is the tunnel's job, and it is why the tunnel is the load-bearing role.
+
+The tunnel is identity delegation, and it is the strongest part of the model. You cannot throttle someone else's token, you can only throttle your own. So pipestruct holds the credential, a GitHub App installation rather than a personal token, and the consumer holds a capability that names what it may do. That is what makes budget custody real instead of advisory, and it is the reason the threat model calls this a custodian.
+
+It also has a cost that has to be designed rather than discovered. Centralizing identity destroys per-consumer attribution at the forge: the forge's audit log will say pipestruct did everything. So the receipt chain has to reconstruct what the forge lost, with every forward recording which consumer, which capability, and which budget line it drew on. Without that, the tunnel makes the family less auditable than it was before.
+
+### 4.7 The flexibility rule
+
+The goal is a layer flexible enough to do all sorts of things. That is the right goal for a product and the wrong goal for a safety layer, because a layer with no invariant is a man in the middle. The resolution is a division rather than a compromise.
+
+**Flexibility lives in the pack. Invariants live in the host.**
+
+A pack may do anything the host's capabilities allow. The host may not. The five properties hold for every pipe, the arming ceremony gates every real rendering, a drop carries a name, and an accepted risk carries an owner. None of those are configuration. A pack that needs one relaxed is a host change under review, which is the only place a safety decision should be able to happen.
+
+### 4.8 Two taxonomies the flexibility needs
+
+Squashing a bunch of vant requests and slowly dropping requests are both real, and both are only safe with a classification, because not every request may be squashed and not every drop is legal.
+
+**What may be squashed.** The class belongs to the operation, not to the pipe.
+
+| class | rule | example |
+|---|---|---|
+| squashable | N operations become one, with identical effect | N file writes into one commit, N blob updates into one PUT |
+| coalescible | only the last survives, earlier ones are superseded | a ref update, a status field |
+| serial | every one must happen, in order, so pace only | a comment, a review, a release |
+
+The line is meaning, not volume. Two comments cannot become one without lying, so a pipe that squashes them is broken however good its budget arithmetic is. A pipe that squashes a tree of file writes into one commit is correct, and it is the single biggest win available against a vant brain, because a brain is a directory of markdown and a sync is usually many writes of one tree.
+
+**How a drop is allowed to happen.** Conservation says nothing vanishes silently, so a drop is always one of four named outcomes, and the operation class decides which are legal.
+
+| outcome | what the caller sees | legal for |
+|---|---|---|
+| hard drop | an error with a code | reads only, and only when nothing stale is available |
+| soft drop | a defer, with a receipt and a retry hint | reads and serial writes |
+| slow drop | queued, then expired with a named reason and the event's age | serial writes under sustained pressure |
+| degrade | a cheaper version forwarded, with the substitution recorded | reads, as a stale answer, and writes where a partial is meaningful |
+
+Slow dropping is the good answer to the ban problem, because it spreads a burst over time instead of refusing it, and refusing a burst is precisely what a secondary rate limit punishes. It also has a hard ceiling. A deferral that never expires is a black hole, and a queue with no age is a memory leak with good manners. So every slow drop carries a maximum age, and an event that ages out is a LEAKED finding rather than a quiet deletion.
+
+One rule cuts across all four: **a mutation is never dropped, only merged, deferred, or refused by name.** Silently losing a write is the one failure a transport must not have, because the caller has no way to find out it happened.
 
 ## 5. Verdicts and the ledger
 
@@ -241,7 +295,7 @@ Ship the harness, the contract, and three packs, with slot A wired:
 
 1. The harness: config load, pack load through packstruct's rules, virtual rendering, receipt and ledger.
 2. `pipe-conditional-cache`: authenticated conditional requests, 304 counted as free, ETag and `If-None-Match` stored per endpoint.
-3. `pipe-write-coalesce`: per-key trailing debounce with a max-wait ceiling, force-push exempt, conservation checked.
+3. `pipe-write-coalesce` and `pipe-tree-squash`: temporal merge by key with a max-wait ceiling and force-push exempt, plus the semantic squash that turns many writes of one tree into one commit. Only `squashable` operations may enter the second, and a `serial` operation that reaches it is a refusal.
 4. `pipe-mutative-pace`: one second between mutative requests, serialized queue instead of concurrent, `retry-after` obedience.
 5. `pipestruct admit` as a pre-push face, and the five contract properties as the battery.
 6. The two migrated crashtest attacks (`burst-wall`, `cost-amplification`) as the seed corpus.
