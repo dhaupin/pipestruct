@@ -389,6 +389,15 @@ Ship the harness, the contract, and three packs, with slot A wired:
 4. **Is `pipe` one profile or two?** A declarative pipe definition and a pack that hooks behavior are different risk levels. If the first release can ship declarative-only, it should, because a definition cannot exfiltrate.
 5. **What is the first number to publish?** A PRD that claims to save budget owes a measurement. The honest first receipt is a before-and-after on vant's own sync: requests per hour, and how many answered 304.
 
+### Resolved by the 0.1.0 build
+
+The code answered three of these by construction, so they are decisions now rather than questions. Recorded here so the next session does not re-litigate them.
+
+- **Budget (1).** The budget belongs to the provisioned instance, so it is per consumer rather than per operation. `createBudget(limit)` is created per instance in `src/registry.mjs`, and `assertIsolated` refuses if two instances share one. Repo and agent buckets are a later refinement, and the instance is the bucket that made custody real first.
+- **Coalescing state (2).** It lives in the instance's `state` map, which is memory for 0.1.0, so a restart does lose a pending merge. That is a named gap rather than a silent one: the deferral queue carries an expiry, so a lost merge becomes an aged-out event with a receipt instead of a quiet drop. A durable journal is the next step, and the write-ahead shape is already in `src/trace.mjs`.
+- **Declarative-only (4).** No. A pack is a JS module that returns a decision, so the manifest is declarative and the policy is code. The mitigation is the closed vocabulary plus the injected transport: a pack cannot dial, cannot sleep and cannot invent a verdict, so the risk a declarative-only release was buying down is bought down by the contract instead.
+- **`SHAPED` (3)** stays as written. It is the pipe doing its job, it never alarms, and the audit checks the effect rather than the verdict.
+
 ## 12. Receipts
 
 Measured on 2026-12-17 against the trees as they stood, so a later reader can re-derive rather than trust.
