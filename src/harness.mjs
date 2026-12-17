@@ -25,7 +25,15 @@ export function runPipe({
   // which is what tests and a local run want and what a deployment must not do.
   if (fabric) {
     if (!traveler) refuse('unknown_traveler', `pipe ${pack.id} needs a traveler`);
-    traveler.assert(PERMISSION.DECIDE, `pipe:${pack.id}`);
+    // A mash is granted by its members, not by an id of its own: composition
+    // adds no authority, it can only narrow what the members already allow. So
+    // each member is asserted and a mash cannot smuggle a pack the registry
+    // never approved inside one it did.
+    if (pack.members) {
+      for (const member of pack.members) traveler.assert(PERMISSION.DECIDE, `pipe:${member.id}`);
+    } else {
+      traveler.assert(PERMISSION.DECIDE, `pipe:${pack.id}`);
+    }
   }
   // A pack's own hooks are validated before the first event, so a bad hook
   // cannot fail halfway through a run.

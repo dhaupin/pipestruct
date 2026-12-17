@@ -61,6 +61,7 @@
     "unknown_schema": "a manifest or a value is checked against a schema the registry does not hold",
     "duplicate_schema": "a schema is registered twice at the same version",
     "schema_violation": "a value does not match the shape the registry loaded, or a schema contradicts itself",
-    "unknown_type": "a schema declares a type outside the structural vocabulary"
+    "unknown_type": "a schema declares a type outside the structural vocabulary",
+    "bad_mash": "a mash has no members, or a member is not a pack"
   }
 }

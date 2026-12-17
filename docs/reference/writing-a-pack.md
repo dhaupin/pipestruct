@@ -79,6 +79,39 @@ Three rules hold:
 - a declared hook the module does not export is a refusal at load, not a silence,
 - a hook returns nothing. A return value is refused with `hook_rewrite`, because a return value is how a rewrite starts.
 
+## Mashing
+
+A mash is several packs over one event stream, and it takes the **strictest** decision any member reached. Not the first, not the last: adding a pack to a mash can tighten it and can never relax it.
+
+```js
+import { mash } from 'pipestruct';
+
+const firewall = mash([myOwnPack, shippedSecretScan, shippedHeaderPolicy]);
+```
+
+| action | rank |
+|---|---|
+| `forward` | 0 |
+| `degrade` | 1 |
+| `merge` | 2 |
+| `defer` | 3 |
+| `drop` | 4 |
+
+Four things follow:
+
+- a member whose `appliesTo` is false is not consulted, and if no member applies the mash forwards with `no member applies`,
+- a refusal in any member stops the mash, and the refusal is the member's own, with its own code,
+- the receipt names the member that decided, so a mash stays auditable,
+- a member's hooks run through the mash in member order.
+
+A mash is granted by its members and not by an id of its own, so composition adds no authority. It can only narrow what the members already allow, and a mash cannot smuggle a pack the registry never approved inside one it did.
+
+## There is no first-party privilege
+
+A pack you wrote at home and a pack this repository ships are the same thing to the frame. Both are a manifest and a pipe, both go through the same manifest gate, both are granted by the same registry, and both are refused with the same code when the registry does not allow them. Being shipped here is not a grant.
+
+The only difference is where the file sits, and where a file sits confers nothing. That is what makes it safe to run a stranger's pack next to your own, and it is why a mash of the two is unremarkable.
+
 ## What a pack has to ask for
 
 A pack cannot dial, cannot keep a timer, and cannot hold state between runs. Those are levels, and levels belong to other layers:

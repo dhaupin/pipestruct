@@ -230,3 +230,14 @@ The correction to P12: decoupling from the family does not mean hiding the exten
 - [x] A declared hook the module does not export is refused at load rather than silently skipped, and the manifest gate refuses an unknown point.
 - [ ] `.this` as a pack input: a record is a payload, and the frame should not need to know what one is. That is the next format to land, and it lands as a pack rather than as a change to the engine.
 - [ ] A pack that demonstrates every hook point, so the on-ramp has a worked example rather than a table.
+
+## P14 - a custom pack and a shipped pack are the same pack
+
+The claim: provenance is not a permission. A firewall pack someone wrote at home and a ruleset we ship are the same object to the frame. Both are allowed only if the registry allows them, and the other layers work the same way.
+
+- [x] `test/provenance.test.mjs`: a pack written outside the repository runs identically, is refused with the same code, is checked by the same manifest gate wherever it sits, and mashes as an equal with a shipped pack.
+- [x] `src/mash.mjs`: composition. Strictest decision wins, so a mash can tighten a policy and never relax it. Order of members cannot change the answer.
+- [x] A mash is granted by its members, each asserted, so composition adds no authority and cannot smuggle an ungranted pack.
+- [x] A refusal inside a member stops the mash and keeps the member's own code, and the receipt names the member that decided.
+- [ ] The same provenance test for adapters, connectors, services and hooks, so "the other modifiers, similar" is checked rather than asserted.
+- [ ] A shipped mash, being a named ruleset that is a composition, so "supported wild rulesets" has a form rather than being a folder of packs.

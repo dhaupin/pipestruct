@@ -75,6 +75,12 @@ runPipe({ pack, events, rendering, fabric, traveler: writer });
 dialer.assert(PERMISSION.DIAL, 'repo:acme/brain');
 ```
 
+## Location confers nothing
+
+A grant names an object, never a path or a publisher. A pack written outside this repository is granted by the same group, refused by the same code and run by the same harness as one shipped here. There is no first-party privilege to find, which is the property that makes it reasonable to run someone else's pack beside your own.
+
+A mash is the one shape worth naming: it is granted by its members, each asserted separately, so composing packs adds no authority and cannot hide an ungranted one.
+
 ## Registry loaded schema
 
 A schema is structural and small on purpose: required fields, and a type per field out of `string`, `number`, `boolean`, `object` and `array`. It is not a validation library. It is the smallest thing that can say "a pack manifest has a name that is a string and an entry that is a string" in a place the contribution cannot reach.
