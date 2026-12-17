@@ -1,5 +1,5 @@
 import { ACTION, OP_CLASS, VERDICT, decision, receipt } from './contract.mjs';
-import { createBudget, deferEvent, squash } from './levers.mjs';
+import { coalesce, createBudget, deferEvent, squash } from './levers.mjs';
 import { refuse } from './refusals.mjs';
 import { createTrace } from './trace.mjs';
 
@@ -76,8 +76,8 @@ export function runPipe({
   for (const [key, slot] of pending) {
     const merged =
       slot.mode === 'squash'
-        ? squash(slot.events)[0]
-        : slot.events[slot.events.length - 1];
+        ? squash(slot.events).merged[0]
+        : coalesce(slot.events).merged[0];
     const decided = decision({
       verdict: VERDICT.SHAPED,
       action: ACTION.FORWARD,

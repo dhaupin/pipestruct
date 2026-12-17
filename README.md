@@ -22,7 +22,15 @@ node bin/cli.mjs packs packs
 node bin/cli.mjs audit --trace labs/trace.json
 ```
 
-Zero runtime dependencies. Node 18.17 or newer.
+Zero runtime dependencies. Node 20 or newer.
+
+## The first consumer
+
+`examples/dotthis-consumer/` binds this host to `dhaupin/.this`. It reads a tree, maps the four states onto the four tiers, classifies each kind as a value (mergeable) or an event (serial), and refuses a blessed record that points into `staging`, because rule 7 of that spec forbids it.
+
+```bash
+node examples/dotthis-consumer/run.mjs /path/to/project
+```
 
 ## Status
 

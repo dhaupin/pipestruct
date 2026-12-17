@@ -18,6 +18,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `src/lint.mjs` and `bin/cli.mjs`: the verb table, CLI first.
 - Four packs: `pipe-conditional-cache`, `pipe-write-coalesce`, `pipe-tree-squash`, `pipe-mutative-pace`.
 - `spec/refusals.json` with a registry that refuses to emit an unregistered code.
+- `test/`: 64 tests, including the five properties as a battery where each test asserts the failure it forbids, and a negative fixture pair for the manifest gate.
+- `docs/reference/pipe-contract.md`: the host-owned authority on the pipe shape, the operation classes, the verdicts, the five properties, the trace and the tiers.
+- `models/public/pipestruct/`: the brain, being identity, goals, architecture, boundaries, errors and lessons.
+- `examples/dotthis-consumer/`: a first consumer of `dhaupin/.this`. It reads a tree, maps the four states onto the four tiers, classifies each kind as a value (mergeable) or an event (serial), refuses a blessed record that points into `staging` (rule 7), and refuses a record of an undeclared kind.
+
+### Fixed
+- A forward wrote two receipts, one in the loop and one from the settle path, so the first event answered for the second in the receipt chain.
+- The squash flush read `squash(events)[0]` from an object, so any squash mode pipe forwarded `undefined`.
+- `staging` refused a local file write. The invariant is that `staging` never dials, so the refusal code is now `staging_dials` and it fires on `http` and `forge` only.
+
+### Changed
+- The last-write-wins audit rule now checks the surviving effect rather than the count of forwards, so a named exemption (a force push) is legal policy rather than a finding.
+- The manifest gate walks a tiered packs tree instead of one flat level, so `packs/public/<pack>` is found without a special case.
 
 ## [0.1.0] - 2026-12-17
 

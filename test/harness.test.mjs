@@ -9,6 +9,7 @@ import { audit } from '../src/trace.mjs';
 import coalescePack from '../packs/public/pipe-write-coalesce/index.js';
 import pacePack from '../packs/public/pipe-mutative-pace/index.js';
 import cachePack from '../packs/public/pipe-conditional-cache/index.js';
+import squashPack from '../packs/public/pipe-tree-squash/index.js';
 
 const virtual = () => resolveRendering(createRenderings(), 'virtual', { tier: 'staging' });
 
@@ -68,6 +69,24 @@ test('budget exhaustion defers with a named reason instead of dropping', () => {
   assert.equal(bounded.length, 3);
   assert.equal(result.queue.length, 3);
   assert.ok(result.queue.every((event) => Number.isInteger(event.expiresAt)));
+  assert.equal(audit(result.trace).ok, true);
+});
+
+test('a squash pipe folds writes of one tree into one forward', () => {
+  const events = [
+    { id: 't1', key: 'keystone', class: OP_CLASS.SQUASHABLE, seq: 0, payload: ['a.md'] },
+    { id: 't2', key: 'keystone', class: OP_CLASS.SQUASHABLE, seq: 1, payload: ['b.md'] },
+    { id: 't3', key: 'keystone', class: OP_CLASS.SQUASHABLE, seq: 2, payload: ['c.md'] },
+  ];
+  const result = runPipe({
+    pack: squashPack,
+    events,
+    rendering: virtual(),
+    budget: createBudget(10),
+  });
+  const forwards = result.receipts.filter((row) => row.outcome === 'virtual');
+  assert.equal(forwards.length, 1);
+  assert.deepEqual(result.state.get('keystone'), undefined);
   assert.equal(audit(result.trace).ok, true);
 });
 
