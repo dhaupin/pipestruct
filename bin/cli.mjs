@@ -11,6 +11,7 @@ const USAGE = `pipestruct - the pipe
   pipestruct replay --trace <file.json> --pack <dir>
   pipestruct audit --trace <file.json>
   pipestruct layers [<root>]
+  pipestruct stage <lifecycle> <phase>
   pipestruct registry
   pipestruct hooks
   pipestruct tiers
@@ -57,8 +58,9 @@ function parse(argv) {
         args[key] = coerce(next);
         index += 1;
       }
-    } else if (positional === 0) {
-      args.dir = token;
+    } else {
+      if (positional === 0) args.dir = token;
+      (args.positional ??= []).push(token);
       positional += 1;
     }
   }

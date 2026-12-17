@@ -195,3 +195,15 @@ The claim to support: a stranger builds something cool on this, at the size of a
 - [x] The three sizes are one test: a gate that observes and cannot run, a firewall that decides on one pipe and dials one repo, a mesh where two tenants cannot reach each other.
 - [ ] Travelers that persist and travel between processes. Today a registry is built in memory by whoever starts the process, so a traveler is a label rather than a principal. That is the open question, and it is the one that decides whether the mesh rung is real.
 - [ ] Sidecars. A `srv` with an adjacent process needs a way to say so, and today it would be a `services` entry with a lifecycle rather than a sibling process.
+
+## P11 - before, during and after
+
+The frame wraps an event. A stage wraps a lifecycle, because CI, a publish and a request all have a before that must be able to stop them and an after that must not be able to change them.
+
+- [x] `src/stages.mjs`: nine stages. `before` decides, `during` decides and dials, `after` observes and nothing else.
+- [x] A required step that never ran is `stage_incomplete`, because the usual way a gate dies is that someone deletes a check and the stage still reports success.
+- [x] A step returns nothing, the same rule as a hook, and a step that refuses names itself in the stage refusal.
+- [x] A stage is an object, so the registry decides who may run one. A stage that both decides and dials is run by a cast of travelers, one per layer, because no layer holds both.
+- [x] `pipestruct stage publish before` is in `prepublishOnly`, so the repo publishes through the gate it ships.
+- [ ] A `during ci` stage that observes a real run, once there is a transport.
+- [ ] Stage receipts written to a durable trace, and a `pipestruct stage audit` that reads them back.

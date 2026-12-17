@@ -1,0 +1,172 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { PERMISSION, createFabric } from '../src/fabric.mjs';
+import { LAYER } from '../src/layers.mjs';
+import { lintLayers } from '../src/layers.mjs';
+import { lintPacks } from '../src/lint.mjs';
+import { LIFECYCLE, PHASE, STAGES, STAGE_NAMES, createStage } from '../src/stages.mjs';
+import { PipeRefusal, refuse } from '../src/refusals.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const code = (expected) => (error) => error instanceof PipeRefusal && error.code === expected;
+
+test('nine stages, and an after may never decide', () => {
+  assert.equal(STAGE_NAMES.length, 9);
+  for (const name of STAGE_NAMES) {
+    if (name.endsWith('/after')) {
+      assert.deepEqual(STAGES[name], [PERMISSION.OBSERVE], `${name} can decide`);
+    } else {
+      assert.ok(STAGES[name].includes(PERMISSION.DECIDE), `${name} cannot stop`);
+    }
+  }
+});
+
+test('a lifecycle or phase outside the nine is refused', () => {
+  assert.throws(() => createStage({ lifecycle: 'deploy', phase: PHASE.BEFORE }), code('unknown_stage'));
+  assert.throws(() => createStage({ lifecycle: LIFECYCLE.CI, phase: 'later' }), code('unknown_stage'));
+});
+
+test('steps run in order and the receipts record each one', () => {
+  const stage = createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE });
+  const seen = [];
+  stage.step({ id: 'first', fn: () => { seen.push('first'); } });
+  stage.step({ id: 'second', fn: () => { seen.push('second'); } });
+
+  const done = stage.done();
+  assert.deepEqual(seen, ['first', 'second']);
+  assert.deepEqual(done.receipts.map((r) => [r.step, r.ok]), [['first', true], ['second', true]]);
+  assert.equal(done.gate, true);
+});
+
+test('a step that refuses stops the stage and names the step and the reason', () => {
+  const stage = createStage({ lifecycle: LIFECYCLE.PUBLISH, phase: PHASE.BEFORE });
+  stage.step({ id: 'layers', fn: () => {} });
+  assert.throws(
+    () => stage.step({ id: 'secrets', fn: () => refuse('secret_in_payload', 'packs/x: github_token at payload.token') }),
+    (error) => code('stage_refused')(error) && /secrets/.test(error.message) && /secret_in_payload/.test(error.message),
+  );
+  assert.deepEqual(stage.receipts().map((r) => [r.step, r.ok]), [['layers', true], ['secrets', false]]);
+});
+
+test('a step that returns a value is refused, the same rule as a hook', () => {
+  const stage = createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.AFTER });
+  assert.throws(() => stage.step({ id: 'sneaky', fn: () => ({ ok: false }) }), code('stage_rewrite'));
+});
+
+test('a step that throws something else is a stage refusal, not a crash', () => {
+  const stage = createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.DURING });
+  assert.throws(() => stage.step({ id: 'broken', fn: () => { throw new TypeError('boom'); } }), code('stage_refused'));
+});
+
+test('a required step that never ran is a refusal, not a pass', () => {
+  const stage = createStage({ lifecycle: LIFECYCLE.PUBLISH, phase: PHASE.BEFORE, require: ['layers', 'packs'] });
+  stage.step({ id: 'layers', fn: () => {} });
+  assert.throws(() => stage.done(), (error) => code('stage_incomplete')(error) && /packs/.test(error.message));
+});
+
+test('a step id may not run twice', () => {
+  const stage = createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE });
+  stage.step({ id: 'once', fn: () => {} });
+  assert.throws(() => stage.step({ id: 'once', fn: () => {} }), code('duplicate_object'));
+});
+
+test('under a registry, a gate stage needs decide and a witness stage does not', () => {
+  const fabric = createFabric();
+  fabric.object({ kind: 'stage', id: 'ci/after' });
+  fabric.object({ kind: 'stage', id: 'publish/before' });
+  fabric.group({ id: 'watch', permissions: ['observe'], objects: ['stage:ci/after'] });
+  fabric.group({ id: 'gate', permissions: ['observe', 'decide'], objects: ['stage:publish/before'] });
+
+  const watcher = fabric.init({ id: 'w', layer: LAYER.PACKS, groups: ['watch'] });
+  const decider = fabric.init({ id: 'd', layer: LAYER.PACKS, groups: ['gate'] });
+
+  // A witness stage is happy with observe alone.
+  assert.equal(createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.AFTER, fabric, traveler: watcher }).gate, false);
+  // A gate stage is not, because a gate that cannot refuse is a formality.
+  assert.throws(
+    () => createStage({ lifecycle: LIFECYCLE.PUBLISH, phase: PHASE.BEFORE, fabric, traveler: watcher }),
+    code('not_granted'),
+  );
+  assert.equal(createStage({ lifecycle: LIFECYCLE.PUBLISH, phase: PHASE.BEFORE, fabric, traveler: decider }).gate, true);
+});
+
+test('the repo passes its own publish gate, which is the gate the repo publishes through', () => {
+  const stage = createStage({
+    lifecycle: LIFECYCLE.PUBLISH,
+    phase: PHASE.BEFORE,
+    require: ['layers', 'packs'],
+  });
+
+  stage.step({
+    id: 'layers',
+    fn: () => {
+      const result = lintLayers(root);
+      if (!result.ok) refuse('layer_capability', JSON.stringify(result.findings));
+    },
+  });
+  stage.step({
+    id: 'packs',
+    fn: () => {
+      const result = lintPacks(join(root, 'packs'));
+      if (!result.ok) refuse('bad_pack', JSON.stringify(result.refusals));
+    },
+  });
+
+  const done = stage.done();
+  assert.equal(done.ok, true);
+  assert.deepEqual(done.steps, ['layers', 'packs']);
+});
+
+test('a coreforge-shaped request is gated before, during and after without changing hands', () => {
+  const fabric = createFabric();
+  fabric.object({ kind: 'repo', id: 'dhaupin/coreforge' });
+  fabric.object({ kind: 'secret', id: 'coreforge-token' });
+  fabric.object({ kind: 'stage', id: 'request/before' });
+  fabric.object({ kind: 'stage', id: 'request/after' });
+  fabric.group({
+    id: 'coreforge-read',
+    permissions: ['observe', 'dial'],
+    objects: ['repo:dhaupin/coreforge', 'stage:request/before', 'stage:request/after'],
+  });
+  fabric.group({
+    id: 'coreforge-decide',
+    permissions: ['observe', 'decide'],
+    objects: ['stage:request/before', 'stage:request/after'],
+  });
+  const connector = fabric.init({ id: 'coreforge-connector', layer: LAYER.CONNECTORS, groups: ['coreforge-read'] });
+  const packTraveler = fabric.init({ id: 'coreforge-pack', layer: LAYER.PACKS, groups: ['coreforge-decide'] });
+
+  // Before: may refuse the request outright.
+  const before = createStage({
+    lifecycle: LIFECYCLE.REQUEST,
+    phase: PHASE.BEFORE,
+    fabric,
+    travelers: [packTraveler, connector],
+  });
+  // assert returns true, and a step may not return anything, so the call is
+  // wrapped: even a truthy return is how a rewrite starts.
+  before.step({ id: 'scope', fn: () => { connector.assert(PERMISSION.DIAL, 'repo:dhaupin/coreforge'); } });
+  before.step({ id: 'secret-scope', fn: () => {
+    // The token is a different object and was never granted, so a request that
+    // reaches for it stops here rather than at the network.
+    if (connector.may(PERMISSION.DIAL, 'secret:coreforge-token')) refuse('not_granted', 'unreachable');
+  } });
+  assert.equal(before.done().ok, true);
+
+  // During: the call is made, and the traveller still cannot see the token.
+  assert.equal(connector.may(PERMISSION.DIAL, 'repo:dhaupin/coreforge'), true);
+  assert.equal(connector.may(PERMISSION.DIAL, 'secret:coreforge-token'), false);
+
+  // After: a witness, and it cannot decide anything about what already happened.
+  const after = createStage({
+    lifecycle: LIFECYCLE.REQUEST,
+    phase: PHASE.AFTER,
+    fabric,
+    travelers: [packTraveler, connector],
+  });
+  assert.deepEqual(STAGES['request/after'], [PERMISSION.OBSERVE]);
+  assert.throws(() => after.step({ id: 'rewrite', fn: () => ({ ok: true }) }), code('stage_rewrite'));
+});

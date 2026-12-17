@@ -52,6 +52,11 @@
     "layer_permission": "a group grants a permission the traveler's layer cannot hold",
     "unknown_traveler": "a traveler is missing, or a fabric run has none",
     "duplicate_traveler": "a traveler id is initialized twice",
-    "not_granted": "a traveler lacks the permission, or lacks it on that object"
+    "not_granted": "a traveler lacks the permission, or lacks it on that object",
+    "unknown_stage": "a lifecycle or phase is outside the nine the frame defines, or a step is malformed",
+    "stage_refused": "a step inside a stage refused, so the stage stopped and names the step",
+    "stage_incomplete": "a stage finished without running a step it declared as required",
+    "stage_rewrite": "a step returned a value, which is how a rewrite starts",
+    "bad_pack": "a pack fails its own manifest gate, so it cannot be trusted to hold a policy"
   }
 }

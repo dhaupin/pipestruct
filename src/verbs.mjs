@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { audit, fromJSON } from './trace.mjs';
+import { join } from 'node:path';
+
 import { LAYER_PERMISSIONS, OBJECT_KINDS, PERMISSIONS } from './fabric.mjs';
+import { createStage } from './stages.mjs';
 import { HOOKS, POINTS } from './hooks.mjs';
 import { lintLayers } from './layers.mjs';
 import { lintPacks } from './lint.mjs';
@@ -100,6 +103,31 @@ export const verbTable = {
   layers: ({ dir = '.' }) => {
     const report = lintLayers(dir);
     return { ok: report.ok, verb: 'layers', dir, layers: report.layers, findings: report.findings };
+  },
+
+  // The publish gate, run by the repo on itself. A project adds its own steps;
+  // this one ships the two gates that need nothing but the tree.
+  stage: ({ positional = [] } = {}) => {
+    const [lifecycle, phase] = positional;
+    const root = process.cwd();
+    const stage = createStage({ lifecycle, phase, require: ['layers', 'packs'] });
+
+    stage.step({
+      id: 'layers',
+      fn: () => {
+        const result = lintLayers(root);
+        if (!result.ok) refuse('layer_capability', JSON.stringify(result.findings));
+      },
+    });
+    stage.step({
+      id: 'packs',
+      fn: () => {
+        const result = lintPacks(join(root, 'packs'));
+        if (!result.ok) refuse('bad_pack', JSON.stringify(result.refusals));
+      },
+    });
+
+    return stage.done();
   },
 
   registry: () => ({

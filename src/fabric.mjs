@@ -10,6 +10,7 @@ export const OBJECT_KIND = Object.freeze({
   REPO: 'repo',
   SECRET: 'secret',
   SERVICE: 'service',
+  STAGE: 'stage',
 });
 
 export const OBJECT_KINDS = Object.freeze(Object.values(OBJECT_KIND));
