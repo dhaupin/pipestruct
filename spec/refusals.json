@@ -41,6 +41,17 @@
     "hook_rewrite": "a hook returned a value, which is how a rewrite starts",
     "hook_capacity": "a hook point already holds its maximum",
     "duplicate_hook": "a hook id is registered twice at the same point",
-    "hook_failed": "a hook threw something that was not a refusal, so the pipe fails closed"
+    "hook_failed": "a hook threw something that was not a refusal, so the pipe fails closed",
+    "unknown_object": "a grant or a declaration names an object that was never declared",
+    "duplicate_object": "an object is declared twice",
+    "unknown_group": "a group is missing, or a membership names one that does not exist",
+    "duplicate_group": "a group id is declared twice",
+    "unknown_permission": "a permission is outside the vocabulary",
+    "wildcard_grant": "a group asks for every permission or every object, which is not a grant",
+    "group_cycle": "groups include each other in a cycle",
+    "layer_permission": "a group grants a permission the traveler's layer cannot hold",
+    "unknown_traveler": "a traveler is missing, or a fabric run has none",
+    "duplicate_traveler": "a traveler id is initialized twice",
+    "not_granted": "a traveler lacks the permission, or lacks it on that object"
   }
 }

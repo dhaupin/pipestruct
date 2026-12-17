@@ -1,0 +1,98 @@
+---
+title: "The registry"
+description: "Objects, groups, permissions and travelers. The global registry that decides what may run, what it may touch, and what it may never see. One mechanism at three sizes."
+author: "Creadev.org"
+lang: "en"
+date: 2026-12-17
+last_modified_at: 2026-12-17
+nav_order: 6
+permalink: /reference/registry
+layout: default
+version: 0.1.0
+---
+
+# The registry
+
+The layers say what kind of module a contribution is. The registry says whether that module may run at all, and what it may touch if it does.
+
+Nothing runs under the registry without a traveler. A traveler is a module instance that has been let in: it has an id, a layer, and the groups it belongs to. Its authority is the union of those groups, intersected with what its layer may ever hold. Outside a registry the frame still runs unmanaged, which is what a test and a local run want and what a deployment must not do.
+
+## Four nouns
+
+**Objects** are the things worth protecting, declared once, with a kind: `pipe:demo`, `repo:acme/one`, `secret:forge-token`, `service:token-bucket`. A grant on an object that was never declared is refused, so a typo cannot silently grant nothing.
+
+**Permissions** are the six verbs: `observe`, `decide`, `dial`, `hold`, `schedule`, `admin`.
+
+**Groups** are a named set of permissions over a set of objects, and a group may include other groups. A group that asks for `*` is refused, because a wildcard is how a permission system becomes decorative.
+
+**Travelers** are the instances that act. `init({ id, layer, groups })` returns a handle with `may(permission, object)` and `assert(permission, object)`, and `stop(id)` revokes it.
+
+## The layer caps the group
+
+A group can grant anything the vocabulary allows. A traveler can only hold what its layer may hold, and a group that grants beyond the layer is refused rather than trimmed, because trimming leaves the group author believing in a permission that does not exist.
+
+| layer | may hold |
+|---|---|
+| `packs` | observe, decide |
+| `adapters` | observe, decide |
+| `connectors` | observe, dial |
+| `srv` | observe, dial, hold, schedule |
+| `services` | observe, hold, schedule |
+
+`admin` appears in no layer. Administration belongs to whoever operates the registry, so no traveler can hold it and no traveler can grant itself anything. That is the difference between a permission system and a suggestion.
+
+## Three sizes, one mechanism
+
+The same four nouns cover the whole range, which is why there is one registry rather than a small one and a large one.
+
+| size | what it looks like | how it is expressed |
+|---|---|---|
+| **a gate** | one pipe, and a policy that must not be skipped | one object, one group with `observe`, one traveler per pack |
+| **a firewall** | a pipe per workflow, an egress bound to one repository | objects per pipe and per repo, `decide` on the pipe, `dial` on one repo, separate travelers |
+| **a mesh** | tenants, each with its own pipes, credentials and repositories | one group per tenant, a traveler per layer per tenant, `dial` scoped to the tenant's repos |
+
+A tenant is not a traveler. A tenant is one group membership shared by the travelers that act for it, one per layer. That is how a tenant gets the right authority in each layer and never gets a layer's authority it lacks: the pack traveler can decide and cannot dial, the connector traveler can dial and cannot decide, and both answer to the same group.
+
+## Nothing runs unless it was let in
+
+`runPipe` takes `fabric` and `traveler` together. With a fabric, a pipe with no traveler is refused with `unknown_traveler`, and a traveler without `decide` on `pipe:<id>` is refused with `not_granted`. With no fabric the frame runs unmanaged, and the receipts are identical either way, which is tested rather than assumed.
+
+```js
+import { PERMISSION, createFabric } from 'pipestruct';
+
+const fabric = createFabric();
+fabric.object({ kind: 'pipe', id: 'memory-sync' });
+fabric.object({ kind: 'repo', id: 'acme/brain' });
+fabric.group({ id: 'sync', permissions: ['observe', 'decide'], objects: ['pipe:memory-sync'] });
+fabric.group({ id: 'sync-egress', permissions: ['dial'], objects: ['repo:acme/brain'] });
+
+const writer = fabric.init({ id: 'sync-pack', layer: 'packs', groups: ['sync'] });
+const dialer = fabric.init({ id: 'sync-dial', layer: 'connectors', groups: ['sync-egress'] });
+
+runPipe({ pack, events, rendering, fabric, traveler: writer });
+dialer.assert(PERMISSION.DIAL, 'repo:acme/brain');
+```
+
+## What it refuses
+
+| code | meaning |
+|---|---|
+| `unknown_object` | a grant or a declaration names an object that was never declared |
+| `duplicate_object` | an object is declared twice |
+| `unknown_group` | a group is missing, or an include names one that does not exist |
+| `duplicate_group` | a group id is declared twice |
+| `unknown_permission` | a permission is outside the six |
+| `wildcard_grant` | a group asks for every permission or every object |
+| `layer_permission` | a group grants what the traveler's layer cannot hold |
+| `unknown_traveler` | a fabric run has no traveler |
+| `duplicate_traveler` | a traveler id is initialized twice |
+| `not_granted` | a traveler lacks the permission, or lacks it on that object |
+| `revoked` | a traveler was stopped |
+
+## What it is not
+
+Not an identity provider. A traveler id is a label, not an authenticated principal, and nothing here proves who called `init`. The registry decides what a module may touch once it is inside the process. If the process is hostile, the registry is not the thing that saves you.
+
+Not a sandbox. Same as the layers: this stops accidents, lazy privilege grabs and a community contribution that wants a socket it never needed. It does not stop a determined attacker with code execution in the same process.
+
+Not persistent. A registry is built in memory by whoever starts the process. Persisting it, signing it and shipping it between machines is the traveler question, and it is open.

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { audit, fromJSON } from './trace.mjs';
+import { LAYER_PERMISSIONS, OBJECT_KINDS, PERMISSIONS } from './fabric.mjs';
 import { HOOKS, POINTS } from './hooks.mjs';
 import { lintLayers } from './layers.mjs';
 import { lintPacks } from './lint.mjs';
@@ -100,6 +101,14 @@ export const verbTable = {
     const report = lintLayers(dir);
     return { ok: report.ok, verb: 'layers', dir, layers: report.layers, findings: report.findings };
   },
+
+  registry: () => ({
+    ok: true,
+    verb: 'registry',
+    objects: OBJECT_KINDS,
+    permissions: PERMISSIONS,
+    layers: LAYER_PERMISSIONS,
+  }),
 
   hooks: () => ({
     ok: true,

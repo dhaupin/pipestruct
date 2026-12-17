@@ -182,3 +182,16 @@ The reframe: the frame is not closed, it is extensible at four named points and 
 - [x] A pipe with no hooks is unchanged: `hooks` defaults to null and the receipts are identical, which is tested rather than assumed.
 - [x] `pipestruct hooks` lists the points and their capabilities.
 - [ ] A trace exporter and a metrics hook as the first two real citizens, once there is a transport to observe.
+
+## P10 - the global registry, at three sizes
+
+The claim to support: a stranger builds something cool on this, at the size of a single gate or a whole mesh, and the registry stops the nefarious part from running or touching. One mechanism, not three.
+
+- [x] `src/fabric.mjs`: objects with a kind, groups that compose, six permissions, travelers that are initialized rather than assumed.
+- [x] A traveler's authority is its groups intersected with what its layer may ever hold. A group that grants beyond the layer is refused rather than trimmed, because trimming leaves the author believing in a permission that does not exist.
+- [x] `admin` is in no layer, so no traveler can hold it and no traveler can grant itself anything.
+- [x] No wildcards. A grant on an undeclared object is refused, so a typo cannot grant nothing quietly.
+- [x] `runPipe` takes a fabric and a traveler together: under a registry a pipe with no traveler does not run, and a traveler without decide on its pipe does not run. Unmanaged runs are unchanged, which is tested.
+- [x] The three sizes are one test: a gate that observes and cannot run, a firewall that decides on one pipe and dials one repo, a mesh where two tenants cannot reach each other.
+- [ ] Travelers that persist and travel between processes. Today a registry is built in memory by whoever starts the process, so a traveler is a label rather than a principal. That is the open question, and it is the one that decides whether the mesh rung is real.
+- [ ] Sidecars. A `srv` with an adjacent process needs a way to say so, and today it would be a `services` entry with a lifecycle rather than a sibling process.

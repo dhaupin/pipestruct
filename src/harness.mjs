@@ -3,6 +3,7 @@ import { coalesce, createBudget, deferEvent, squash } from './levers.mjs';
 import { refuse } from './refusals.mjs';
 import { createTrace } from './trace.mjs';
 import { HOOK, runHook } from './hooks.mjs';
+import { PERMISSION } from './fabric.mjs';
 
 // One pipe over a list of events. The harness owns the order of operations:
 // plan the trace entry, apply the pack's decision, then settle. The trace is
@@ -16,7 +17,16 @@ export function runPipe({
   at = 0,
   trace = null,
   hooks = null,
+  fabric = null,
+  traveler = null,
 }) {
+  // Under a fabric, nothing runs without a traveler, and the traveler must be
+  // allowed to decide on this pipe. Outside a fabric the frame runs unmanaged,
+  // which is what tests and a local run want and what a deployment must not do.
+  if (fabric) {
+    if (!traveler) refuse('unknown_traveler', `pipe ${pack.id} needs a traveler`);
+    traveler.assert(PERMISSION.DECIDE, `pipe:${pack.id}`);
+  }
   const t = trace ?? createTrace({ pipe: pack.id, tier, budget: budget.limit });
   const receipts = [];
   const pending = new Map();
