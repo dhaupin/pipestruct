@@ -241,3 +241,15 @@ The claim: provenance is not a permission. A firewall pack someone wrote at home
 - [x] A refusal inside a member stops the mash and keeps the member's own code, and the receipt names the member that decided.
 - [ ] The same provenance test for adapters, connectors, services and hooks, so "the other modifiers, similar" is checked rather than asserted.
 - [ ] A shipped mash, being a named ruleset that is a composition, so "supported wild rulesets" has a form rather than being a folder of packs.
+
+## P15 - separate the runtime, and the rest follows
+
+Two claims, one mechanism. The core imports no layer, so it can be released on its own. Customizations run behind a boundary, so the core is not slowed or shaped by them.
+
+- [x] `lintCore` and `pipestruct core`: the core imports no layer, checked in both directions and tested for non-vacuity.
+- [x] `runPipe({ decider })`: `decide` is the one pluggable step; trace, budget, levers and settle stay in the core.
+- [x] `runWorker`: registry-gated process init, role and rules declared by the parent and checked by the child, events only, contract enforced at the boundary, timeout and kill.
+- [x] `docs/reference/runtime.md`: the table of who owns each step, and the honest limit, being a capability boundary rather than a memory sandbox.
+- [ ] The same boundary for adapters, connectors and services, so every layer has an out-of-process mode rather than only packs.
+- [ ] A `pypi` and a `crates` port that share the refusal codes, with a conformance suite in `spec/` so "the same contract" is checkable rather than aspirational.
+- [ ] A per-pack choice in the manifest, `isolation: inline | process`, so the operator's decision lives where the pack is declared.

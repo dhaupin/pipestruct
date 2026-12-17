@@ -14,6 +14,7 @@ import {
   assertService,
   capabilities,
   forbiddenIn,
+  lintCore,
   lintLayers,
   specifiersIn,
 } from '../src/layers.mjs';
@@ -211,4 +212,22 @@ test('the serving frame writes the header policy on every response', async () =>
   } finally {
     await frame.close();
   }
+});
+
+test('the core imports no layer, which is what keeps the runtime portable', () => {
+  const report = lintCore(ROOT);
+  assert.deepEqual(report.findings, []);
+  assert.equal(report.ok, true);
+});
+
+test('the core check is not vacuous: it finds a core file that reaches into a pack', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-core-'));
+  mkdirSync(join(dir, 'src'));
+  mkdirSync(join(dir, 'packs', 'public', 'x'), { recursive: true });
+  writeFileSync(join(dir, 'src', 'bad.mjs'), "import x from '../packs/public/x/index.js';\nexport default x;\n");
+
+  const report = lintCore(dir);
+  assert.equal(report.ok, false);
+  assert.equal(report.findings[0].code, 'core_imports_layer');
+  assert.match(report.findings[0].imports, /packs/);
 });

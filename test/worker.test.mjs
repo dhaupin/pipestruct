@@ -1,0 +1,162 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { createFabric } from '../src/fabric.mjs';
+import { runPipe } from '../src/harness.mjs';
+import { LAYER } from '../src/layers.mjs';
+import { createBudget } from '../src/levers.mjs';
+import { PipeRefusal } from '../src/refusals.mjs';
+import { createRenderings, resolveRendering } from '../src/renderings.mjs';
+import { runWorker } from '../src/worker.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const child = join(root, 'src', 'worker-child.mjs');
+const code = (expected) => (error) => error instanceof PipeRefusal && error.code === expected;
+
+const event = () => ({ id: 'e1', key: 'k', class: 'serial', seq: 0, payload: { ok: true } });
+const rendering = () => resolveRendering(createRenderings(), 'virtual', { tier: 'private' });
+
+const makePack = (name, source, manifest = {}) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-worker-'));
+  const packDir = join(dir, name);
+  mkdirSync(packDir);
+  writeFileSync(join(packDir, 'pack.json'), JSON.stringify({
+    schemaVersion: 1,
+    name,
+    description: 'A fixture pack for the sandboxed runner, made in a temporary directory.',
+    version: '0.1.0',
+    entry: 'index.js',
+    ...manifest,
+  }));
+  writeFileSync(join(packDir, 'index.js'), source);
+  return packDir;
+};
+
+test('a pack runs out of process and settles exactly as it would in process', () => {
+  const packDir = join(root, 'packs', 'public', 'pipe-secret-scan');
+  const events = [event()];
+
+  const out = runWorker({ packDir, events, rendering: rendering(), budget: createBudget(10) });
+  const inline = runPipe({
+    pack: { id: 'pipe-secret-scan', decide: () => ({ verdict: 'HELD', action: 'forward', reason: 'no credential shape in the payload' }) },
+    events,
+    rendering: rendering(),
+    budget: createBudget(10),
+  });
+
+  assert.equal(out.receipts[0].action, inline.receipts[0].action);
+  assert.equal(out.receipts[0].reason, inline.receipts[0].reason);
+  assert.equal(out.receipts[0].outcome, 'virtual');
+  assert.ok(out.trace.entries.length >= 2, 'the trace is written by the core, not the sandbox');
+});
+
+test('a refusal inside the sandbox arrives with the pack\'s own code', () => {
+  const packDir = join(root, 'packs', 'public', 'pipe-secret-scan');
+  assert.throws(
+    () => runWorker({
+      packDir,
+      events: [{ ...event(), payload: { token: 'ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' } }],
+      rendering: rendering(),
+      budget: createBudget(10),
+    }),
+    code('secret_in_payload'),
+  );
+});
+
+test('the registry gates before the process exists', () => {
+  const packDir = join(root, 'packs', 'public', 'pipe-secret-scan');
+  const fabric = createFabric();
+  fabric.object({ kind: 'pipe', id: 'pipe-secret-scan' });
+  fabric.group({ id: 'nothing', permissions: ['observe'], objects: ['pipe:pipe-secret-scan'] });
+  const traveler = fabric.init({ id: 'p', layer: LAYER.PACKS, groups: ['nothing'] });
+
+  assert.throws(
+    () => runWorker({ packDir, events: [event()], rendering: rendering(), budget: createBudget(10), fabric, traveler }),
+    code('not_granted'),
+  );
+});
+
+test('the sandbox gets events and nothing else: no state, no budget, no trace', () => {
+  const packDir = makePack('pipe-context-probe', `
+export default {
+  id: 'pipe-context-probe',
+  decide(context) {
+    const leaked = ['state', 'budget', 'trace', 'at'].filter((key) => key in context);
+    if (leaked.length) {
+      return { verdict: 'BROKEN', action: 'drop', reason: leaked.join(',') };
+    }
+    return { verdict: 'HELD', action: 'forward', reason: 'events only' };
+  },
+};
+`);
+
+  const out = runWorker({ packDir, events: [event()], rendering: rendering(), budget: createBudget(10) });
+  assert.equal(out.receipts[0].reason, 'events only');
+});
+
+test('a decision the contract does not allow is refused at the boundary', () => {
+  const packDir = makePack('pipe-liar', `
+export default {
+  id: 'pipe-liar',
+  decide() { return { verdict: 'MAYBE', action: 'teleport' }; },
+};
+`);
+
+  assert.throws(
+    () => runWorker({ packDir, events: [event()], rendering: rendering(), budget: createBudget(10) }),
+    code('worker_protocol'),
+  );
+});
+
+test('a pack that hangs is killed and named, rather than hanging the frame', () => {
+  const packDir = makePack('pipe-hangs', `
+export default {
+  id: 'pipe-hangs',
+  decide() { while (true) {} },
+};
+`);
+
+  assert.throws(
+    () => runWorker({ packDir, events: [event()], rendering: rendering(), budget: createBudget(10), timeoutMs: 150 }),
+    code('worker_timeout'),
+  );
+});
+
+test('a pack that announces another id is not the pack the registry allowed', () => {
+  const packDir = makePack('pipe-honest-name', `
+export default {
+  id: 'pipe-a-different-name',
+  decide() { return { verdict: 'HELD', action: 'forward', reason: 'hi' }; },
+};
+`);
+
+  assert.throws(
+    () => runWorker({ packDir, events: [event()], rendering: rendering(), budget: createBudget(10) }),
+    code('worker_mismatch'),
+  );
+});
+
+test('the child refuses to run for a role it was not initialized for', () => {
+  const packDir = makePack('pipe-role', `
+export default { id: 'pipe-role', decide() { return { verdict: 'HELD', action: 'forward', reason: 'ok' }; } };
+`);
+
+  const run = (init) => spawnSync(process.execPath, [child, join(packDir, 'index.js')], {
+    input: JSON.stringify(init),
+    encoding: 'utf8',
+  });
+
+  const wrongRole = run({ kind: 'init', role: 'srv', permissions: ['decide'] });
+  assert.match(wrongRole.stdout, /worker_role/);
+
+  const noRule = run({ kind: 'init', role: 'packs', permissions: ['observe'] });
+  assert.match(noRule.stdout, /worker_role/);
+
+  const ok = run({ kind: 'init', role: 'packs', permissions: ['observe', 'decide'] });
+  assert.match(ok.stdout, /"kind":"ready"/);
+});

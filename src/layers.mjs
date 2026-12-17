@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 
 import { refuse } from './refusals.mjs';
 
@@ -167,4 +167,30 @@ export function assertLayers(root) {
     refuse(first.code, detail);
   }
   return report;
+}
+
+// The other half of the layer boundary, and the one that keeps the runtime
+// portable: the core may not import any layer. A pack that reaches into the
+// core is an extension using a level it was granted; a core that reaches into
+// a pack is a runtime that cannot be released without the pack, which is how
+// a frame stops being an engine.
+export function lintCore(root) {
+  const coreDir = join(root, 'src');
+  const findings = [];
+
+  for (const file of readdirSync(coreDir).filter((name) => name.endsWith('.mjs'))) {
+    const source = readFileSync(join(coreDir, file), 'utf8');
+    for (const match of source.matchAll(/(?:from\s+|import\(\s*)['"]([^'"]+)['"]/g)) {
+      const specifier = match[1];
+      if (!specifier.startsWith('.')) continue;
+
+      const resolved = relative(root, resolve(coreDir, specifier));
+      const [head] = resolved.split(sep);
+      if (LAYERS.includes(head)) {
+        findings.push({ code: 'core_imports_layer', file: `src/${file}`, imports: resolved });
+      }
+    }
+  }
+
+  return { findings, ok: findings.length === 0 };
 }

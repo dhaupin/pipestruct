@@ -19,6 +19,7 @@ export function runPipe({
   hooks = null,
   fabric = null,
   traveler = null,
+  decider = null,
 }) {
   // Under a fabric, nothing runs without a traveler, and the traveler must be
   // allowed to decide on this pipe. Outside a fabric the frame runs unmanaged,
@@ -38,6 +39,10 @@ export function runPipe({
   // A pack's own hooks are validated before the first event, so a bad hook
   // cannot fail halfway through a run.
   packHooks(pack);
+  // decide() is the one pluggable step. In-process it is the pack's own
+  // method; out of process it is a pull from a sandboxed worker that never
+  // sees the state, the budget or the trace. Settling stays in the core.
+  const decide = decider ?? ((context) => pack.decide(context));
   const t = trace ?? createTrace({ pipe: pack.id, tier, budget: budget.limit });
   const receipts = [];
   const pending = new Map();
@@ -50,7 +55,7 @@ export function runPipe({
     const event = normalize(raw);
     runPackHooks(pack, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
     runHook(hooks, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
-    const decided = pack.decide({ event, state, budget, at: clock });
+    const decided = decide({ event, state, budget, at: clock });
     runPackHooks(pack, HOOK.AFTER_DECIDE, { pipe: pack.id, event, decided, tier });
     runHook(hooks, HOOK.AFTER_DECIDE, { pipe: pack.id, event, decided, tier });
 

@@ -62,6 +62,11 @@
     "duplicate_schema": "a schema is registered twice at the same version",
     "schema_violation": "a value does not match the shape the registry loaded, or a schema contradicts itself",
     "unknown_type": "a schema declares a type outside the structural vocabulary",
-    "bad_mash": "a mash has no members, or a member is not a pack"
+    "bad_mash": "a mash has no members, or a member is not a pack",
+    "worker_failed": "the sandboxed pack process failed or exited non-zero",
+    "worker_timeout": "the sandboxed pack process exceeded its time budget",
+    "worker_protocol": "the sandboxed pack process spoke outside the protocol, or answered with something that is not a decision",
+    "worker_role": "the sandboxed process was initialized for a role or a rule set it may not use",
+    "worker_mismatch": "the sandboxed pack announced an id other than the one the registry allowed"
   }
 }

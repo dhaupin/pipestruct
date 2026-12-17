@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { LAYER_PERMISSIONS, OBJECT_KINDS, PERMISSIONS, createFabric } from './fabric.mjs';
 import { createStage } from './stages.mjs';
 import { HOOKS, POINTS } from './hooks.mjs';
-import { lintLayers } from './layers.mjs';
+import { lintCore, lintLayers } from './layers.mjs';
 import { lintPacks } from './lint.mjs';
 import { loadPack, loadPacks } from './packs.mjs';
 import { createRegistry } from './registry.mjs';
@@ -98,6 +98,11 @@ export const verbTable = {
     const registry = createRegistry();
     registry.provision({ id });
     return registry.revoke(id);
+  },
+
+  core: ({ dir = '.' }) => {
+    const report = lintCore(dir);
+    return { ok: report.ok, verb: 'core', dir, findings: report.findings };
   },
 
   layers: ({ dir = '.' }) => {
