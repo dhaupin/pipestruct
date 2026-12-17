@@ -1,6 +1,6 @@
 # pipestruct 0.1.0
 
-A portable chokepoint that holds the credential, paces the calls, and leaves a receipt for every decision it made about them.
+A portable chokepoint that holds the credential, paces the calls, and leaves a receipt for every decision it made about them. Part router, part firewall, part classifier, part proxy, with a policy that is fully extensible and a frame that deliberately is not. The five roles, the mechanism behind each and the limit of each are in [what it is](./docs/reference/what-it-is.md).
 
 It exists because a memory-first agent pointed at a git repository will damage that account's standing in an afternoon without doing anything malicious. The origin, the coverage matrix and the honest gaps are in [labs/why.md](./labs/why.md).
 

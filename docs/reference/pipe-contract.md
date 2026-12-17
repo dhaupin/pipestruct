@@ -5,7 +5,7 @@ author: "Creadev.org"
 lang: "en"
 date: 2026-12-17
 last_modified_at: 2026-12-17
-nav_order: 2
+nav_order: 3
 permalink: /reference/pipe-contract
 layout: default
 version: 0.1.0

@@ -168,4 +168,5 @@ Nobody knows yet, and that is fine, but the raw material has to exist before the
 - [x] The origin, the four punishment gradients (primary limit, secondary limits, abuse detection, CI minutes), and the reason a control inside the tool it protects gets bypassed.
 - [x] The coverage matrix: failure mode, what happens without a chokepoint, what covers it, what the receipt says.
 - [x] The gaps named as the path, and the adopter ladder with rung three marked as the honest unknown.
-- [ ] Rewrite this page when rung three has an answer. It is raw material, not positioning.
+- [x] The roles, named: router, firewall, classifier, proxy, and a policy that is extensible over a frame that is not. See [what-it-is](../docs/reference/what-it-is.md). Two of the five are marked as not yet earned, and the closed frame is now a test rather than a claim.
+- [ ] Rewrite `why.md` when rung three has an answer. It is raw material, not positioning.

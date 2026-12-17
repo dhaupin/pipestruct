@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -139,6 +139,26 @@ test('a directory with no entry point is a finding, not a silent skip', () => {
   });
   const report = lintLayers(root);
   assert.ok(report.findings.some((f) => f.code === 'missing_entry' && f.id === 'empty'));
+});
+
+test('the frame itself is closed: no layer carries a copy of a closed module', () => {
+  // The policy is extensible and the frame is not. If a contribution could
+  // ship its own harness, tiers, refusals, trace or gate, then the thing
+  // being gated could be replaced by the thing it gates.
+  const closed = new Set([
+    'harness.mjs', 'tiers.mjs', 'refusals.mjs', 'trace.mjs',
+    'layers.mjs', 'contract.mjs', 'levers.mjs', 'registry.mjs',
+  ]);
+  const found = [];
+  for (const layer of LAYERS) {
+    const dir = join(ROOT, layer);
+    if (!existsSync(dir)) continue;
+    for (const entry of readdirSync(dir, { recursive: true })) {
+      const name = String(entry).split('/').pop();
+      if (closed.has(name)) found.push(`${layer}/${entry}`);
+    }
+  }
+  assert.deepEqual(found, [], `the frame is forkable from: ${found.join(', ')}`);
 });
 
 test('a service that cannot stop is refused, because that is how timers leak', () => {
