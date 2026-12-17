@@ -219,3 +219,14 @@ The correction: the family is a working model, not the product. The shipped surf
 - [x] The publish gate validates every shipped manifest against `pack/1`.
 - [ ] A registry document format with a version and a signature, so a registry can travel between machines. That is the same open question as the traveler, and it is now asked twice, which usually means it is the next thing.
 - [ ] A second worked example that is not a markdown format, so the docs cannot drift back into describing one consumer.
+
+## P13 - packs are the on-ramp, and packs are a hooks beast
+
+The correction to P12: decoupling from the family does not mean hiding the extension format. Packs are the format, `packs/public` is the community surface, packstruct is the manifest spec, and `.this` arrives as a pack input. Most people will never write a connector, and that is the design.
+
+- [x] `docs/reference/writing-a-pack.md`: three files, the manifest, the pipe, and the table of what a pack has to ask another layer for.
+- [x] A pack may carry hooks: declared in `pack.json` by export name, bound by `loadPack`, run by the harness at the four points.
+- [x] Pack hooks are scoped to their own runs. A pack already sees its own pipe's events through `decide`, so a hook on its own pipe is not an escalation and a hook that reached another pipe would be.
+- [x] A declared hook the module does not export is refused at load rather than silently skipped, and the manifest gate refuses an unknown point.
+- [ ] `.this` as a pack input: a record is a payload, and the frame should not need to know what one is. That is the next format to land, and it lands as a pack rather than as a change to the engine.
+- [ ] A pack that demonstrates every hook point, so the on-ramp has a worked example rather than a table.

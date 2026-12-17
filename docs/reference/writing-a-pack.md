@@ -1,0 +1,105 @@
+---
+title: "Writing a pack"
+description: "The lowest rung: define a policy with three files and no other layer. What a pack is, what it may carry, and what it has to ask the frame for instead."
+author: "Creadev.org"
+lang: "en"
+date: 2026-12-17
+last_modified_at: 2026-12-17
+nav_order: 8
+permalink: /reference/writing-a-pack
+layout: default
+version: 0.1.0
+---
+
+# Writing a pack
+
+You do not have to write an adapter, a connector, a server or a service. Most extensions are a pack, and a pack is three files.
+
+```text
+packs/public/pipe-your-idea/
+  pack.json     the manifest, per the packstruct spec
+  index.js      the pipe: what happens to an event
+  README.md     the rule, stated before the module is described
+```
+
+`packs/public` is the community surface. A pack declares its tier, so a public pack cannot quietly become private later, and the tier is the disclosure claim rather than a label.
+
+## The manifest
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "pipe-your-idea",
+  "description": "One sentence about the policy this holds and what it refuses.",
+  "version": "0.1.0",
+  "entry": "index.js",
+  "hooks": { "afterDecide": "countVerdicts" }
+}
+```
+
+The manifest is checked against a schema the operator loads, not one the pack brings, so a manifest cannot describe itself into validity. `hooks` is optional and maps a frame point to an export name in the entry module.
+
+## The pipe
+
+```js
+import { ACTION, VERDICT, decision } from 'pipestruct';
+
+export default {
+  id: 'pipe-your-idea',
+  appliesTo: (event) => event.class === 'serial',
+
+  decide({ event, state, budget }) {
+    if (!budget.left) {
+      return decision({ verdict: VERDICT.BOUNDED, action: ACTION.DEFER, reason: 'no budget' });
+    }
+    return decision({ verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'plain' });
+  },
+};
+```
+
+`decide` returns one of four verdicts and one of five actions. It is pure: no socket, no clock, no file, and the state it gets is the map the harness passes in.
+
+## Packs carry hooks
+
+A pack is a hooks beast. The four frame points are available to a pack, declared in the manifest and exported from the module:
+
+```js
+export function countVerdicts({ decided }) {
+  metrics.increment(`verdict.${decided.verdict}`);
+}
+```
+
+```json
+{ "hooks": { "afterDecide": "countVerdicts" } }
+```
+
+Three rules hold:
+
+- a pack's hooks are **scoped to that pack's own runs**, because a pack already sees every event of its own pipe through `decide` and a hook that reached another pipe's events would be an escalation,
+- a declared hook the module does not export is a refusal at load, not a silence,
+- a hook returns nothing. A return value is refused with `hook_rewrite`, because a return value is how a rewrite starts.
+
+## What a pack has to ask for
+
+A pack cannot dial, cannot keep a timer, and cannot hold state between runs. Those are levels, and levels belong to other layers:
+
+| you want | you write | the registry grants |
+|---|---|---|
+| to reach a host | a connector | `dial` on one object |
+| to keep a clock or a cache | a service | `hold`, `schedule` |
+| to serve a port | an `srv` | `dial`, `hold`, `schedule` |
+
+That is the point of the engine rather than a limitation of it. A pack that needs the network asks for a connector, and the registry decides which object that connector may reach. The pack never holds the credential.
+
+## `.this` records
+
+A record format is a payload. The `.this` format is arriving as a pack input: a record is what an event carries, and a pack decides what happens to it, which is the same contract as any other payload. Nothing in the frame knows what a record is, which is why the format can arrive as a pack rather than as a change to the engine.
+
+## The check
+
+```console
+$ pipestruct lint packs/public
+{ "ok": true, "verdicts": [ { "pack": "pipe-your-idea", "verdict": "HELD" } ] }
+```
+
+The gate reads the manifest and the tree. It does not run your code, so a hostile pack cannot execute during the check, and the same gate is what `pipestruct stage publish before` runs before this repository publishes.

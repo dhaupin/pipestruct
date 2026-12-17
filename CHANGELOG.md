@@ -13,6 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `adapters/this-record` and `connectors/github-rest`: one example of each required layer, so the shape is a file rather than a paragraph.
 - `srv/http`: the serving frame. It binds, routes health and one route per provisioned pipe, and writes the baseline security headers on every response.
 - `packs/public/pipe-header-policy`: the browser boundary as a pipe. Baseline headers, a CSP for an HTML response that has none, and a refusal for wildcard origin with credentials.
+- A pack may carry hooks. `pack.json` declares a point by export name, `loadPack` binds it from the module, and the harness runs it scoped to that pack's own runs. A declared hook the module does not export is `hook_capability` at load; a hook that returns a value is `hook_rewrite`; an unknown point is `unknown_hook` in the manifest gate.
+- `docs/reference/writing-a-pack.md`: the lowest rung. Three files, no other layer, and what a pack has to ask the frame for instead.
 - `src/fabric.mjs` schemas: a shape is loaded by the operator and a contribution is validated against it. `schema`, `validate`, and `load` for a whole registry document. An unregistered schema is a refusal rather than a skip, and a shipped registry cannot arrive with a grant the vocabulary forbids.
 - `pipestruct stage publish before` now validates every shipped manifest against `pack/1`, so the gate the repo ships is the gate the repo passes.
 - The shipped docs no longer name a particular consumer. The engine is described as a broker of levels, and the worked example is one example rather than the shape.

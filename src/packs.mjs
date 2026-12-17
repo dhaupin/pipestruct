@@ -19,7 +19,23 @@ export async function loadPack(dir) {
     refuse('bad_manifest', `${manifest.name}: entry has no decide()`);
   }
 
-  return { ...pack, id: pack.id ?? manifest.name, manifest };
+  // A manifest may declare hooks by export name, so a pack's hooks are visible
+  // in the manifest and wired from the module rather than hidden in code. A
+  // declared hook that the module does not export is a refusal, not a silence.
+  const bound = {};
+  for (const [point, exportName] of Object.entries(manifest.hooks ?? {})) {
+    if (typeof module[exportName] !== 'function') {
+      refuse('hook_capability', `${manifest.name}.${point}: ${exportName} is not exported`);
+    }
+    bound[point] = module[exportName];
+  }
+
+  return {
+    ...pack,
+    id: pack.id ?? manifest.name,
+    manifest,
+    hooks: { ...(pack.hooks ?? {}), ...bound },
+  };
 }
 
 export async function loadPacks(root, names = null) {

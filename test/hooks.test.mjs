@@ -1,5 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { loadPack } from '../src/packs.mjs';
 
 import { ACTION, OP_CLASS, VERDICT, decision } from '../src/contract.mjs';
 import { CAPABILITY, HOOK, HOOKS, POINTS, createHooks } from '../src/hooks.mjs';
@@ -135,4 +141,81 @@ test('a pipe with no hooks behaves exactly as before, and hooks leave the audit 
 
   assert.deepEqual(observed.receipts, plain.receipts);
   assert.equal(audit(observed.trace).ok, true);
+});
+
+test('a pack may carry its own hooks, and they run on its own events', () => {
+  const seen = [];
+  const pack = {
+    ...forwardingPack,
+    id: 'pack-with-hooks',
+    hooks: {
+      beforeDecide: ({ event: e }) => { seen.push(`before:${e.id}`); },
+      afterDecide: ({ decided }) => { seen.push(`after:${decided.verdict}`); },
+      afterForward: ({ outcome }) => { seen.push(`forward:${outcome.rendering}`); },
+    },
+  };
+
+  runPipe({
+    pack,
+    events: [event('a'), event('b')],
+    rendering: resolveRendering(createRenderings(), 'virtual', { tier: 'private' }),
+    budget: createBudget(10),
+    tier: 'private',
+  });
+
+  assert.deepEqual(seen, [
+    'before:a', 'after:HELD', 'forward:virtual',
+    'before:b', 'after:HELD', 'forward:virtual',
+  ]);
+});
+
+test('a pack hook that returns a value is refused, same rule as a registry hook', () => {
+  const pack = { ...forwardingPack, hooks: { afterDecide: () => ({ verdict: 'LEAKED' }) } };
+  assert.throws(() => run(pack), code('hook_rewrite'));
+});
+
+test('a pack hook may veto, and an unknown point is refused before the first event', () => {
+  const vetoing = {
+    ...forwardingPack,
+    hooks: { beforeDecide: () => refuse('secret_in_payload', 'no') },
+  };
+  assert.throws(() => run(vetoing), code('secret_in_payload'));
+
+  const wrongPoint = { ...forwardingPack, hooks: { onReceipt: () => {} } };
+  assert.throws(() => run(wrongPoint), code('unknown_hook'));
+
+  const notAFunction = { ...forwardingPack, hooks: { afterDecide: 'nope' } };
+  assert.throws(() => run(notAFunction), code('hook_capability'));
+});
+
+test('pack hooks are scoped to their own pipe and never see another pipe', () => {
+  let seenByA = 0;
+  const a = { ...forwardingPack, id: 'a', hooks: { beforeDecide: () => { seenByA += 1; } } };
+  const b = { ...forwardingPack, id: 'b' };
+
+  run(a);
+  run(b);
+  run(b);
+
+  assert.equal(seenByA, 1, 'a saw another pipe');
+});
+
+test('a manifest declares a hook by export name, and the loader binds it', async () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const pack = await loadPack(join(root, 'test', 'fixtures', 'good', 'packs', 'hooked-pipe'));
+  assert.equal(typeof pack.hooks.afterDecide, 'function');
+
+  // A declared hook the module does not export is a refusal, not a silence.
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-hook-'));
+  writeFileSync(join(dir, 'pack.json'), JSON.stringify({
+    schemaVersion: 1,
+    name: 'ghost-hook',
+    description: 'A fixture that declares a hook the module does not export.',
+    version: '1.0.0',
+    entry: 'index.js',
+    hooks: { afterDecide: 'missingExport' },
+  }));
+  writeFileSync(join(dir, 'index.js'), 'export default { id: "ghost-hook", decide: () => ({ verdict: "HELD", action: "forward" }) };\n');
+
+  await assert.rejects(() => loadPack(dir), code('hook_capability'));
 });

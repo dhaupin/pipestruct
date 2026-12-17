@@ -46,6 +46,19 @@ export function lintPacks(root) {
     if (typeof manifest.entry !== 'string' || !existsSync(join(dir, manifest.entry))) {
       problems.push('entry must name an existing file');
     }
+    if (manifest.hooks !== undefined) {
+      const points = ['beforeDecide', 'afterDecide', 'afterForward', 'onRefusal'];
+      if (manifest.hooks === null || typeof manifest.hooks !== 'object' || Array.isArray(manifest.hooks)) {
+        problems.push('hooks must be an object of point to export name');
+      } else {
+        for (const [point, exportName] of Object.entries(manifest.hooks)) {
+          if (!points.includes(point)) problems.push(`hooks.${point} is not a frame point`);
+          else if (typeof exportName !== 'string' || exportName.length === 0) {
+            problems.push(`hooks.${point} must name an export`);
+          }
+        }
+      }
+    }
     if (seen.has(manifest.name)) {
       problems.push(`duplicate id, also at ${seen.get(manifest.name)}`);
     } else {

@@ -2,7 +2,7 @@ import { ACTION, OP_CLASS, VERDICT, decision, receipt } from './contract.mjs';
 import { coalesce, createBudget, deferEvent, squash } from './levers.mjs';
 import { refuse } from './refusals.mjs';
 import { createTrace } from './trace.mjs';
-import { HOOK, runHook } from './hooks.mjs';
+import { HOOK, packHooks, runHook, runPackHooks } from './hooks.mjs';
 import { PERMISSION } from './fabric.mjs';
 
 // One pipe over a list of events. The harness owns the order of operations:
@@ -27,6 +27,9 @@ export function runPipe({
     if (!traveler) refuse('unknown_traveler', `pipe ${pack.id} needs a traveler`);
     traveler.assert(PERMISSION.DECIDE, `pipe:${pack.id}`);
   }
+  // A pack's own hooks are validated before the first event, so a bad hook
+  // cannot fail halfway through a run.
+  packHooks(pack);
   const t = trace ?? createTrace({ pipe: pack.id, tier, budget: budget.limit });
   const receipts = [];
   const pending = new Map();
@@ -37,8 +40,10 @@ export function runPipe({
   try {
   for (const raw of events) {
     const event = normalize(raw);
+    runPackHooks(pack, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
     runHook(hooks, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
     const decided = pack.decide({ event, state, budget, at: clock });
+    runPackHooks(pack, HOOK.AFTER_DECIDE, { pipe: pack.id, event, decided, tier });
     runHook(hooks, HOOK.AFTER_DECIDE, { pipe: pack.id, event, decided, tier });
 
     t.plan({
@@ -68,7 +73,7 @@ export function runPipe({
       }
       case ACTION.FORWARD:
       case ACTION.DEGRADE: {
-        const outcome = settleForward({ event, decided, rendering, budget, t, receipts, pipe: pack.id, at: clock, hooks, tier });
+        const outcome = settleForward({ pack, event, decided, rendering, budget, t, receipts, pipe: pack.id, at: clock, hooks, tier });
         if (outcome.deferred) {
           queue.push(deferEvent(event, { at: clock, maxAgeMs: outcome.maxAgeMs }));
         }
@@ -101,7 +106,7 @@ export function runPipe({
         : `coalesced ${slot.events.length} writes of ${key}`,
       key,
     });
-    const outcome = settleForward({ event: merged, decided, rendering, budget, t, receipts, pipe: pack.id, at: clock, hooks, tier });
+    const outcome = settleForward({ pack, event: merged, decided, rendering, budget, t, receipts, pipe: pack.id, at: clock, hooks, tier });
     if (outcome.deferred) {
       queue.push(deferEvent(merged, { at: clock, maxAgeMs: outcome.maxAgeMs }));
     }
@@ -123,7 +128,7 @@ export function runPipe({
   }
 }
 
-function settleForward({ event, decided, rendering, budget, t, receipts, pipe, at, hooks = null, tier = null }) {
+function settleForward({ pack, event, decided, rendering, budget, t, receipts, pipe, at, hooks = null, tier = null }) {
   if (!budget.spend(1)) {
     // Budget exhaustion defers with a named reason. It never drops silently.
     const bounded = decision({
@@ -139,6 +144,7 @@ function settleForward({ event, decided, rendering, budget, t, receipts, pipe, a
   }
 
   const outcome = rendering.send(event);
+  runPackHooks(pack, HOOK.AFTER_FORWARD, { pipe, event, decided, outcome, tier });
   runHook(hooks, HOOK.AFTER_FORWARD, { pipe, event, decided, outcome, tier });
   t.settle(event.id, outcome);
   receipts.push(

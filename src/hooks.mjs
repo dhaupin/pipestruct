@@ -105,3 +105,36 @@ export function runHook(hooks, point, context) {
   if (!hooks) return true;
   return hooks.run(point, context);
 }
+
+// A pack may carry its own hooks, and they are scoped to that pack's runs.
+// A pack already sees every event of its own pipe through decide(), so a hook
+// on its own pipe is not an escalation. A hook that reached another pipe's
+// events would be, which is why the harness binds these per run rather than
+// registering them in the global registry.
+export function packHooks(pack) {
+  const declared = pack?.hooks ?? {};
+  if (!declared || typeof declared !== 'object' || Array.isArray(declared)) {
+    refuse('hook_capability', `${pack?.id ?? 'a pack'}: hooks must be an object`);
+  }
+  for (const [point, fn] of Object.entries(declared)) {
+    if (!isHook(point)) refuse('unknown_hook', `${pack.id}: ${point}`);
+    if (typeof fn !== 'function') refuse('hook_capability', `${pack.id}.${point} is not a function`);
+  }
+  return declared;
+}
+
+export function runPackHooks(pack, point, context) {
+  const declared = pack?.hooks;
+  if (!declared) return true;
+  const fn = declared[point];
+  if (!fn) return true;
+  let result;
+  try {
+    result = fn(context);
+  } catch (error) {
+    if (isRefusal(error)) throw error;
+    refuse('hook_failed', `${pack.id} at ${point}: ${error?.message ?? error}`);
+  }
+  if (result !== undefined) refuse('hook_rewrite', `${pack.id} at ${point} returned a value`);
+  return true;
+}

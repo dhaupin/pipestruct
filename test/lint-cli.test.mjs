@@ -24,7 +24,10 @@ test('the shipped packs pass their own gate', () => {
 test('a good manifest is accepted', () => {
   const result = lintPacks(join(root, 'test', 'fixtures', 'good', 'packs'));
   assert.equal(result.ok, true);
-  assert.deepEqual(result.verdicts, [{ pack: 'valid-pipe', verdict: 'HELD' }]);
+  assert.deepEqual(result.verdicts, [
+    { pack: 'hooked-pipe', verdict: 'HELD' },
+    { pack: 'valid-pipe', verdict: 'HELD' },
+  ]);
 });
 
 test('a broken manifest is refused with the reasons named', () => {

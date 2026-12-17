@@ -4,6 +4,8 @@ An engine for extensions that need to do dangerous things safely.
 
 The pattern is the one a phone uses to hand an app a privileged call without handing it root: the app asks, the broker holds the privilege, checks the grant, does the dangerous part, and tells the app what happened. Here the frame holds the credential and the socket, the registry says which extension may ask for what, and every answer is a receipt you can read later.
 
+Most extensions are a pack, and a pack is three files: a manifest per the [packstruct](https://github.com/dhaupin/packstruct) spec, a pipe, and a README that states the rule. You do not need to write an adapter, a connector, a server or a service. Packs live in `packs/public`, declare their tier, and may carry hooks, so a pack is where most policy and most observation ends up. How to write one is in [writing a pack](./docs/reference/writing-a-pack.md).
+
 Build on it at any size. A gate that refuses a bad payload. A firewall with an egress bound to one repository. A mesh where each tenant has its own pipes, credentials and repositories and cannot reach the next tenant's. One registry, one contract, three sizes.
 
 Extensions do not get privilege. They get **access to a level** of the frame: routing, egress, scheduling, state, a port. Each level is a layer, each layer has a fixed capability, and the registry decides who holds which level over which object. That is what makes it safe to accept an extension from someone you have never met.
