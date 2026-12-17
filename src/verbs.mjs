@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { audit, fromJSON } from './trace.mjs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { LAYER_PERMISSIONS, OBJECT_KINDS, PERMISSIONS } from './fabric.mjs';
+import { LAYER_PERMISSIONS, OBJECT_KINDS, PERMISSIONS, createFabric } from './fabric.mjs';
 import { createStage } from './stages.mjs';
 import { HOOKS, POINTS } from './hooks.mjs';
 import { lintLayers } from './layers.mjs';
@@ -110,7 +110,23 @@ export const verbTable = {
   stage: ({ positional = [] } = {}) => {
     const [lifecycle, phase] = positional;
     const root = process.cwd();
-    const stage = createStage({ lifecycle, phase, require: ['layers', 'packs'] });
+    const stage = createStage({ lifecycle, phase, require: ['layers', 'packs', 'schema'] });
+
+    // The shape is loaded here, by the operator, before any manifest is read.
+    // A contribution does not get to describe itself into validity.
+    const registry = createFabric();
+    registry.schema({
+      id: 'pack',
+      version: 1,
+      required: ['schemaVersion', 'name', 'entry'],
+      fields: {
+        schemaVersion: 'number',
+        name: 'string',
+        entry: 'string',
+        description: 'string',
+        version: 'string',
+      },
+    });
 
     stage.step({
       id: 'layers',
@@ -124,6 +140,18 @@ export const verbTable = {
       fn: () => {
         const result = lintPacks(join(root, 'packs'));
         if (!result.ok) refuse('bad_pack', JSON.stringify(result.refusals));
+      },
+    });
+
+    stage.step({
+      id: 'schema',
+      fn: () => {
+        const packs = join(root, 'packs', 'public');
+        for (const name of readdirSync(packs)) {
+          const manifest = join(packs, name, 'pack.json');
+          if (!existsSync(manifest)) continue;
+          registry.validate({ schema: 'pack/1', value: JSON.parse(readFileSync(manifest, 'utf8')) });
+        }
       },
     });
 

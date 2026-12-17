@@ -31,7 +31,7 @@ The matrix is the contract. A pack that needs to keep state is not a pack, it is
 
 ## Why the layers exist at all
 
-Because the alternative is a single extension point where every contribution has every capability, and then the only defence is reading every contribution. The family ships to strangers, so the frame has to assume an onslaught of community junk. A layer model turns that into a small, checkable claim: this module is in `packs/`, therefore it cannot open a socket, read a file, spawn a process or keep a timer, and that is true by inspection of its imports rather than by trust in its author.
+Because the alternative is a single extension point where every contribution has every capability, and then the only defence is reading every contribution. The frame ships to strangers, so it has to assume an onslaught of community junk. A layer model turns that into a small, checkable claim: this module is in `packs/`, therefore it cannot open a socket, read a file, spawn a process or keep a timer, and that is true by inspection of its imports rather than by trust in its author.
 
 ## The gate
 

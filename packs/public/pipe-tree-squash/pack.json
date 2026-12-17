@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "pipe-tree-squash",
-  "description": "The semantic squash. Many writes of one tree become one commit with an identical result, which is the case a vant brain argues for because a brain is a directory of markdown. Only squashable operations may enter, and a serial operation is a refusal rather than a merge.",
+  "description": "The semantic squash. Many writes of one tree become one commit with an identical result, which is the case a directory of markdown argues for. Only squashable operations may enter, and a serial operation is a refusal rather than a merge.",
   "version": "0.1.0",
   "entry": "index.js"
 }

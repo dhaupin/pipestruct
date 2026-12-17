@@ -7,6 +7,8 @@ audience: maintainers
 
 # Why this exists
 
+The shipped documentation deliberately does not name the family. This page does, because it is the record of how the thing was found rather than a description of what it is. The family is a working model, and the first instance of a problem that belongs to anything that talks to a forge at machine speed.
+
 Nobody knows what this is yet. That is normal for a thing that was built to solve one problem and turned out to solve a class. This page is the honest version: what hurt, why the fix did not belong in the thing that hurt, and what the general shape turned out to be.
 
 ## The thing that hurt

@@ -25,6 +25,8 @@ Nothing runs under the registry without a traveler. A traveler is a module insta
 
 **Groups** are a named set of permissions over a set of objects, and a group may include other groups. A group that asks for `*` is refused, because a wildcard is how a permission system becomes decorative.
 
+**Schemas** are shapes the operator loads before a contribution arrives. A manifest that describes itself is documentation, not a control, so the registry holds the shape and the contribution is checked against it.
+
 **Travelers** are the instances that act. `init({ id, layer, groups })` returns a handle with `may(permission, object)` and `assert(permission, object)`, and `stop(id)` revokes it.
 
 ## The layer caps the group
@@ -73,6 +75,29 @@ runPipe({ pack, events, rendering, fabric, traveler: writer });
 dialer.assert(PERMISSION.DIAL, 'repo:acme/brain');
 ```
 
+## Registry loaded schema
+
+A schema is structural and small on purpose: required fields, and a type per field out of `string`, `number`, `boolean`, `object` and `array`. It is not a validation library. It is the smallest thing that can say "a pack manifest has a name that is a string and an entry that is a string" in a place the contribution cannot reach.
+
+```js
+fabric.schema({
+  id: 'pack',
+  version: 1,
+  required: ['schemaVersion', 'name', 'entry'],
+  fields: { schemaVersion: 'number', name: 'string', entry: 'string' },
+});
+
+fabric.validate({ schema: 'pack/1', value: manifest });
+```
+
+Three rules make it a control rather than a suggestion:
+
+- an unregistered schema is refused with `unknown_schema`, so a manifest cannot opt out of the check by citing a version that does not exist,
+- a schema that requires a field it does not declare is refused, because that shape can never be satisfied,
+- a registry can be loaded from a document, and loading goes through the same checks as declaring by hand, so a shipped registry cannot arrive with a wildcard grant or a grant on an object that does not exist.
+
+This repository publishes through it: `pipestruct stage publish before` loads `pack/1` and validates every shipped manifest before the gate reports success.
+
 ## What it refuses
 
 | code | meaning |
@@ -88,6 +113,10 @@ dialer.assert(PERMISSION.DIAL, 'repo:acme/brain');
 | `duplicate_traveler` | a traveler id is initialized twice |
 | `not_granted` | a traveler lacks the permission, or lacks it on that object |
 | `revoked` | a traveler was stopped |
+| `unknown_schema` | a value is checked against a schema the registry does not hold |
+| `duplicate_schema` | a schema is registered twice at the same version |
+| `schema_violation` | a value does not match the loaded shape, or a schema contradicts itself |
+| `unknown_type` | a schema declares a type outside the structural vocabulary |
 
 ## What it is not
 

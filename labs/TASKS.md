@@ -207,3 +207,15 @@ The frame wraps an event. A stage wraps a lifecycle, because CI, a publish and a
 - [x] `pipestruct stage publish before` is in `prepublishOnly`, so the repo publishes through the gate it ships.
 - [ ] A `during ci` stage that observes a real run, once there is a transport.
 - [ ] Stage receipts written to a durable trace, and a `pipestruct stage audit` that reads them back.
+
+## P12 - an engine, not a family tool
+
+The correction: the family is a working model, not the product. The shipped surface should describe an engine anyone can build on, and the origin belongs in the lab notebook rather than in the README.
+
+- [x] The shipped docs no longer name a consumer. `README`, `docs/index.md`, `what-it-is`, `extension-layers` and `stages` all speak about extensions and levels, and the worked example is labelled as one example.
+- [x] The framing: a broker of levels. An extension does not get privilege, it gets access to a level of the frame over a named object, and the registry decides which.
+- [x] Registry loaded schema. The shape lives in the registry, the operator loads it before any manifest is read, and an unregistered schema is a refusal rather than a skip.
+- [x] A registry is a document, and `load` goes through the same checks as declaring by hand, so a shipped registry cannot arrive with a wildcard grant or a grant on an object that does not exist.
+- [x] The publish gate validates every shipped manifest against `pack/1`.
+- [ ] A registry document format with a version and a signature, so a registry can travel between machines. That is the same open question as the traveler, and it is now asked twice, which usually means it is the next thing.
+- [ ] A second worked example that is not a markdown format, so the docs cannot drift back into describing one consumer.

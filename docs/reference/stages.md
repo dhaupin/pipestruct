@@ -13,7 +13,7 @@ version: 0.1.0
 
 # Stages
 
-A pipe wraps an event. A stage wraps a lifecycle: the before, the during and the after of something that happens once, like a CI run, a publish, or a request to a service such as `dhaupin/coreforge`.
+A pipe wraps an event. A stage wraps a lifecycle: the before, the during and the after of something that happens once, like a CI run, a publish, or a request to a service such as `acme/coreforge`.
 
 Nine stages, three lifecycles by three phases:
 
@@ -62,7 +62,7 @@ const before = createStage({
   travelers: [packTraveler, connector],
 });
 
-before.step({ id: 'scope', fn: () => { connector.assert('dial', 'repo:dhaupin/coreforge'); } });
+before.step({ id: 'scope', fn: () => { connector.assert('dial', 'repo:acme/coreforge'); } });
 before.step({ id: 'budget', fn: () => { /* the pack's own budget check */ } });
 before.done();
 ```

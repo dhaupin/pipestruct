@@ -5,7 +5,7 @@ export { TIER, TIERS, assertTier, widen, assertRendering, publishes } from './ti
 export { createRenderings, resolveRendering, DIALING_RENDERINGS } from './renderings.mjs';
 export { TRACE_SCHEMA, createTrace, fromJSON, audit } from './trace.mjs';
 export { LIFECYCLE, PHASE, STAGES, STAGE_NAMES, createStage, assertStage, stageName } from './stages.mjs';
-export { OBJECT_KIND, OBJECT_KINDS, PERMISSION, PERMISSIONS, LAYER_PERMISSIONS, createFabric } from './fabric.mjs';
+export { TYPES, OBJECT_KIND, OBJECT_KINDS, PERMISSION, PERMISSIONS, LAYER_PERMISSIONS, createFabric } from './fabric.mjs';
 export { HOOK, HOOKS, CAPABILITY, POINTS, createHooks, assertHook, isHook, runHook } from './hooks.mjs';
 export { runPipe } from './harness.mjs';
 export { createRegistry } from './registry.mjs';

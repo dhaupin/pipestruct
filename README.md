@@ -1,8 +1,14 @@
 # pipestruct 0.1.0
 
-A portable chokepoint that holds the credential, paces the calls, and leaves a receipt for every decision it made about them. Part router, part firewall, part classifier, part proxy. The policy is fully extensible through five layers, the frame is extensible at four named hook points, and neither can rewrite the record. The five roles, the mechanism behind each and the limit of each are in [what it is](./docs/reference/what-it-is.md).
+An engine for extensions that need to do dangerous things safely.
 
-It exists because a memory-first agent pointed at a git repository will damage that account's standing in an afternoon without doing anything malicious. The origin, the coverage matrix and the honest gaps are in [labs/why.md](./labs/why.md).
+The pattern is the one a phone uses to hand an app a privileged call without handing it root: the app asks, the broker holds the privilege, checks the grant, does the dangerous part, and tells the app what happened. Here the frame holds the credential and the socket, the registry says which extension may ask for what, and every answer is a receipt you can read later.
+
+Build on it at any size. A gate that refuses a bad payload. A firewall with an egress bound to one repository. A mesh where each tenant has its own pipes, credentials and repositories and cannot reach the next tenant's. One registry, one contract, three sizes.
+
+Extensions do not get privilege. They get **access to a level** of the frame: routing, egress, scheduling, state, a port. Each level is a layer, each layer has a fixed capability, and the registry decides who holds which level over which object. That is what makes it safe to accept an extension from someone you have never met.
+
+The frame is extensible at four named hook points and the policy at five layers, and neither can rewrite the record. What each part is, and the limit of each, is in [what it is](./docs/reference/what-it-is.md). Why it exists, and what it does not cover yet, is in [labs/why.md](./labs/why.md).
 
 ## What this shipping skeleton provides
 
@@ -18,7 +24,7 @@ It is a mitigation layer and a CI frame before it is anything else. The extensio
 - **A closed refusal registry.** Every refusal is a registered code, and an unregistered code is itself a refusal, so a typo cannot become a logged finding.
 - **The SPEC v1 manifest gate**, which walks a tiered packs tree and exits non-zero on a broken manifest.
 - **Nine stages**: before, during and after around CI, a publish and a request. A `before` may refuse, a `during` may act, an `after` may only observe. A gate that skips a required step is refused, and this repository publishes through its own `publish/before` stage.
-- **A global registry** of objects, groups, permissions and travelers. Nothing runs under it without a traveler, a traveler holds a permission and an object together, its layer caps what it may ever hold, and `admin` belongs to no layer. The same four nouns cover a single gate, a full firewall, and a multi-tenant mesh.
+- **A global registry** of objects, groups, permissions, travelers and schemas. Nothing runs under it without a traveler, a traveler holds a permission and an object together, its layer caps what it may ever hold, and `admin` belongs to no layer. A schema is loaded by the operator before any manifest is read, so an extension is checked against a shape it did not get to write, and the publish gate validates every shipped manifest against one.
 - **Four hook points** on the frame itself, being `beforeDecide`, `afterDecide`, `afterForward` and `onRefusal`. A hook observes and may veto; it returns nothing, because a return value is how a rewrite starts. The registry is the gate: a named point, a declared capability, a bounded count, no duplicates.
 - **The five extension layers**, being `packs/`, `adapters/`, `connectors/`, `srv/` and `services/`. The layer a module lives in decides what it may do, and `pipestruct layers` refuses an extension that imports authority its layer does not grant. The source is read, never imported, so a hostile contribution cannot run during the check.
 - **The `services/` layer**, for anything that has to stay alive between forwards. The four levers are pure, so a refilling bucket or a half-open breaker needs somewhere to live, and a service that cannot stop is refused rather than leaked.
@@ -34,9 +40,9 @@ node bin/cli.mjs layers .
 
 Zero runtime dependencies. Node 20 or newer.
 
-## The first consumer
+## One worked example
 
-`examples/dotthis-consumer/` binds this host to `dhaupin/.this`. It reads a tree, maps the four states onto the four tiers, classifies each kind as a value (mergeable) or an event (serial), and refuses a blessed record that points into `staging`, because rule 7 of that spec forbids it.
+`examples/dotthis-consumer/` binds this host to a markdown-record format. It reads a tree, maps its four states onto the four tiers, classifies each kind as a value (mergeable) or an event (serial), and refuses a blessed record that points into `staging`. It is one example of a consumer and not the shape a consumer has to take; the format is a detail of the example, not of the engine.
 
 ```bash
 node examples/dotthis-consumer/run.mjs /path/to/project
@@ -50,6 +56,5 @@ The release ladder is in `DEPLOY.md`. The normative contract is `docs/reference/
 
 ## Related
 
-- [pipestruct](https://github.com/dhaupin/pipestruct): this repo is stamped from its template blocks
-- [packstruct](https://github.com/dhaupin/packstruct): the manifest spec this host implements and cites rather than imports
+- [packstruct](https://github.com/dhaupin/packstruct): the manifest spec this engine implements and cites rather than imports
 - [crashtest](https://github.com/dhaupin/crashtest): the adversarial harness this layer extends for simulation and audit

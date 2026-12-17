@@ -13,9 +13,13 @@ version: 0.1.0
 
 # What it is
 
-A portable chokepoint that holds the credential, decides what may happen to a call, and leaves a receipt for the decision. It sits between a tool and the network, so it sees every call regardless of which tool made it.
+An engine for extensions that need to do dangerous things safely.
 
-It is part router, part firewall, part classifier and part proxy, and the policy is fully extensible. Each of those words is earned by a mechanism that is in this repository, and each has a limit worth stating before someone assumes more than it does.
+The shape is a broker. An extension never holds the credential, the socket or the timer. It asks the frame, the frame holds the privilege, the registry says whether this extension may ask for this thing over this object, and the answer comes back as a receipt. It is the same trade a phone makes when it hands an app a privileged call without handing it root: the app gets the capability and not the keys.
+
+What an extension gets is **access to a level**. Routing is a level. Egress is a level. Scheduling, state and a listening port are levels. Each level is a layer with a fixed capability, so an extension does not get "more permission", it gets a specific level over a specific object. A pack gets to decide on one pipe and cannot dial. A connector dials to one repository and cannot decide. A service holds a clock and cannot reach the network. The registry is what turns that from a convention into a check.
+
+Inside that, it is part router, part firewall, part classifier and part proxy, and the policy is fully extensible. Each of those words is earned by a mechanism that is in this repository, and each has a limit worth stating before someone assumes more than it does.
 
 ## The five roles
 
@@ -47,6 +51,12 @@ A hook returns nothing. Not "its return value is ignored": a return value is ref
 What stays closed is the frame's files. A layer may not ship a copy of the harness, the tiers, the refusal registry, the trace or the gate itself, and a test walks every layer to make sure. That is the difference between a frame that can be extended and a frame that can be forked: an extension is called by the frame, and a fork replaces it.
 
 So the claim is precise. The policy is fully extensible at five layers, the frame is extensible at four named points, and neither can rewrite the record.
+
+## The schema is the registry's, not the contribution's
+
+A manifest describes itself. That is fine for documentation and useless as a control, because the thing being checked writes the check. So the shape lives in the registry: the operator loads a schema, and every contribution is validated against it. An unregistered schema is a refusal rather than a skip, and the publish gate validates every shipped manifest against the one the operator loaded before reading any of them.
+
+A registry can also be loaded from a document, and loading goes through the same checks as declaring by hand, so a shipped registry cannot arrive with a grant the vocabulary does not allow. That is the seam where a registry becomes portable, and it is the one worth watching next.
 
 ## Two words that are not earned yet
 

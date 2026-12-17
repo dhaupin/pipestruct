@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { ACTION, OP_CLASS, VERDICT, decision } from '../src/contract.mjs';
 import { LAYER, LAYERS } from '../src/layers.mjs';
@@ -190,4 +193,98 @@ test('the three sizes are the same mechanism: a gate observes, a firewall decide
     () => fabric.init({ id: 'a-srv', layer: LAYER.SRV, groups: ['tenant-a'] }),
     code('layer_permission'),
   );
+});
+
+test('a schema is loaded by the operator, and a contribution is checked against it', () => {
+  const fabric = wired();
+  const name = fabric.schema({
+    id: 'pack',
+    version: 1,
+    required: ['name', 'entry'],
+    fields: { name: 'string', entry: 'string', description: 'string', version: 'string' },
+  });
+  assert.equal(name, 'pack/1');
+
+  assert.equal(fabric.validate({ schema: 'pack/1', value: { name: 'p', entry: 'index.js' } }), true);
+
+  assert.throws(
+    () => fabric.validate({ schema: 'pack/1', value: { name: 'p' } }),
+    (error) => code('schema_violation')(error) && /missing entry/.test(error.message),
+  );
+  assert.throws(
+    () => fabric.validate({ schema: 'pack/1', value: { name: 7, entry: 'index.js' } }),
+    (error) => code('schema_violation')(error) && /name is not string/.test(error.message),
+  );
+  assert.throws(
+    () => fabric.validate({ schema: 'pack/1', value: [] }),
+    code('schema_violation'),
+  );
+});
+
+test('an unregistered schema is refused rather than skipped', () => {
+  const fabric = wired();
+  assert.throws(() => fabric.validate({ schema: 'pack/9', value: {} }), code('unknown_schema'));
+});
+
+test('a schema that contradicts itself or uses an unknown type is refused', () => {
+  const fabric = wired();
+  assert.throws(() => fabric.schema({ id: 'a', fields: { x: 'integer' } }), code('unknown_type'));
+  assert.throws(
+    () => fabric.schema({ id: 'b', required: ['x'], fields: {} }),
+    code('schema_violation'),
+  );
+  fabric.schema({ id: 'c', version: 1, fields: { x: 'string' } });
+  assert.throws(() => fabric.schema({ id: 'c', version: 1, fields: { x: 'string' } }), code('duplicate_schema'));
+});
+
+test('a registry is a document, and loading one goes through the same checks', () => {
+  const fabric = createFabric();
+  fabric.load({
+    document: {
+      schemas: [{ id: 'pack', version: 1, required: ['name'], fields: { name: 'string' } }],
+      objects: [{ kind: 'pipe', id: 'demo' }, { kind: 'repo', id: 'acme/one' }],
+      groups: [{ id: 'ops', permissions: ['observe', 'decide'], objects: ['pipe:demo'] }],
+    },
+  });
+
+  assert.deepEqual(fabric.inspect().schemas, ['pack/1']);
+  assert.deepEqual(fabric.inspect().objects, ['pipe:demo', 'repo:acme/one']);
+
+  const traveler = fabric.init({ id: 'p1', layer: LAYER.PACKS, groups: ['ops'] });
+  assert.equal(traveler.may('decide', 'pipe:demo'), true);
+
+  // A shipped registry cannot arrive with a grant the vocabulary forbids.
+  assert.throws(
+    () => createFabric().load({
+      document: { objects: [{ kind: 'pipe', id: 'demo' }], groups: [{ id: 'g', permissions: ['*'], objects: ['pipe:demo'] }] },
+    }),
+    code('wildcard_grant'),
+  );
+  assert.throws(
+    () => createFabric().load({
+      document: { objects: [{ kind: 'pipe', id: 'demo' }], groups: [{ id: 'g', permissions: ['observe'], objects: ['pipe:other'] }] },
+    }),
+    code('unknown_object'),
+  );
+});
+
+test('the shipped manifests satisfy the schema the gate loads', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const fabric = createFabric();
+  fabric.schema({
+    id: 'pack',
+    version: 1,
+    required: ['schemaVersion', 'name', 'entry'],
+    fields: { schemaVersion: 'number', name: 'string', entry: 'string', description: 'string', version: 'string' },
+  });
+
+  const packs = join(root, 'packs', 'public');
+  const names = readdirSync(packs);
+  assert.ok(names.length >= 6);
+
+  for (const name of names) {
+    const manifest = JSON.parse(readFileSync(join(packs, name, 'pack.json'), 'utf8'));
+    assert.equal(fabric.validate({ schema: 'pack/1', value: manifest }), true, name);
+    assert.equal(manifest.name, name, 'a pack directory and its manifest name must agree');
+  }
 });

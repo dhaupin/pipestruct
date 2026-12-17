@@ -57,6 +57,10 @@
     "stage_refused": "a step inside a stage refused, so the stage stopped and names the step",
     "stage_incomplete": "a stage finished without running a step it declared as required",
     "stage_rewrite": "a step returned a value, which is how a rewrite starts",
-    "bad_pack": "a pack fails its own manifest gate, so it cannot be trusted to hold a policy"
+    "bad_pack": "a pack fails its own manifest gate, so it cannot be trusted to hold a policy",
+    "unknown_schema": "a manifest or a value is checked against a schema the registry does not hold",
+    "duplicate_schema": "a schema is registered twice at the same version",
+    "schema_violation": "a value does not match the shape the registry loaded, or a schema contradicts itself",
+    "unknown_type": "a schema declares a type outside the structural vocabulary"
   }
 }

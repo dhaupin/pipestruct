@@ -30,6 +30,24 @@ export const PERMISSIONS = Object.freeze(Object.values(PERMISSION));
 // `admin` appears in no layer, so no traveler can hold it: administration is
 // the operator's, and a traveler that could grant itself permission would
 // make the rest of this decoration.
+// A schema is loaded into the registry rather than trusted from the
+// contribution, so a manifest is checked against a shape the operator put
+// there. The vocabulary is deliberately structural: this is not a validation
+// library, it is the smallest thing that can say "a pack manifest has a name
+// that is a string and an entry that is a string".
+export const TYPES = Object.freeze(['string', 'number', 'boolean', 'object', 'array']);
+
+const matches = (type, value) => {
+  switch (type) {
+    case 'string': return typeof value === 'string';
+    case 'number': return typeof value === 'number' && Number.isFinite(value);
+    case 'boolean': return typeof value === 'boolean';
+    case 'object': return value !== null && typeof value === 'object' && !Array.isArray(value);
+    case 'array': return Array.isArray(value);
+    default: return false;
+  }
+};
+
 export const LAYER_PERMISSIONS = Object.freeze({
   packs: Object.freeze([PERMISSION.OBSERVE, PERMISSION.DECIDE]),
   adapters: Object.freeze([PERMISSION.OBSERVE, PERMISSION.DECIDE]),
@@ -44,6 +62,7 @@ export function createFabric() {
   const objects = new Map();
   const groups = new Map();
   const travelers = new Map();
+  const schemas = new Map();
 
   const assertObject = (objectKey) => {
     if (!objects.has(objectKey)) refuse('unknown_object', objectKey);
@@ -162,6 +181,59 @@ export function createFabric() {
       return traveler;
     },
 
+    // A schema is registered before a contribution arrives, so the registry
+    // decides what a valid manifest looks like rather than the manifest
+    // deciding for itself.
+    schema({ id, version = 1, required = [], fields = {} }) {
+      if (typeof id !== 'string' || id.length === 0) refuse('unknown_schema', 'a schema needs an id');
+      const name = `${id}/${version}`;
+      if (schemas.has(name)) refuse('duplicate_schema', name);
+
+      for (const [field, type] of Object.entries(fields)) {
+        if (!TYPES.includes(type)) refuse('unknown_type', `${name}.${field}: ${type}`);
+      }
+      for (const field of required) {
+        if (!(field in fields)) refuse('schema_violation', `${name} requires ${field} but does not declare it`);
+      }
+
+      schemas.set(name, Object.freeze({
+        name,
+        required: Object.freeze([...required]),
+        fields: Object.freeze({ ...fields }),
+      }));
+      return name;
+    },
+
+    validate({ schema, value }) {
+      const name = String(schema);
+      const shape = schemas.get(name);
+      if (!shape) refuse('unknown_schema', name);
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+        refuse('schema_violation', `${name}: value is not an object`);
+      }
+      for (const field of shape.required) {
+        if (!(field in value)) refuse('schema_violation', `${name}: missing ${field}`);
+      }
+      for (const [field, type] of Object.entries(shape.fields)) {
+        if (!(field in value)) continue;
+        if (!matches(type, value[field])) {
+          refuse('schema_violation', `${name}: ${field} is not ${type}`);
+        }
+      }
+      return true;
+    },
+
+    // A registry is a document. Loading one goes through the same checks as
+    // declaring by hand, so a shipped registry cannot arrive with a grant the
+    // vocabulary does not allow.
+    load({ document }) {
+      if (!document || typeof document !== 'object') refuse('schema_violation', 'registry document');
+      for (const shape of document.schemas ?? []) fabric.schema(shape);
+      for (const object of document.objects ?? []) fabric.object(object);
+      for (const group of document.groups ?? []) fabric.group(group);
+      return fabric;
+    },
+
     stop(id) {
       const live = travelers.get(id);
       if (!live) refuse('unknown_traveler', id);
@@ -180,6 +252,7 @@ export function createFabric() {
             includes: [...group.includes].sort(),
           }))
           .sort((a, b) => a.id.localeCompare(b.id)),
+        schemas: [...schemas.keys()].sort(),
         travelers: [...travelers.values()]
           .map((live) => ({
             id: live.traveler.id,
