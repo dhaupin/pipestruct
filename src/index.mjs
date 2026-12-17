@@ -4,6 +4,7 @@ export { createBudget, coalesce, squash, pace, deferEvent, expire, orderPerKey }
 export { TIER, TIERS, assertTier, widen, assertRendering, publishes } from './tiers.mjs';
 export { createRenderings, resolveRendering, DIALING_RENDERINGS } from './renderings.mjs';
 export { TRACE_SCHEMA, createTrace, fromJSON, audit } from './trace.mjs';
+export { HOOK, HOOKS, CAPABILITY, POINTS, createHooks, assertHook, isHook, runHook } from './hooks.mjs';
 export { runPipe } from './harness.mjs';
 export { createRegistry } from './registry.mjs';
 export { LAYER, LAYERS, REQUIRED_LAYERS, CAPABILITIES, capabilities, assertLayer, assertLayerClean, assertService, specifiersIn, forbiddenIn, lintLayers, assertLayers } from './layers.mjs';

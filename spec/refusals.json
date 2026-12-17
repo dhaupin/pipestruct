@@ -35,6 +35,12 @@
     "bad_event": "an event is missing a field the pipe needs",
     "squash_refused": "a serial operation was offered to a squash",
     "unknown_verb": "the verb is not in the table",
-    "bad_usage": "the command line is missing an argument the verb needs"
+    "bad_usage": "the command line is missing an argument the verb needs",
+    "unknown_hook": "a hook names a point outside the four the frame defines",
+    "hook_capability": "a hook asks for a capability its point does not grant",
+    "hook_rewrite": "a hook returned a value, which is how a rewrite starts",
+    "hook_capacity": "a hook point already holds its maximum",
+    "duplicate_hook": "a hook id is registered twice at the same point",
+    "hook_failed": "a hook threw something that was not a refusal, so the pipe fails closed"
   }
 }

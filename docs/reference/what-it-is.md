@@ -27,21 +27,26 @@ It is part router, part firewall, part classifier and part proxy, and the policy
 | **proxy** | it holds the credential, forwards through an injected transport, and writes the verdict before the call | an unarmed rendering, and any payload a policy pack refuses | no transport ships in this repository. The proxy is the shape, and the first real transport is the proof |
 | **extensible** | five layers, three of them required, with authority granted by path and checked by reading imports | a tree with no serving layer, and a contribution that imports beyond its layer | the policy is fully extensible. The frame is not |
 
-## The rule that makes extensibility safe
+## Two kinds of extension, one invariant
 
-The policy is extensible. The frame is not.
+Policy is extensible through five layers. The frame is extensible at four named hook points, and only there. Both are gated by a registry, and both keep the same invariant: nothing a contribution does can rewrite a decision after it was made, or a receipt after it was written.
 
-That is one decision, and everything else follows from it. These are closed to contributions:
+The coarse surface is the five layers. A pack, an adapter, a connector, a server or a service is a contribution with a declared capability, and the authority comes from the path. That is where a policy lives.
 
-- the harness that applies a decision and writes the trace entry,
-- the tier assertions that stop a tier widening without a grant,
-- the refusal registry, where an unregistered code is itself a refusal,
-- the trace format that makes an audit a reading rather than a reconstruction,
-- the layer gate that decides what a contribution may import.
+The fine surface is the hooks. A deployment almost always wants to add something that is not policy: a metric, a log line, a trace exporter, a circuit breaker that needs to see a refusal, a kill switch. Those want to be called at the right moment and to be unable to break the record. So the frame exposes four points, each with a declared capability, and the registry is the gate:
 
-If any of those could be replaced by a contribution, then the thing being gated could be replaced by the thing it is gating. A frame that lets a pack rewrite the audit is a frame whose audit means nothing, and the receipt is the only part of this that is worth anything later.
+| point | may |
+|---|---|
+| `beforeDecide` | observe, refuse |
+| `afterDecide` | observe, refuse |
+| `afterForward` | observe, refuse |
+| `onRefusal` | observe |
 
-So the extension surface is five named layers with a capability each, and the surface of the frame itself is zero. "Fully extensible" means fully extensible at the five points, which is a smaller claim than it sounds and a stronger one than it looks.
+A hook returns nothing. Not "its return value is ignored": a return value is refused with `hook_rewrite`, because a return value is how a rewrite starts. A hook is a witness with a veto. If it needs to change an outcome, that is a pack, and the pack is where the tests and the receipt live.
+
+What stays closed is the frame's files. A layer may not ship a copy of the harness, the tiers, the refusal registry, the trace or the gate itself, and a test walks every layer to make sure. That is the difference between a frame that can be extended and a frame that can be forked: an extension is called by the frame, and a fork replaces it.
+
+So the claim is precise. The policy is fully extensible at five layers, the frame is extensible at four named points, and neither can rewrite the record.
 
 ## Two words that are not earned yet
 

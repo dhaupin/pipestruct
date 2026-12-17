@@ -170,3 +170,15 @@ Nobody knows yet, and that is fine, but the raw material has to exist before the
 - [x] The gaps named as the path, and the adopter ladder with rung three marked as the honest unknown.
 - [x] The roles, named: router, firewall, classifier, proxy, and a policy that is extensible over a frame that is not. See [what-it-is](../docs/reference/what-it-is.md). Two of the five are marked as not yet earned, and the closed frame is now a test rather than a claim.
 - [ ] Rewrite `why.md` when rung three has an answer. It is raw material, not positioning.
+
+## P9 - internally extensible, gated by a registry
+
+The reframe: the frame is not closed, it is extensible at four named points and closed everywhere else. The distinction that survives is between extending and forking, because an extension is called by the frame and a fork replaces it.
+
+- [x] `src/hooks.mjs`: four points (`beforeDecide`, `afterDecide`, `afterForward`, `onRefusal`), a declared capability each, and a registry that is the gate. Unknown point, unearned capability, duplicate id and an over-full point are all refusals.
+- [x] The invariant, as a rule rather than a convention: a hook returns nothing. Any return value is `hook_rewrite`, because a return value is how a rewrite starts.
+- [x] `onRefusal` may only observe, so a hook cannot replace the reason a call was stopped.
+- [x] A hook that throws something that is not a refusal fails closed with `hook_failed`. The one exception is `onRefusal`, where a failing observer is swallowed so the original refusal is what the caller sees.
+- [x] A pipe with no hooks is unchanged: `hooks` defaults to null and the receipts are identical, which is tested rather than assumed.
+- [x] `pipestruct hooks` lists the points and their capabilities.
+- [ ] A trace exporter and a metrics hook as the first two real citizens, once there is a transport to observe.

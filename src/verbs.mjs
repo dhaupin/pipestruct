@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { audit, fromJSON } from './trace.mjs';
+import { HOOKS, POINTS } from './hooks.mjs';
 import { lintLayers } from './layers.mjs';
 import { lintPacks } from './lint.mjs';
 import { loadPack, loadPacks } from './packs.mjs';
@@ -99,6 +100,12 @@ export const verbTable = {
     const report = lintLayers(dir);
     return { ok: report.ok, verb: 'layers', dir, layers: report.layers, findings: report.findings };
   },
+
+  hooks: () => ({
+    ok: true,
+    verb: 'hooks',
+    points: HOOKS.map((point) => ({ point, may: POINTS[point] })),
+  }),
 
   tiers: () => ({ ok: true, verb: 'tiers', tiers: TIERS }),
 

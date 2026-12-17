@@ -147,7 +147,7 @@ test('the frame itself is closed: no layer carries a copy of a closed module', (
   // being gated could be replaced by the thing it gates.
   const closed = new Set([
     'harness.mjs', 'tiers.mjs', 'refusals.mjs', 'trace.mjs',
-    'layers.mjs', 'contract.mjs', 'levers.mjs', 'registry.mjs',
+    'layers.mjs', 'hooks.mjs', 'contract.mjs', 'levers.mjs', 'registry.mjs',
   ]);
   const found = [];
   for (const layer of LAYERS) {

@@ -1,0 +1,87 @@
+---
+title: "Hooks"
+description: "The four points where the frame itself is extensible, what each one may do, and the single invariant that keeps the trace honest."
+author: "Creadev.org"
+lang: "en"
+date: 2026-12-17
+last_modified_at: 2026-12-17
+nav_order: 5
+permalink: /reference/hooks
+layout: default
+version: 0.1.0
+---
+
+# Hooks
+
+The five layers extend the policy. Hooks extend the frame, at four named points and nowhere else. Both are gated by a registry, and both keep the same invariant: nothing a contribution does can rewrite a decision after it was made, or a receipt after it was written.
+
+The reason for the distinction is that most of what a deployment wants to add is not policy. It is a metric, a log line, a trace exporter, a circuit breaker that needs to see a refusal, a kill switch that has to stop a pipe mid-run. None of those want to decide anything. They want to be called at the right moment with the right context, and they want to be unable to break the record.
+
+## The four points
+
+| point | when it runs | what it sees | may |
+|---|---|---|---|
+| `beforeDecide` | after the event is normalized, before the pack runs | the event and the tier | observe, refuse |
+| `afterDecide` | after the pack returns, before anything is applied | the event and the decision | observe, refuse |
+| `afterForward` | after the rendering settled the event | the event, the decision and the outcome | observe, refuse |
+| `onRefusal` | while a refusal leaves the frame | the refusal | observe |
+
+`onRefusal` is the one point that cannot refuse. A refusal is already leaving, and a hook that could throw there would be a hook that can replace the reason a call was stopped, which is the one thing a record has to get right.
+
+## The invariant
+
+A hook returns nothing.
+
+Not "its return value is ignored". A return value is refused with `hook_rewrite`, because a return value is how a rewrite starts, and the shape of a decision is small enough that somebody will try. The alternative is a hook that returns a different verdict and a trace that records the new one, which turns the trace from a record of what happened into a record of what a hook preferred.
+
+If you need to change an outcome, that is a pack. Packs are tested, they are receipted, and they are the thing the whole design is arranged around. A hook is a witness with a veto.
+
+## The registry is the gate
+
+A hook attaches to a named point through a registry, and the registry is what makes the extension safe rather than the hook's good behaviour:
+
+- the point must be one of the four, so the frame cannot grow a point by accident,
+- the hook declares the capability it wants, and a capability the point does not grant is refused,
+- an id can appear once per point, so a duplicate cannot shadow a registration,
+- a point holds at most eight, because fifty hooks at one point is not a policy, it is a debugging session that shipped.
+
+```js
+import { CAPABILITY, HOOK, createHooks } from 'pipestruct';
+
+const hooks = createHooks()
+  .register({ point: HOOK.AFTER_DECIDE, id: 'metrics', fn: ({ decided }) => count(decided.verdict) })
+  .register({
+    point: HOOK.BEFORE_DECIDE,
+    id: 'kill-switch',
+    may: [CAPABILITY.OBSERVE, CAPABILITY.REFUSE],
+    fn: ({ event }) => {
+      if (frozen(event)) refuse('revoked', event.id);
+    },
+  });
+
+runPipe({ pack, events, rendering, hooks });
+```
+
+A pipe with no hooks is unchanged: `hooks` defaults to null, the frame does not call anything, and the receipts are identical.
+
+## What a hook cannot do
+
+- change a decision, a receipt or the trace,
+- add a point, or register at a point that does not exist,
+- take a capability its point does not grant,
+- survive a failure. A hook that throws something other than a refusal fails closed with `hook_failed`, because an observer that breaks silently is an observer you cannot rely on. The one exception is `onRefusal`, where a failing observer is swallowed so the original refusal is what the caller sees.
+
+## Refusals
+
+| code | meaning |
+|---|---|
+| `unknown_hook` | a hook names a point outside the four |
+| `hook_capability` | a hook asks for a capability its point does not grant |
+| `hook_rewrite` | a hook returned a value |
+| `hook_capacity` | a point already holds its maximum |
+| `duplicate_hook` | an id is registered twice at one point |
+| `hook_failed` | a hook threw something that was not a refusal |
+
+## The line between a hook and a pack
+
+A pack answers "what should happen to this event". A hook answers "who needs to know". If the answer to a design question is "and then it changes the decision", it is a pack. If the answer is "and then it records that it happened", it is a hook. The frame is arranged so that the first is extensible in five layers and the second in four points, and neither can become the other.

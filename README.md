@@ -1,6 +1,6 @@
 # pipestruct 0.1.0
 
-A portable chokepoint that holds the credential, paces the calls, and leaves a receipt for every decision it made about them. Part router, part firewall, part classifier, part proxy, with a policy that is fully extensible and a frame that deliberately is not. The five roles, the mechanism behind each and the limit of each are in [what it is](./docs/reference/what-it-is.md).
+A portable chokepoint that holds the credential, paces the calls, and leaves a receipt for every decision it made about them. Part router, part firewall, part classifier, part proxy. The policy is fully extensible through five layers, the frame is extensible at four named hook points, and neither can rewrite the record. The five roles, the mechanism behind each and the limit of each are in [what it is](./docs/reference/what-it-is.md).
 
 It exists because a memory-first agent pointed at a git repository will damage that account's standing in an afternoon without doing anything malicious. The origin, the coverage matrix and the honest gaps are in [labs/why.md](./labs/why.md).
 
@@ -17,6 +17,7 @@ It is a mitigation layer and a CI frame before it is anything else. The extensio
 - **The four tiers**: `local`, `private`, `staging` and `public`. A tier never widens without a grant, and `staging` publishes its receipts while being unable to dial.
 - **A closed refusal registry.** Every refusal is a registered code, and an unregistered code is itself a refusal, so a typo cannot become a logged finding.
 - **The SPEC v1 manifest gate**, which walks a tiered packs tree and exits non-zero on a broken manifest.
+- **Four hook points** on the frame itself, being `beforeDecide`, `afterDecide`, `afterForward` and `onRefusal`. A hook observes and may veto; it returns nothing, because a return value is how a rewrite starts. The registry is the gate: a named point, a declared capability, a bounded count, no duplicates.
 - **The five extension layers**, being `packs/`, `adapters/`, `connectors/`, `srv/` and `services/`. The layer a module lives in decides what it may do, and `pipestruct layers` refuses an extension that imports authority its layer does not grant. The source is read, never imported, so a hostile contribution cannot run during the check.
 - **The `services/` layer**, for anything that has to stay alive between forwards. The four levers are pure, so a refilling bucket or a half-open breaker needs somewhere to live, and a service that cannot stop is refused rather than leaked.
 

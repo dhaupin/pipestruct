@@ -11,6 +11,7 @@ const USAGE = `pipestruct - the pipe
   pipestruct replay --trace <file.json> --pack <dir>
   pipestruct audit --trace <file.json>
   pipestruct layers [<root>]
+  pipestruct hooks
   pipestruct tiers
   pipestruct refusals
 
