@@ -147,3 +147,15 @@ The working set is `.this`, coreforge, vant, memstruct, govstruct and eyestruct.
 - [ ] SEC-02, vant: one egress filter, twelve outbound modules. The fix is a chokepoint in pipestruct, not twelve call sites. This is the strongest argument for the project so far.
 - [ ] SEC-03, `.this`: a password in an artifact filename is permanent once a snapshot holds it. Producer change in vant, then a spec refusal so the next producer inherits the rule.
 - [ ] SEC-04, dotthis: two floating action pins against a family that pins SHAs.
+
+## P7 - the extension surface, and the mitigation packs
+
+The frame is extended by strangers, so the extension surface is the attack surface. The normative page is [`docs/reference/extension-layers.md`](../docs/reference/extension-layers.md).
+
+- [x] Five layers, three required: `adapters/`, `connectors/`, `srv/` must exist, and `packs/` plus `services/` are how the rest arrives.
+- [x] The capability matrix as the contract. The layer decides what a module may do, so the blast radius is the path rather than a promise in a README.
+- [x] `src/layers.mjs` and `pipestruct layers <root>`: the source is read and never imported, so a hostile contribution cannot execute during the gate.
+- [x] `services/` for anything that must stay alive. The four levers are pure, so a clock had nowhere to live, and a service that cannot stop is now a refusal instead of a leak.
+- [x] One reference module per required layer, and `srv/http` writes the baseline header set on every response.
+- [x] `packs/public/pipe-header-policy`: CSP, CORS and the baseline headers as a pipe a consumer installs rather than a paragraph it remembers.
+- [ ] The rest of the mitigation class: cookie scope, redirect bounds, credential stripping, content sniffing. One small pack each, each with a test that asserts the refusal.

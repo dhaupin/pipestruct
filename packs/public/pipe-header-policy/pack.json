@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "pipe-header-policy",
+  "description": "The browser boundary as a pipe. A response event leaves with the baseline security headers, an HTML response without a policy gets one, and a CORS pair that cannot work is refused rather than forwarded. This is the mitigation a consumer cannot forget, because forgetting it is what the pipe is for.",
+  "version": "0.1.0",
+  "entry": "index.js"
+}

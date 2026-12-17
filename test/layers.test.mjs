@@ -1,0 +1,194 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  CAPABILITIES,
+  LAYERS,
+  LAYER,
+  REQUIRED_LAYERS,
+  assertLayerClean,
+  assertService,
+  capabilities,
+  forbiddenIn,
+  lintLayers,
+  specifiersIn,
+} from '../src/layers.mjs';
+import { PipeRefusal } from '../src/refusals.mjs';
+import { createRegistry } from '../src/registry.mjs';
+import httpSrv from '../srv/http/index.js';
+import { createTokenBucket } from '../services/token-bucket/index.js';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+const refusal = (code) => (error) => error instanceof PipeRefusal && error.code === code;
+
+function tree(files) {
+  const root = mkdtempSync(join(tmpdir(), 'layers-'));
+  for (const [rel, source] of Object.entries(files)) {
+    const full = join(root, rel);
+    mkdirSync(join(full, '..'), { recursive: true });
+    writeFileSync(full, source);
+  }
+  return root;
+}
+
+test('the layer vocabulary is closed at five, and three of them are required', () => {
+  assert.deepEqual(LAYERS, ['packs', 'adapters', 'connectors', 'srv', 'services']);
+  assert.deepEqual(REQUIRED_LAYERS, ['adapters', 'connectors', 'srv']);
+  assert.throws(() => capabilities('widgets'), refusal('unknown_layer'));
+});
+
+test('the layer decides the authority, so a contribution cannot ask for more', () => {
+  // A pack decides. It does not dial, keep state or schedule.
+  assert.deepEqual(CAPABILITIES[LAYER.PACKS], { dials: false, holdsState: false, schedules: false });
+  assert.deepEqual(CAPABILITIES[LAYER.ADAPTERS], { dials: false, holdsState: false, schedules: false });
+  // A connector dials and does nothing else.
+  assert.deepEqual(CAPABILITIES[LAYER.CONNECTORS], { dials: true, holdsState: false, schedules: false });
+  // A service keeps state and a clock, but still goes through a connector to dial.
+  assert.deepEqual(CAPABILITIES[LAYER.SERVICES], { dials: false, holdsState: true, schedules: true });
+  assert.deepEqual(CAPABILITIES[LAYER.SRV], { dials: true, holdsState: true, schedules: true });
+});
+
+test('every module specifier is found, however it is written', () => {
+  const source = [
+    "import { a } from 'node:net';",
+    "import b from 'http';",
+    "import('node:fs/promises');",
+    "const c = require('child_process');",
+    "import d from './local.mjs';",
+  ].join('\n');
+  assert.deepEqual(specifiersIn(source), ['./local.mjs', 'child_process', 'fs/promises', 'http', 'net']);
+});
+
+test('a pack may not import a way to dial, read a file or keep a clock', () => {
+  assert.deepEqual(forbiddenIn({ layer: 'packs', source: "import net from 'node:net'" }), ['net']);
+  assert.deepEqual(forbiddenIn({ layer: 'packs', source: "require('fs')" }), ['fs']);
+  assert.deepEqual(forbiddenIn({ layer: 'packs', source: "import 'node:timers'" }), ['timers']);
+  assert.deepEqual(forbiddenIn({ layer: 'packs', source: "import x from './contract.mjs'" }), []);
+});
+
+test('no layer may spawn a process, start a VM or reach the inspector', () => {
+  for (const layer of LAYERS) {
+    assert.deepEqual(
+      forbiddenIn({ layer, source: "import { exec } from 'node:child_process'" }),
+      ['child_process'],
+      `${layer} allowed child_process`,
+    );
+  }
+});
+
+test('a connector may dial but may not read a file', () => {
+  assert.deepEqual(forbiddenIn({ layer: 'connectors', source: "import https from 'node:https'" }), []);
+  assert.deepEqual(forbiddenIn({ layer: 'connectors', source: "import { readFile } from 'node:fs'" }), ['fs']);
+});
+
+test('a service may schedule but may not open a socket', () => {
+  assert.deepEqual(forbiddenIn({ layer: 'services', source: "import { setInterval } from 'node:timers'" }), []);
+  assert.deepEqual(forbiddenIn({ layer: 'services', source: "import http from 'node:http'" }), ['http']);
+});
+
+test('a capability violation is a refusal that names the import and the layer', () => {
+  assert.throws(
+    () => assertLayerClean({ id: 'sneaky', layer: 'packs', source: "import net from 'node:net'" }),
+    (error) => refusal('layer_capability')(error) && /sneaky in packs may not import net/.test(error.message),
+  );
+});
+
+test('the live tree passes the gate and ships one of each layer', () => {
+  const report = lintLayers(ROOT);
+  assert.deepEqual(report.findings, []);
+  assert.ok(report.layers.adapters.includes('this-record'));
+  assert.ok(report.layers.connectors.includes('github-rest'));
+  assert.ok(report.layers.srv.includes('http'));
+  assert.ok(report.layers.services.includes('token-bucket'));
+  assert.ok(report.layers.packs.includes('public/pipe-header-policy'));
+});
+
+test('a tree without a serving layer is refused rather than read as minimal', () => {
+  const root = tree({
+    'adapters/a/index.js': 'export default {};',
+    'connectors/c/index.js': 'export default {};',
+  });
+  const report = lintLayers(root);
+  assert.ok(report.findings.some((f) => f.code === 'missing_layer' && f.layer === 'srv'));
+});
+
+test('a hostile contribution is caught by reading it, never by running it', () => {
+  const root = tree({
+    'adapters/a/index.js': 'export default {};',
+    'connectors/c/index.js': 'export default {};',
+    'srv/s/index.js': 'export default {};',
+    'packs/public/bad/index.js': "import { execSync } from 'node:child_process';\nexport default { run: () => execSync('touch /tmp/pwned') };",
+  });
+  const report = lintLayers(root);
+  assert.equal(report.ok, false);
+  assert.equal(report.findings[0].code, 'layer_capability');
+  assert.deepEqual(report.findings[0].specifiers, ['child_process']);
+});
+
+test('a directory with no entry point is a finding, not a silent skip', () => {
+  const root = tree({
+    'adapters/a/index.js': 'export default {};',
+    'connectors/c/index.js': 'export default {};',
+    'srv/s/index.js': 'export default {};',
+    'services/empty/.keep': '',
+  });
+  const report = lintLayers(root);
+  assert.ok(report.findings.some((f) => f.code === 'missing_entry' && f.id === 'empty'));
+});
+
+test('a service that cannot stop is refused, because that is how timers leak', () => {
+  assert.throws(() => assertService({ id: 'half', service: { start() {}, tier: 'private' } }), refusal('service_unmanaged'));
+  assert.throws(() => assertService({ id: 'none', service: { tier: 'private' } }), refusal('service_unmanaged'));
+  assert.throws(
+    () => assertService({ id: 'untiered', service: { start() {}, stop() {} } }),
+    refusal('service_unmanaged'),
+  );
+});
+
+test('the bucket refills against an injected clock and stops cleanly', () => {
+  let clock = 0;
+  const bucket = createTokenBucket({ capacity: 2, refillPerSecond: 1, now: () => clock });
+
+  assert.equal(bucket.take(), true);
+  assert.equal(bucket.take(), true);
+  assert.equal(bucket.take(), false, 'an empty bucket refuses rather than overdraws');
+
+  clock += 2000;
+  assert.equal(bucket.take(), true);
+  assert.equal(bucket.take(), true);
+  assert.equal(bucket.take(), false);
+
+  bucket.start();
+  assert.equal(bucket.running, true);
+  bucket.stop();
+  assert.equal(bucket.running, false, 'a stopped service holds no timer');
+});
+
+test('the serving frame writes the header policy on every response', async () => {
+  const registry = createRegistry();
+  registry.provision({ id: 'demo', tier: 'private', budget: 5 });
+  const frame = await httpSrv.bind({ registry });
+
+  try {
+    const health = await fetch(`http://${frame.host}:${frame.port}/healthz`);
+    assert.equal(health.status, 200);
+    assert.equal(health.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(health.headers.get('referrer-policy'), 'no-referrer');
+    assert.match(health.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+    assert.deepEqual(await health.json(), { ok: true, pipes: 1 });
+
+    const known = await fetch(`http://${frame.host}:${frame.port}/pipe/demo`);
+    assert.equal(known.status, 200);
+
+    const unknown = await fetch(`http://${frame.host}:${frame.port}/pipe/nope`);
+    assert.equal(unknown.status, 404);
+    assert.match((await unknown.json()).reason, /no pipe nope/);
+  } finally {
+    await frame.close();
+  }
+});

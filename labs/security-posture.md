@@ -21,8 +21,51 @@ Method: read the trust boundary of each repo, then probe the surfaces that cross
 | memstruct | the memory standard, frozen at v1 | envelopes and bodies between engines | the envelope is refused, the body is carried |
 | govstruct | the controller over a family of repos | member manifests and their renders | the manifest is frozen, the refusal is instant and nameable |
 | eyestruct | the eyes, meaning captures through a browser | a browser binary, a URL, and the pixels that come back | the binary is the pinned one, and the target is the one asked for |
+| pipestruct | the mitigation layer and CI frame | events, credentials, and the responses that leave | a forward is a receipt, an unarmed rendering never dials, and no extension asks for more authority than its folder grants |
 
 The asymmetry that matters: vant and eyestruct both launch things. vant launches agents and connects outward; eyestruct launches a browser binary. coreforge and govstruct render content. `.this` and memstruct define what may be stored. Rendering and launching are the two places where a mistake becomes code execution, so those got the probes.
+
+## The mitigation surface
+
+The coreforge catch is the proof of existence, not the scope. A renderer that hands markdown a script scheme is one instance of a class, and the class is: a consumer ships a boundary it did not think about. Headers, CORS, cookie scope, redirect targets, content sniffing, framing, rate limits. Every one of them is a default that somebody has to remember, and every one of them is forgotten by a project that is trying to ship a feature.
+
+pipestruct is the layer where that stops being a per-project memory problem. It is a mitigation layer and a CI frame, purposed first for security and QoS extensions:
+
+- **Security extensions.** A pipe can stamp a header policy on the way out, refuse a response that would cross the browser boundary with a policy that cannot hold, strip a credential from a payload before it leaves, or bound a redirect chain. The mitigation is applied at a spot in the chain rather than in every caller.
+- **QoS extensions.** Throttle, debounce, coalesce, slow-drop, budget. The same four levers that keep a consumer from being banned are the ones that keep a consumer from melting a dependency.
+
+The point is that a mitigation is a pipe someone drops in, not a paragraph someone remembers. `packs/public/pipe-header-policy` is the first of them and it is deliberately small: it adds the baseline headers, adds a CSP to an HTML response that has none, and refuses the wildcard-origin-with-credentials pair that cannot work. A consumer that installs it cannot forget it.
+
+The same shape covers the browser boundary that coreforge got wrong, one layer up. coreforge escapes content; pipestruct decides what may leave. A `javascript:` link that survives a renderer is still a `javascript:` link in a response body, and a response policy that refuses script-capable navigation is a second fence in front of the same hole.
+
+## The extension surface is the attack surface
+
+The frame is built to be extended by strangers, so the extension surface is the place to look first. Five layers, three required, and the layer a module lives in decides what that module may do.
+
+| layer | required | dials | holds state | schedules |
+|---|---|---|---|---|
+| `packs/` | by default | no | no | no |
+| `adapters/` | yes | no | no | no |
+| `connectors/` | yes | yes | no | no |
+| `srv/` | yes | yes | yes | yes |
+| `services/` | no | no | yes | yes |
+
+There is no sandbox and no capability token, because a sandbox in Node is a story people tell themselves. Instead the authority is a property of the path, and it is checkable by reading imports rather than by trusting an author:
+
+- no layer may import `node:child_process`, `node:vm`, `node:inspector` or `node:worker_threads`. A spawn is a privilege break, and a frame that lets a pack make one has no layers left.
+- a layer that does not dial may not import `node:net`, `node:http`, `node:https`, `node:tls` or `node:dgram`.
+- a layer that does not hold state may not import `node:fs`.
+- a layer that does not schedule may not import `node:timers`.
+
+`pipestruct layers .` enforces this by reading the source and never importing it, so a hostile contribution cannot execute during the check. The refusal names the module, the layer and the import: `layer_capability: sneaky in packs may not import net`.
+
+Two consequences worth stating plainly.
+
+**`packs/public` is a default, not a limit.** The frame ships five packs and does not restrict what may be added, because a limit would be a list, and a list is a thing someone has to maintain against a community that will not wait for it. What the frame does instead is make each contribution's authority visible and cheap to check. The tier in a manifest is the disclosure claim, and widening a tier needs a grant, so a public pack cannot quietly become a private one.
+
+**`services/` is where a contribution becomes long-lived.** A service runs inside the frame and is kept alive between forwards, which makes it the most dangerous layer in the matrix, and also the necessary one: the four levers are pure, so anything that needs a clock (a refilling bucket, a half-open breaker, a debounce timer) has nowhere else to live. A service therefore declares a tier and exports `start` and `stop`, and a service that cannot stop is refused with `service_unmanaged`, because a timer with no stop outlives the pipe that started it. That leak is the failure the layer exists to prevent, so the layer refuses it at the door rather than discovering it in production.
+
+The residual risk is honest: a service holds state across forwards, so it is the layer where a bug can leak one tenant's data into another's response. The mitigation is isolation at the instance, which `createRegistry` already enforces with `assertIsolated`, plus the rule that a service is provisioned per instance rather than shared. That rule is a test, not a comment.
 
 ## Findings
 
@@ -103,9 +146,11 @@ A posture that only lists problems is a posture that will be distrusted. These w
 
 1. **coreforge SEC-01.** Fixed and green locally with six tests. It is the only high, it is a two-file change, and it ships to every repo stamped after it.
 2. **dotthis SEC-04.** Two lines to a SHA. Mechanical, and the family already agrees on the rule.
-3. **pipestruct as the egress chokepoint.** SEC-02 is not twelve patches. It is the reason this repo exists. Build the inspector as a rendering property, so a forward cannot reach a transport without passing it, and the trace records the verdict.
-4. **`.this` SEC-03.** Producer-side change in vant, then a spec refusal so the next producer inherits the rule.
-5. **The rest of vant.** Twelve outbound modules, one at a time, each with the question "does this payload carry user content" answered in the code rather than in a review comment.
+3. **The extension surface.** Done in this repo: five layers, three required, the capability matrix, the import gate that reads source and never runs it, and `services/` for anything that must stay alive. A community contribution now has a visible blast radius before anyone reads its code.
+4. **The mitigation packs.** `pipe-header-policy` is the first. The class is larger: cookie scope, redirect bounds, credential stripping, content sniffing. Each is a small pack with a test that asserts the refusal.
+5. **pipestruct as the egress chokepoint.** SEC-02 is not twelve patches. It is the reason this repo exists. Build the inspector as a rendering property, so a forward cannot reach a transport without passing it, and the trace records the verdict.
+6. **`.this` SEC-03.** Producer-side change in vant, then a spec refusal so the next producer inherits the rule.
+7. **The rest of vant.** Twelve outbound modules, one at a time, each with the question "does this payload carry user content" answered in the code rather than in a review comment.
 
 ## What this page is not
 

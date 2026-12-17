@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- `src/layers.mjs`: the five extension layers and the authority each one grants. A pack may not dial, read a file or schedule; a connector may dial and nothing else; a service may hold state and a clock but not dial; `srv/` owns the process. The gate reads a contribution's source and never imports it, so a hostile module cannot run during the check.
+- `pipestruct layers <root>`: the layer gate, plus `lint:layers` in `prepublishOnly`. Refusals are `unknown_layer`, `missing_layer`, `layer_capability`, `service_unmanaged` and `missing_entry`.
+- `services/`: the layer for things that stay alive between forwards, with `services/token-bucket` as the reference. A service declares a tier and exports `start` and `stop`, and one that cannot stop is refused.
+- `adapters/this-record` and `connectors/github-rest`: one example of each required layer, so the shape is a file rather than a paragraph.
+- `srv/http`: the serving frame. It binds, routes health and one route per provisioned pipe, and writes the baseline security headers on every response.
+- `packs/public/pipe-header-policy`: the browser boundary as a pipe. Baseline headers, a CSP for an HTML response that has none, and a refusal for wildcard origin with credentials.
 - Scaffold stamped by monoforge from the proven template blocks (docs system, workflows, release ladder, gate scripts).
 - `src/contract.mjs`: the decision dialect. Four verdicts plus the two honest non-verdicts, and a receipt for every decision.
 - `src/levers.mjs`: the four pure levers, being budget, coalesce, squash and pace. No sockets, no clock, no state.

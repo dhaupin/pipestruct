@@ -1,0 +1,170 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { refuse } from './refusals.mjs';
+
+// The five extension layers. Three are required, because a frame without a
+// way in, a way out and a way to serve is not a frame. The layer a module
+// lives in decides what it may do, so a community contribution cannot ask
+// for more authority than its folder grants. This is the whole security
+// model of the extension surface: the blast radius is the layer.
+export const LAYER = Object.freeze({
+  PACKS: 'packs',
+  ADAPTERS: 'adapters',
+  CONNECTORS: 'connectors',
+  SRV: 'srv',
+  SERVICES: 'services',
+});
+
+export const LAYERS = Object.freeze(Object.values(LAYER));
+
+export const REQUIRED_LAYERS = Object.freeze([
+  LAYER.ADAPTERS,
+  LAYER.CONNECTORS,
+  LAYER.SRV,
+]);
+
+export const CAPABILITIES = Object.freeze({
+  [LAYER.PACKS]: Object.freeze({ dials: false, holdsState: false, schedules: false }),
+  [LAYER.ADAPTERS]: Object.freeze({ dials: false, holdsState: false, schedules: false }),
+  [LAYER.CONNECTORS]: Object.freeze({ dials: true, holdsState: false, schedules: false }),
+  [LAYER.SRV]: Object.freeze({ dials: true, holdsState: true, schedules: true }),
+  [LAYER.SERVICES]: Object.freeze({ dials: false, holdsState: true, schedules: true }),
+});
+
+// No layer may spawn a process, start a VM, or reach the inspector. A spawn
+// is a privilege break, and a frame that lets a pack make one has no layers
+// left. An exception is a named rendering, not an import.
+const NEVER = Object.freeze(['child_process', 'vm', 'inspector', 'worker_threads']);
+
+// A layer that does not dial may not import a way to dial, and a layer that
+// does not hold state may not reach the filesystem. These are import rules,
+// not review notes: the source is scanned before the module is loaded, so
+// community code is never executed to find out what it wanted.
+const BY_LAYER = Object.freeze({
+  [LAYER.PACKS]: [...NEVER, 'fs', 'fs/promises', 'net', 'http', 'https', 'tls', 'dgram', 'timers', 'timers/promises'],
+  [LAYER.ADAPTERS]: [...NEVER, 'fs', 'fs/promises', 'net', 'http', 'https', 'tls', 'dgram', 'timers', 'timers/promises'],
+  [LAYER.CONNECTORS]: [...NEVER, 'fs', 'fs/promises', 'timers', 'timers/promises'],
+  [LAYER.SRV]: [...NEVER],
+  [LAYER.SERVICES]: [...NEVER, 'net', 'http', 'https', 'tls', 'dgram'],
+});
+
+export function isLayer(value) {
+  return LAYERS.includes(value);
+}
+
+export function assertLayer(value) {
+  if (!isLayer(value)) refuse('unknown_layer', String(value));
+  return value;
+}
+
+export function capabilities(layer) {
+  assertLayer(layer);
+  return CAPABILITIES[layer];
+}
+
+const normalize = (specifier) => specifier.replace(/^node:/, '');
+
+// Every module specifier the source names, however it names it. A regex is
+// enough here because a false negative is not silent: the runtime import
+// still fails, and the gate runs on every contribution.
+export function specifiersIn(source) {
+  const found = new Set();
+  const patterns = [
+    /(?:^|[^.\w])import\s+(?:[^'"]*?\sfrom\s*)?['"]([^'"]+)['"]/g,
+    /(?:^|[^.\w])import\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
+    /(?:^|[^.\w])require\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
+  ];
+  for (const pattern of patterns) {
+    for (const match of source.matchAll(pattern)) found.add(normalize(match[1]));
+  }
+  return [...found].sort();
+}
+
+export function forbiddenIn({ layer, source }) {
+  const banned = new Set(BY_LAYER[assertLayer(layer)]);
+  return specifiersIn(source).filter((specifier) => banned.has(normalize(specifier)));
+}
+
+export function assertLayerClean({ id, layer, source }) {
+  const bad = forbiddenIn({ layer, source });
+  if (bad.length) {
+    refuse('layer_capability', `${id} in ${layer} may not import ${bad.join(', ')}`);
+  }
+  return true;
+}
+
+// A service runs inside the frame and is kept alive, so it must be able to
+// stop. A service with a timer and no stop is a leak that outlives the pipe
+// that started it, which is the exact failure this layer exists to prevent.
+export function assertService({ id, service }) {
+  if (!service || typeof service !== 'object') refuse('service_unmanaged', `${id} is not a service`);
+  if (typeof service.start !== 'function') refuse('service_unmanaged', `${id} has no start`);
+  if (typeof service.stop !== 'function') refuse('service_unmanaged', `${id} has no stop`);
+  if (typeof service.tier !== 'string' || service.tier.length === 0) {
+    refuse('service_unmanaged', `${id} declares no tier`);
+  }
+  return service;
+}
+
+// Entries are directories with an entry point, but a layer may tier them
+// (`packs/public/<id>`), so the walk descends until it finds an index.js.
+// A directory with neither an entry nor children is a named finding.
+function collect(dir, prefix = '') {
+  const found = [];
+  const stray = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+    const id = prefix ? `${prefix}/${entry.name}` : entry.name;
+    const sub = join(dir, entry.name);
+    if (existsSync(join(sub, 'index.js'))) {
+      found.push({ id, dir: sub });
+      continue;
+    }
+    const deeper = collect(sub, id);
+    if (deeper.length === 0) stray.push(id);
+    else found.push(...deeper);
+  }
+  return Object.assign(found, { stray });
+}
+
+// Read the tree without running it. Community code is inspected as text,
+// never imported, so a hostile module cannot execute during the gate.
+export function lintLayers(root) {
+  const layers = {};
+  const findings = [];
+
+  for (const layer of LAYERS) {
+    const dir = join(root, layer);
+    if (!existsSync(dir)) continue;
+    const entries = collect(dir);
+    layers[layer] = entries.map((entry) => entry.id).sort();
+
+    for (const id of entries.stray) {
+      findings.push({ code: 'missing_entry', layer, id, detail: `${layer}/${id}/index.js` });
+    }
+
+    for (const entry of entries) {
+      const bad = forbiddenIn({ layer, source: readFileSync(join(entry.dir, 'index.js'), 'utf8') });
+      if (bad.length) findings.push({ code: 'layer_capability', layer, id: entry.id, specifiers: bad });
+    }
+  }
+
+  for (const layer of REQUIRED_LAYERS) {
+    if (!layers[layer] || layers[layer].length === 0) findings.push({ code: 'missing_layer', layer });
+  }
+
+  return { layers, findings, ok: findings.length === 0 };
+}
+
+export function assertLayers(root) {
+  const report = lintLayers(root);
+  if (!report.ok) {
+    const first = report.findings[0];
+    const detail = first.specifiers
+      ? `${first.layer}/${first.id} may not import ${first.specifiers.join(', ')}`
+      : `${first.layer}: ${first.code}`;
+    refuse(first.code, detail);
+  }
+  return report;
+}

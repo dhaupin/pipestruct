@@ -4,7 +4,9 @@ A multi-functional tunnel that holds the family's forge credentials, routes and 
 
 ## What this shipping skeleton provides
 
-A request goes from A to B through a declared channel, and the channel carries the policy. This repository ships the harness that owns those decisions, four packs that exercise it, and a gate that refuses a policy which breaks the contract.
+A request goes from A to B through a declared channel, and the channel carries the policy. This repository ships the harness that owns those decisions, five packs that exercise it, and two gates that refuse a policy or an extension which breaks the contract.
+
+It is a mitigation layer and a CI frame before it is anything else. The extensions it is built for are security and QoS: a header policy a consumer cannot forget, a credential stripped before it leaves, a response refused because its CORS pair cannot work, a burst held because the forge will ban it.
 
 - **The four levers**, being budget, coalesce, squash and pace. They are pure functions over a fixed list of events, so a property can be tested without a clock and without a socket.
 - **The five renderings**: `virtual`, `file`, `srv`, `http` and `forge`. The first three never dial. The last two refuse while unarmed, and refuse again when armed without an injected transport, so nothing in this repository can reach the network by accident.
@@ -13,13 +15,16 @@ A request goes from A to B through a declared channel, and the channel carries t
 - **The four tiers**: `local`, `private`, `staging` and `public`. A tier never widens without a grant, and `staging` publishes its receipts while being unable to dial.
 - **A closed refusal registry.** Every refusal is a registered code, and an unregistered code is itself a refusal, so a typo cannot become a logged finding.
 - **The SPEC v1 manifest gate**, which walks a tiered packs tree and exits non-zero on a broken manifest.
+- **The five extension layers**, being `packs/`, `adapters/`, `connectors/`, `srv/` and `services/`. The layer a module lives in decides what it may do, and `pipestruct layers` refuses an extension that imports authority its layer does not grant. The source is read, never imported, so a hostile contribution cannot run during the check.
+- **The `services/` layer**, for anything that has to stay alive between forwards. The four levers are pure, so a refilling bucket or a half-open breaker needs somewhere to live, and a service that cannot stop is refused rather than leaked.
 
-The four packs are `pipe-conditional-cache` (authenticated conditional reads), `pipe-write-coalesce` (last write wins per key, force push exempt), `pipe-tree-squash` (many writes of one tree become one commit) and `pipe-mutative-pace` (serial operations, spaced, Retry-After obeyed).
+The five packs are `pipe-conditional-cache` (authenticated conditional reads), `pipe-write-coalesce` (last write wins per key, force push exempt), `pipe-tree-squash` (many writes of one tree become one commit), `pipe-mutative-pace` (serial operations, spaced, Retry-After obeyed) and `pipe-header-policy` (the browser boundary: baseline headers, a CSP for HTML, and a refusal for a CORS pair that cannot hold).
 
 ```bash
 node bin/cli.mjs lint packs
 node bin/cli.mjs packs packs
 node bin/cli.mjs audit --trace labs/trace.json
+node bin/cli.mjs layers .
 ```
 
 Zero runtime dependencies. Node 20 or newer.

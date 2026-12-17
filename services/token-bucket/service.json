@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "name": "token-bucket",
+  "description": "A refilling bucket that stays alive between forwards. The pace lever is pure and cannot hold a clock, so the bucket lives here and the lever reads it.",
+  "version": "0.1.0",
+  "entry": "index.js",
+  "lifecycle": ["start", "stop"],
+  "tier": "private"
+}

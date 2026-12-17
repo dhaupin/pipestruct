@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -15,7 +16,8 @@ const run = (...args) =>
 test('the shipped packs pass their own gate', () => {
   const result = lintPacks(join(root, 'packs'));
   assert.equal(result.ok, true, JSON.stringify(result.refusals));
-  assert.equal(result.verdicts.length, 4);
+  // The count is derived, not pinned: a pack landing should not edit a test.
+  assert.equal(result.verdicts.length, readdirSync(join(root, 'packs', 'public')).length);
   assert.ok(result.verdicts.every((verdict) => verdict.verdict === 'HELD'));
 });
 

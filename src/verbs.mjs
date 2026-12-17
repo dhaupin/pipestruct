@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { audit, fromJSON } from './trace.mjs';
+import { lintLayers } from './layers.mjs';
 import { lintPacks } from './lint.mjs';
 import { loadPack, loadPacks } from './packs.mjs';
 import { createRegistry } from './registry.mjs';
@@ -92,6 +93,11 @@ export const verbTable = {
     const registry = createRegistry();
     registry.provision({ id });
     return registry.revoke(id);
+  },
+
+  layers: ({ dir = '.' }) => {
+    const report = lintLayers(dir);
+    return { ok: report.ok, verb: 'layers', dir, layers: report.layers, findings: report.findings };
   },
 
   tiers: () => ({ ok: true, verb: 'tiers', tiers: TIERS }),

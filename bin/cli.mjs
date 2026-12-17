@@ -10,6 +10,7 @@ const USAGE = `pipestruct - the pipe
   pipestruct run --pack <dir> --events <file.json> [--tier staging] [--budget 100] [--rendering virtual]
   pipestruct replay --trace <file.json> --pack <dir>
   pipestruct audit --trace <file.json>
+  pipestruct layers [<root>]
   pipestruct tiers
   pipestruct refusals
 
