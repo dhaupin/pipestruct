@@ -1,10 +1,12 @@
 # pipestruct 0.1.0
 
-A multi-functional tunnel that holds the family's forge credentials, routes and paces the calls, and leaves a replayable trace for every decision.
+A portable chokepoint that holds the credential, paces the calls, and leaves a receipt for every decision it made about them.
+
+It exists because a memory-first agent pointed at a git repository will damage that account's standing in an afternoon without doing anything malicious. The origin, the coverage matrix and the honest gaps are in [labs/why.md](./labs/why.md).
 
 ## What this shipping skeleton provides
 
-A request goes from A to B through a declared channel, and the channel carries the policy. This repository ships the harness that owns those decisions, five packs that exercise it, and two gates that refuse a policy or an extension which breaks the contract.
+A request goes from A to B through a declared channel, and the channel carries the policy. This repository ships the harness that owns those decisions, six packs that exercise it, and two gates that refuse a policy or an extension which breaks the contract.
 
 It is a mitigation layer and a CI frame before it is anything else. The extensions it is built for are security and QoS: a header policy a consumer cannot forget, a credential stripped before it leaves, a response refused because its CORS pair cannot work, a burst held because the forge will ban it.
 
@@ -18,7 +20,7 @@ It is a mitigation layer and a CI frame before it is anything else. The extensio
 - **The five extension layers**, being `packs/`, `adapters/`, `connectors/`, `srv/` and `services/`. The layer a module lives in decides what it may do, and `pipestruct layers` refuses an extension that imports authority its layer does not grant. The source is read, never imported, so a hostile contribution cannot run during the check.
 - **The `services/` layer**, for anything that has to stay alive between forwards. The four levers are pure, so a refilling bucket or a half-open breaker needs somewhere to live, and a service that cannot stop is refused rather than leaked.
 
-The five packs are `pipe-conditional-cache` (authenticated conditional reads), `pipe-write-coalesce` (last write wins per key, force push exempt), `pipe-tree-squash` (many writes of one tree become one commit), `pipe-mutative-pace` (serial operations, spaced, Retry-After obeyed) and `pipe-header-policy` (the browser boundary: baseline headers, a CSP for HTML, and a refusal for a CORS pair that cannot hold).
+The six packs are `pipe-conditional-cache` (authenticated conditional reads), `pipe-write-coalesce` (last write wins per key, force push exempt), `pipe-tree-squash` (many writes of one tree become one commit), `pipe-mutative-pace` (serial operations, spaced, Retry-After obeyed), `pipe-header-policy` (the browser boundary: baseline headers, a CSP for HTML, and a refusal for a CORS pair that cannot hold) and `pipe-secret-scan` (a payload carrying a credential shape is refused by name, never echoed).
 
 ```bash
 node bin/cli.mjs lint packs

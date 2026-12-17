@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `adapters/this-record` and `connectors/github-rest`: one example of each required layer, so the shape is a file rather than a paragraph.
 - `srv/http`: the serving frame. It binds, routes health and one route per provisioned pipe, and writes the baseline security headers on every response.
 - `packs/public/pipe-header-policy`: the browser boundary as a pipe. Baseline headers, a CSP for an HTML response that has none, and a refusal for wildcard origin with credentials.
+- `packs/public/pipe-secret-scan`: a payload carrying a credential shape is refused before it reaches the network or a history. The refusal names the pattern and the path and never the value, and a payload that cannot be scanned inside the depth and node bounds is refused rather than passed.
 - Scaffold stamped by monoforge from the proven template blocks (docs system, workflows, release ladder, gate scripts).
 - `src/contract.mjs`: the decision dialect. Four verdicts plus the two honest non-verdicts, and a receipt for every decision.
 - `src/levers.mjs`: the four pure levers, being budget, coalesce, squash and pace. No sockets, no clock, no state.

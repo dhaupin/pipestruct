@@ -23,6 +23,7 @@
     "packs/public/pipe-tree-squash",
     "packs/public/pipe-mutative-pace",
     "packs/public/pipe-header-policy",
+    "packs/public/pipe-secret-scan",
     "adapters",
     "connectors",
     "srv",

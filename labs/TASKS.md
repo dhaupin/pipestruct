@@ -158,4 +158,14 @@ The frame is extended by strangers, so the extension surface is the attack surfa
 - [x] `services/` for anything that must stay alive. The four levers are pure, so a clock had nowhere to live, and a service that cannot stop is now a refusal instead of a leak.
 - [x] One reference module per required layer, and `srv/http` writes the baseline header set on every response.
 - [x] `packs/public/pipe-header-policy`: CSP, CORS and the baseline headers as a pipe a consumer installs rather than a paragraph it remembers.
-- [ ] The rest of the mitigation class: cookie scope, redirect bounds, credential stripping, content sniffing. One small pack each, each with a test that asserts the refusal.
+- [x] `packs/public/pipe-secret-scan`: a credential shape is refused before it reaches the network or a history, and the refusal names the pattern and the path and never the value. A payload too deep or too large to scan is refused rather than passed, because a control that reports clean on a payload shaped to avoid it is worse than no control.
+- [ ] The rest of the mitigation class: cookie scope, redirect bounds, destructive-operation grants, token scope bounds, content sniffing. One small pack each, each with a test that asserts the refusal.
+
+## P8 - the answer to "what is this"
+
+Nobody knows yet, and that is fine, but the raw material has to exist before the answer does. [`labs/why.md`](./why.md) is that raw material: what hurt (a memory-first agent pointed at a git repo), why the fix did not belong in the tool that hurt, why portable and top-of-stack, and the coverage matrix that turns "this prevents a user from wrecking their forge" into a table with a receipt per row.
+
+- [x] The origin, the four punishment gradients (primary limit, secondary limits, abuse detection, CI minutes), and the reason a control inside the tool it protects gets bypassed.
+- [x] The coverage matrix: failure mode, what happens without a chokepoint, what covers it, what the receipt says.
+- [x] The gaps named as the path, and the adopter ladder with rung three marked as the honest unknown.
+- [ ] Rewrite this page when rung three has an answer. It is raw material, not positioning.
