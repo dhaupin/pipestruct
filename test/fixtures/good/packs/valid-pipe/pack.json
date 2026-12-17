@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "valid-pipe",
+  "description": "A fixture pack that satisfies SPEC v1, used to prove the linter accepts a good manifest.",
+  "version": "1.0.0",
+  "entry": "index.js"
+}

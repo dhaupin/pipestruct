@@ -1,0 +1,56 @@
+{
+  "name": "pipestruct",
+  "version": "0.1.0",
+  "description": "The pipe: a request goes from A to B through a declared channel, and the channel carries the policy. Throttles, coalesces, squashes and budgets traffic, renders the same pipe as a virtual channel, a file, a forge call or a stdio worker, and leaves a replayable trace for every decision.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "pipestruct": "bin/cli.mjs"
+  },
+  "main": "src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./contract": "./src/contract.mjs",
+    "./refusals": "./src/refusals.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin",
+    "src",
+    "spec",
+    "packs/public/pipe-conditional-cache",
+    "packs/public/pipe-write-coalesce",
+    "packs/public/pipe-tree-squash",
+    "packs/public/pipe-mutative-pace"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "lint:packs": "node bin/cli.mjs lint packs",
+    "lint:docs": "node scripts/check-docs-frontmatter.cjs && node scripts/check-docs-links.cjs && node scripts/check-docs-style.cjs && node scripts/check-fiction-signatures.cjs && node scripts/check-jekyll-filters.cjs",
+    "check": "node --check bin/cli.mjs && node --check src/index.mjs && node --check src/contract.mjs && node --check src/refusals.mjs && node --check src/levers.mjs && node --check src/tiers.mjs && node --check src/renderings.mjs && node --check src/trace.mjs && node --check src/harness.mjs && node --check src/registry.mjs && node --check src/lint.mjs && node --check src/packs.mjs && node --check src/verbs.mjs",
+    "prepublishOnly": "npm test && npm run check"
+  },
+  "keywords": [
+    "transport",
+    "proxy",
+    "throttle",
+    "coalesce",
+    "rate-limit",
+    "agent",
+    "ci",
+    "github"
+  ],
+  "author": "dhaupin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dhaupin/pipestruct.git"
+  },
+  "bugs": {
+    "url": "https://github.com/dhaupin/pipestruct/issues"
+  },
+  "homepage": "https://github.com/dhaupin/pipestruct#readme",
+  "sideEffects": false
+}

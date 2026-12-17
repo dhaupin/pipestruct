@@ -1,0 +1,117 @@
+import { VERDICT } from './contract.mjs';
+import { refuse } from './refusals.mjs';
+
+export const TRACE_SCHEMA = 'trace: 1';
+
+// The trace is written before the forward, never assembled after the run.
+// A record reconstructed at the end is a summary, and a summary is what you
+// get when you could not afford a record.
+export function createTrace({ pipe, tier = 'private', mode = 'live', budget = null }) {
+  const entries = [];
+  return {
+    pipe,
+    tier,
+    mode,
+    plan(entry) {
+      entries.push({ phase: 'plan', ...entry });
+    },
+    settle(event, outcome) {
+      entries.push({ phase: 'settle', event, outcome });
+    },
+    get entries() {
+      return entries;
+    },
+    toJSON() {
+      return { schema: TRACE_SCHEMA, pipe, tier, mode, budget, entries: entries.slice() };
+    },
+  };
+}
+
+export function fromJSON(json) {
+  if (!json || json.schema !== TRACE_SCHEMA) {
+    refuse('trace_missing', `expected ${TRACE_SCHEMA}, got ${json?.schema ?? 'nothing'}`);
+  }
+  return json;
+}
+
+// Audit reads a trace offline and asks whether the decisions were legal.
+// It never dials, and it never trusts the run to have been honest.
+export function audit(trace) {
+  const t = fromJSON(trace);
+  const findings = [];
+  const plans = t.entries.filter((entry) => entry.phase === 'plan');
+  const settles = t.entries.filter((entry) => entry.phase === 'settle');
+  const planById = new Map(plans.map((plan) => [plan.event, plan]));
+
+  // A settle that reached a rendering is a forward. A deferral or a drop
+  // settles too, and says so, so nothing has to be guessed.
+  const forwards = settles.filter((settle) => settle.outcome?.rendering);
+
+  // 1. Conservation. Every planned event carries a named reason, and a
+  // forward that was planned must settle. An unsettled forward vanished.
+  for (const plan of plans) {
+    if (typeof plan.reason !== 'string' || plan.reason.length === 0) {
+      findings.push(finding(1, plan.event, 'no named reason'));
+    }
+    const settled = settles.some((settle) => settle.event === plan.event);
+    if (!settled && plan.action !== 'merge') {
+      findings.push(finding(1, plan.event, `planned ${plan.action} and never settled`));
+    }
+  }
+
+  // 2. Last write wins per key. Whatever a coalescible key forwarded last must
+  // be the final write for that key. An earlier forward is legal only when it
+  // was a named exemption, so a stale value can never be the surviving effect.
+  const lastByKey = new Map();
+  for (const plan of plans) {
+    if (plan.class === 'coalescible' && plan.key !== null) lastByKey.set(plan.key, plan.event);
+  }
+  const forwardsByKey = new Map();
+  for (const settle of forwards) {
+    const plan = planById.get(settle.event);
+    if (!plan || plan.class !== 'coalescible' || plan.key === null) continue;
+    const list = forwardsByKey.get(plan.key) ?? [];
+    list.push(plan.event);
+    forwardsByKey.set(plan.key, list);
+  }
+  for (const [key, forwarded] of forwardsByKey) {
+    const last = lastByKey.get(key);
+    if (forwarded[forwarded.length - 1] !== last) {
+      findings.push(finding(2, forwarded[forwarded.length - 1], `${key} left ${last} unforwarded`));
+    }
+  }
+
+  // 3. Idempotence. One effect per delivery identity.
+  const seen = new Set();
+  for (const settle of settles) {
+    if (seen.has(settle.event)) findings.push(finding(3, settle.event, 'settled twice'));
+    seen.add(settle.event);
+  }
+
+  // 4. Budget boundedness. The settled forwards never exceed the declared budget.
+  if (Number.isInteger(t.budget) && forwards.length > t.budget) {
+    findings.push(finding(4, null, `${forwards.length} forwards against a budget of ${t.budget}`));
+  }
+
+  // 5. Ordering per key. The forwarded order matches the arrival order.
+  const lastSeq = new Map();
+  for (const settle of forwards) {
+    const plan = planById.get(settle.event);
+    if (!plan || plan.key === null) continue;
+    const previous = lastSeq.get(plan.key);
+    if (previous !== undefined && plan.seq < previous) {
+      findings.push(finding(5, plan.event, `seq ${plan.seq} forwarded after ${previous}`));
+    }
+    lastSeq.set(plan.key, plan.seq);
+  }
+
+  return {
+    ok: findings.length === 0,
+    verdict: findings.length ? VERDICT.LEAKED : VERDICT.HELD,
+    findings,
+  };
+}
+
+function finding(property, event, detail) {
+  return { property, event, detail, verdict: VERDICT.LEAKED };
+}

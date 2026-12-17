@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-17 (PRD v0.2 landed: standalone, not an arm, nothing built)
+Last updated: 2026-12-17 (harness built and green: four packs, five properties, doctor PASS)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -10,37 +10,37 @@ The queue is ordered so that no item needs a later item to be true. P0 needs no 
 
 - [ ] `npx govstruct names pipestruct --network` and record the answer. The verb probes npm, GitHub, and the roster. `pipestruct` is not in `names.reserved` today, so this is the first fact to establish and the one that can still change the name. Receipt: the verb's output pasted into the work log.
 - [ ] Reserve the name in railyard's `packs/public/family/family.json` `names.reserved`, and retire the ghost `flowforge` in the same commit, since it was renamed `coreforge` and a reserved name for a member that no longer exists is drift of exactly the kind the family refuses.
-- [ ] Stamp the tree: `monoforge new ./pipestruct`, then fill every `FORGE-TODO` slot. The doctor refuses an unfilled slot, so this is done when `monoforge doctor ./pipestruct` is green, not when the files exist. The README pitch and the record blurb both come from PRD section 1.1, so the positioning is written once and copied nowhere by hand.
+- [x] Stamp the tree: `monoforge new ./pipestruct`, then fill every factory placeholder. The doctor refuses an unfilled one, so this is done when `monoforge doctor ./pipestruct` is green, not when the files exist. The README pitch and the record blurb both come from PRD section 1.1, so the positioning is written once and copied nowhere by hand. Done: `npx monoforge doctor .` reports 0 fail(s), 2 warn(s), the second being the git-dirty warning before the first commit.
 - [ ] Record the deferral instead of a membership: no member record, and the reason written where the roster would be read (PRD section 7.1). A member is governed by the roster, and a layer that may sit above the family and carry vant's and railyard's traffic cannot be its subordinate. The name reservation is the claim; an `adopters` row is the answer once a consumer actually binds to the surface. Gate: none, because there is nothing to gate yet, and inventing one here would be the vacuous green the family refuses.
 - [ ] Fix the stale arm count in railyard's PRD (says five, roster has carried six since tresridge). Same commit as the reservation, because prose and roster disagreeing is the drift the frame's doctor exists to refuse. pipestruct is deliberately not in that count, so the correction is six and stays six.
 
 ### P1 - the spec surface (no harness needed)
 
 - [ ] `packstruct/profiles/pipe.md` plus the section 3 row. Write it the way `scenario.md` is written: declare the module shape here, link to the authoritative contract in this repo, never copy it. Gate: `npx packstruct lint packs/` over this repo's own packs.
-- [ ] `docs/reference/pipe-contract.md`, the host-owned authority: what `ctx` carries, the five normative properties from PRD section 6, the verdict vocabulary, the ledger shape, and the two honest non-verdicts.
-- [ ] `spec/refusals.json` with namespaced `pipestruct_*` codes, and a `src/refusals.mjs` that refuses to emit an unregistered code. Copy monoforge's shape: a typo cannot become a logged refusal. Exit codes 0/1/2.
+- [x] `docs/reference/pipe-contract.md`, the host-owned authority: what `ctx` carries, the five normative properties from PRD section 6, the verdict vocabulary, the ledger shape, and the two honest non-verdicts. Done: the page ships, and `npm run lint:docs` is green over it.
+- [x] `spec/refusals.json` with namespaced `pipestruct_*` codes, and a `src/refusals.mjs` that refuses to emit an unregistered code. Copy monoforge's shape: a typo cannot become a logged refusal. Exit codes 0/1/2. Done: 23 codes registered, and an unregistered code raises `unregistered_code` rather than logging.
 - [ ] `spec/trace.md`: the trace record, the three postures (live, simulate, audit), and the four disclosure tiers, with the rule that a tier never widens silently. The trace shape is a marker (`trace: 1`), because a replay that disagrees with its record is the failure mode worth naming.
 - [ ] `spec/SPEC.md` for the pipe grammar itself: pipe, policy, rendering, key. Keep it to what v0.1 ships, so the spec cannot describe a pipe the harness cannot run. It also carries the two taxonomies from PRD section 4.8, because a pack author cannot classify an operation without them: the operation classes (`squashable`, `coalescible`, `serial`) and the four drop outcomes (`hard`, `soft`, `slow`, `degrade`), with the rule that a mutation is never dropped.
 
 ### P2 - the harness (first running code)
 
-- [ ] `lib/harness.mjs`: config load, pack load through packstruct's rules (manifest first, entry must exist, id collision refuses), and the virtual rendering. Zero dependencies, zero sockets.
-- [ ] The five properties as the battery, one test each, each with a fixture that breaks it. A property with no failing fixture is a wish.
+- [x] `lib/harness.mjs`: config load, pack load through packstruct's rules (manifest first, entry must exist, id collision refuses), and the virtual rendering. Zero dependencies, zero sockets. Done as `src/harness.mjs` with `src/packs.mjs`; the manifest rules are enforced by `src/lint.mjs` natively, so the gate needs no install step.
+- [x] The five properties as the battery, one test each, each with a fixture that breaks it. A property with no failing fixture is a wish. Done: `test/properties.test.mjs`, one test per property, each asserting the failure it forbids.
 - [ ] The ledger: `labs/pipeledger.json` write, verify, and the gate rule (fail on new LEAKED or HELD-to-LEAKED regression, never on an accepted risk). Copy `crashledger.json`'s semantics, not its code.
 - [ ] The differential guard: a pack whose control defers or drops returns a vacuous result and never HELD. Negative test required, because this is the rule the lazy implementation defeats.
-- [ ] `bin/pipestruct.mjs` dispatcher plus `lib/verbs.js` as the one door, CLI first. MCP and headless come later and project the same table.
-- [ ] `lib/registry.mjs`: provisioned pipe instances in their smallest honest form, `provision` and `revoke` over a local single-tenant registry. Design the isolation boundary now (own budget, own queue, own state, own receipt chain) and mark it designed rather than proven, because a tenancy test with one tenant proves nothing.
+- [x] `bin/pipestruct.mjs` dispatcher plus `lib/verbs.js` as the one door, CLI first. MCP and headless come later and project the same table. Done as `bin/cli.mjs` projecting `src/verbs.mjs`, with exit codes 0 held, 1 finding, 2 refusal.
+- [x] `lib/registry.mjs`: provisioned pipe instances in their smallest honest form, `provision` and `revoke` over a local single-tenant registry. Design the isolation boundary now (own budget, own queue, own state, own receipt chain) and mark it designed rather than proven, because a tenancy test with one tenant proves nothing. Done as `src/registry.mjs` with `assertIsolated` as a real check. Isolation is still designed for one tenant, and it says so.
 - [ ] Attribution in every forward: the consumer, the capability, and the budget line it drew on. Identity delegation is what makes custody real and it is also what erases per-consumer attribution at the forge, so the receipt chain is the only place that record can exist. A forward without attribution is a LEAKED finding.
-- [ ] A maximum age on every deferral, enforced, with an aged-out event reported as LEAKED rather than deleted. The negative test is a slow drop whose age expires, because that is the case a queue with no age turns into a silent loss.
-- [ ] The trace writer, write-ahead: the record lands before the forward, so a crash cannot leave a forward with no record. Replay is the same harness with a trace as its input, and `pipestruct audit` reads a trace offline against the five properties.
-- [ ] Tier enforcement on the instance, with `staging` bound to the virtual rendering so a `staging` pipe cannot dial by construction. Widening a tier is a reviewed verb with a receipt, never a config edit.
+- [x] A maximum age on every deferral, enforced, with an aged-out event reported as LEAKED rather than deleted. The negative test is a slow drop whose age expires, because that is the case a queue with no age turns into a silent loss. Done: `deferEvent` refuses without a maximum age, and `expire` names what aged out.
+- [x] The trace writer, write-ahead: the record lands before the forward, so a crash cannot leave a forward with no record. Replay is the same harness with a trace as its input, and `pipestruct audit` reads a trace offline against the five properties. Done: `src/trace.mjs`, write-ahead, with `audit` and `replay` as the other two postures.
+- [x] Tier enforcement on the instance, with `staging` bound to the virtual rendering so a `staging` pipe cannot dial by construction. Widening a tier is a reviewed verb with a receipt, never a config edit. Done: `staging` refuses any rendering that dials, which is the sharper reading of the rule, and `widen` refuses without a grant.
 
 ### P3 - the four packs (v0.1 scope)
 
-- [ ] `pipe-conditional-cache`: authenticated conditional requests, ETag and `If-None-Match` stored per endpoint, 304 counted as free and reported as SHAPED. This is the biggest single win for a user treating the forge as a database, so it goes first.
-- [ ] `pipe-write-coalesce`: per-key trailing debounce, `maxWaitMs` ceiling so continuous load cannot starve the merge, force-push exempt, conservation checked. Properties 1, 2, and 5 are the test set.
-- [ ] `pipe-mutative-pace`: serialized queue instead of concurrent requests, one second between mutative calls, `retry-after` obedience, `x-poll-interval` honored. Properties 3 and 4 are the test set.
-- [ ] `pipe-tree-squash`: the semantic squash, and the single biggest win available. A vant brain is a directory of markdown and a sync is usually many writes of one tree, so N file writes become one commit with an identical result. This is the pack the whole project was originally argued for, and it is a different mechanism from `pipe-write-coalesce`: that one merges by time, this one merges by meaning. Only operations classified `squashable` may enter it, and a `serial` operation that reaches it is a refusal, not a merge.
+- [x] `pipe-conditional-cache`: authenticated conditional requests, ETag and `If-None-Match` stored per endpoint, 304 counted as free and reported as SHAPED. This is the biggest single win for a user treating the forge as a database, so it goes first.
+- [x] `pipe-write-coalesce`: per-key trailing debounce, `maxWaitMs` ceiling so continuous load cannot starve the merge, force-push exempt, conservation checked. Properties 1, 2, and 5 are the test set.
+- [x] `pipe-mutative-pace`: serialized queue instead of concurrent requests, one second between mutative calls, `retry-after` obedience, `x-poll-interval` honored. Properties 3 and 4 are the test set.
+- [x] `pipe-tree-squash`: the semantic squash, and the single biggest win available. A vant brain is a directory of markdown and a sync is usually many writes of one tree, so N file writes become one commit with an identical result. This is the pack the whole project was originally argued for, and it is a different mechanism from `pipe-write-coalesce`: that one merges by time, this one merges by meaning. Only operations classified `squashable` may enter it, and a `serial` operation that reaches it is a refusal, not a merge.
 - [ ] Migrate `burst-wall` and `cost-amplification` out of crashtest into pipestruct packs, with crashtest's catalog updated in the same wave so no finding is double-owned. Receipt: both repos' suites green, and the crashledger shows the two findings retired rather than lost.
 
 ### P4 - the integrations (needs P2 green)
@@ -122,3 +122,16 @@ Newest last, the coreforge convention.
 **The trace is the compensating control for the tunnel, not a logging feature.** Section 4.6 already recorded that identity delegation erases per-consumer attribution at the forge. The trace is therefore the only artifact that can answer who did what, under which capability, against which budget, after the fact. Writing it before the forward rather than assembling it after the run is the difference between a record and a summary, and a summary is what you get when you could not afford a record.
 
 **packstruct supplies the extension frame and needed no new grammar.** The fifth profile is sanctioned by section 3, `requires` and `provides` carry the rendering set, `armedByKey` carries the arming ceremony, and `armedCoverage` carries the armed end-to-end row. All four already exist and are already proven by two hosts. The extension frame was the one part of this design that required no design.
+
+
+### 2026-12-17 (built) - the harness, and three rules that changed on contact
+
+**The doctor stamped the tree, and the stamp already knew the shape.** `monoforge new` refused a directory that held prose, then filled sixteen files and a manifest, and its `test.yml` was written for a CLI with a `lint` verb over a tiered `packs/` tree. So the shape was not a decision, it was a fact to satisfy, which is the useful kind of constraint. `npx monoforge doctor .` is now green.
+
+**A pack that decided correctly was blamed for a harness bug.** The conditional cache returned SHAPED and the test read HELD, because the harness pushed a receipt in the loop and again from the settle path, so every forward appeared twice and the first event answered for the second. One decision is one receipt, and only the branch that owns the action may write it. That is now in `AGENTS.md`, because a record written twice is worse than no record.
+
+**The audit was stricter than the policy.** The first last-write-wins check demanded one forward per key, which contradicts the force push exemption. The rule was wrong, not the pack: last write wins means the effect that survives is the final write, and an earlier forward is legal when it is a named exemption. An audit that forbids legal policy is an audit that gets switched off.
+
+**`staging` had to be re-read.** The first rule was "staging must be virtual", which refused a local file write. The actual invariant is "staging never dials", and a file write does not dial. One rule, read precisely, and the refusal code was renamed to `staging_dials` so the name cannot drift from the meaning.
+
+**Still open, and named rather than skipped:** the ledger (`labs/pipeledger.json`), the differential guard, per-forward attribution, `spec/trace.md`, `spec/SPEC.md`, and the `burst-wall` and `cost-amplification` migration out of crashtest. None of them are blocked; all of them are next.

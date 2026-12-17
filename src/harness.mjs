@@ -1,0 +1,143 @@
+import { ACTION, OP_CLASS, VERDICT, decision, receipt } from './contract.mjs';
+import { createBudget, deferEvent, squash } from './levers.mjs';
+import { refuse } from './refusals.mjs';
+import { createTrace } from './trace.mjs';
+
+// One pipe over a list of events. The harness owns the order of operations:
+// plan the trace entry, apply the pack's decision, then settle. The trace is
+// therefore never behind the effect.
+export function runPipe({
+  pack,
+  events,
+  rendering,
+  budget = createBudget(100),
+  tier = 'private',
+  at = 0,
+  trace = null,
+}) {
+  const t = trace ?? createTrace({ pipe: pack.id, tier, budget: budget.limit });
+  const receipts = [];
+  const pending = new Map();
+  const queue = [];
+  const state = new Map();
+  let clock = at;
+
+  for (const raw of events) {
+    const event = normalize(raw);
+    const decided = pack.decide({ event, state, budget, at: clock });
+
+    t.plan({
+      event: event.id,
+      key: event.key,
+      class: event.class,
+      seq: event.seq,
+      action: decided.action,
+      verdict: decided.verdict,
+      reason: decided.reason,
+    });
+
+    switch (decided.action) {
+      case ACTION.MERGE: {
+        const key = event.key ?? event.id;
+        const mode = decided.extra?.mergeMode ?? 'coalesce';
+        const slot = pending.get(key) ?? { mode, events: [] };
+        slot.events.push(event);
+        pending.set(key, slot);
+        receipts.push(receipt({ pipe: pack.id, event, decided, at: clock }));
+        break;
+      }
+      case ACTION.DEFER: {
+        queue.push(deferEvent(event, { at: clock, maxAgeMs: decided.extra?.maxAgeMs }));
+        receipts.push(receipt({ pipe: pack.id, event, decided, at: clock }));
+        break;
+      }
+      case ACTION.FORWARD:
+      case ACTION.DEGRADE: {
+        const outcome = settleForward({ event, decided, rendering, budget, t, receipts, pipe: pack.id, at: clock });
+        if (outcome.deferred) {
+          queue.push(deferEvent(event, { at: clock, maxAgeMs: outcome.maxAgeMs }));
+        }
+        break;
+      }
+      case ACTION.DROP: {
+        t.settle(event.id, { dropped: true, reason: decided.reason });
+        receipts.push(receipt({ pipe: pack.id, event, decided, at: clock }));
+        break;
+      }
+      default:
+        refuse('unknown_action', String(decided.action));
+    }
+
+    clock += 1;
+  }
+
+  // Flush the merges. Coalescing keeps the last write per key; squashing
+  // folds the whole group into one operation with an identical effect.
+  for (const [key, slot] of pending) {
+    const merged =
+      slot.mode === 'squash'
+        ? squash(slot.events)[0]
+        : slot.events[slot.events.length - 1];
+    const decided = decision({
+      verdict: VERDICT.SHAPED,
+      action: ACTION.FORWARD,
+      reason: slot.mode === 'squash'
+        ? `squashed ${slot.events.length} writes of ${key}`
+        : `coalesced ${slot.events.length} writes of ${key}`,
+      key,
+    });
+    const outcome = settleForward({ event: merged, decided, rendering, budget, t, receipts, pipe: pack.id, at: clock });
+    if (outcome.deferred) {
+      queue.push(deferEvent(merged, { at: clock, maxAgeMs: outcome.maxAgeMs }));
+    }
+    clock += 1;
+  }
+
+  return { receipts, trace: t.toJSON(), state, queue };
+}
+
+function settleForward({ event, decided, rendering, budget, t, receipts, pipe, at }) {
+  if (!budget.spend(1)) {
+    // Budget exhaustion defers with a named reason. It never drops silently.
+    const bounded = decision({
+      verdict: VERDICT.BOUNDED,
+      action: ACTION.DEFER,
+      reason: 'budget exhausted, deferred',
+      key: event.key ?? null,
+      extra: { maxAgeMs: 60_000 },
+    });
+    t.settle(event.id, { deferred: true, reason: bounded.reason });
+    receipts.push(receipt({ pipe, event, decided: bounded, at }));
+    return { deferred: true, maxAgeMs: bounded.extra.maxAgeMs };
+  }
+
+  const outcome = rendering.send(event);
+  t.settle(event.id, outcome);
+  receipts.push(
+    receipt({
+      pipe,
+      event,
+      decided,
+      outcome: outcome.rendering,
+      at,
+    }),
+  );
+  return { deferred: false };
+}
+
+function normalize(raw) {
+  if (!raw || typeof raw !== 'object') refuse('bad_event', String(raw));
+  if (typeof raw.id !== 'string' || raw.id.length === 0) refuse('bad_event', 'event.id');
+  if (typeof raw.class !== 'string') refuse('bad_event', `${raw.id} has no class`);
+  if (!Object.values(OP_CLASS).includes(raw.class)) {
+    refuse('bad_event', `${raw.id} has unknown class ${raw.class}`);
+  }
+  return {
+    id: raw.id,
+    key: raw.key ?? null,
+    class: raw.class,
+    op: raw.op ?? null,
+    seq: Number.isInteger(raw.seq) ? raw.seq : 0,
+    payload: raw.payload ?? null,
+  };
+}

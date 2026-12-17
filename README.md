@@ -1,2 +1,37 @@
-# pipestruct
-A modern git interface, relay, and transform interface + proxy. 
+# pipestruct 0.1.0
+
+A multi-functional tunnel that holds the family's forge credentials, routes and paces the calls, and leaves a replayable trace for every decision.
+
+## What this shipping skeleton provides
+
+A request goes from A to B through a declared channel, and the channel carries the policy. This repository ships the harness that owns those decisions, four packs that exercise it, and a gate that refuses a policy which breaks the contract.
+
+- **The four levers**, being budget, coalesce, squash and pace. They are pure functions over a fixed list of events, so a property can be tested without a clock and without a socket.
+- **The five renderings**: `virtual`, `file`, `srv`, `http` and `forge`. The first three never dial. The last two refuse while unarmed, and refuse again when armed without an injected transport, so nothing in this repository can reach the network by accident.
+- **The write-ahead trace** and its three postures. `audit` reads a recorded trace offline and checks the five properties. `replay` re-runs the recorded decisions against the virtual rendering, so a run is reproducible without spending a call.
+- **Provisioned instances** with their own budget, queue, state, key and trace. Isolation is checked rather than assumed, and revocation destroys the key and the state in one step.
+- **The four tiers**: `local`, `private`, `staging` and `public`. A tier never widens without a grant, and `staging` publishes its receipts while being unable to dial.
+- **A closed refusal registry.** Every refusal is a registered code, and an unregistered code is itself a refusal, so a typo cannot become a logged finding.
+- **The SPEC v1 manifest gate**, which walks a tiered packs tree and exits non-zero on a broken manifest.
+
+The four packs are `pipe-conditional-cache` (authenticated conditional reads), `pipe-write-coalesce` (last write wins per key, force push exempt), `pipe-tree-squash` (many writes of one tree become one commit) and `pipe-mutative-pace` (serial operations, spaced, Retry-After obeyed).
+
+```bash
+node bin/cli.mjs lint packs
+node bin/cli.mjs packs packs
+node bin/cli.mjs audit --trace labs/trace.json
+```
+
+Zero runtime dependencies. Node 18.17 or newer.
+
+## Status
+
+0.1.0 is a runnable harness, not a released product. It is not on npm yet, nothing pushes to a forge yet, and the `http` and `forge` renderings are shapes with an injected transport rather than a shipped client. What is real: the contract, the levers, the trace, the audit, the registry, the linter and the gate. The five properties are enforced by `test/properties.test.mjs` and pass.
+
+The release ladder is in `DEPLOY.md`. The normative contract is `docs/reference/pipe-contract.md`. The design record is `labs/prd-pipestruct.md`, and the landing queue is `labs/TASKS.md`.
+
+## Related
+
+- [pipestruct](https://github.com/dhaupin/pipestruct): this repo is stamped from its template blocks
+- [packstruct](https://github.com/dhaupin/packstruct): the manifest spec this host implements and cites rather than imports
+- [crashtest](https://github.com/dhaupin/crashtest): the adversarial harness this layer extends for simulation and audit

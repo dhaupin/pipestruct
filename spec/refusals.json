@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "prefix": "pipestruct_",
+  "note": "Every refusal is a registered code. An unregistered code is itself a refusal, so a typo cannot become a logged finding.",
+  "codes": {
+    "unarmed_rendering": "a rendering that dials was requested without an armed key",
+    "unknown_rendering": "the rendering name is not in the table",
+    "unimplemented_transport": "the rendering is armed but no transport was injected, so nothing may dial",
+    "unknown_pack": "no pack answers to that id",
+    "bad_manifest": "a pack manifest failed the SPEC v1 shape",
+    "duplicate_pack_id": "two packs claim the same id",
+    "missing_entry": "a manifest names an entry file that does not exist",
+    "unknown_tier": "the tier is not one of the four",
+    "tier_widened": "a tier moved to a wider disclosure without a reviewed grant",
+    "staging_dials": "a staging pipe was pointed at a rendering that dials",
+    "budget_exhausted": "the budget is spent and the event cannot be forwarded",
+    "unregistered_code": "a refusal code was emitted that is not in this registry",
+    "unknown_verdict": "a decision carried a verdict outside the vocabulary",
+    "unknown_action": "a decision carried an action outside the vocabulary",
+    "no_max_age": "a deferral carries no maximum age, which makes it a black hole",
+    "aged_out": "a deferred event expired before it could be forwarded",
+    "trace_missing": "a replay or audit was asked for a trace that does not exist",
+    "isolation_breach": "one instance could see another instance's state",
+    "revoked": "the instance was revoked",
+    "bad_event": "an event is missing a field the pipe needs",
+    "squash_refused": "a serial operation was offered to a squash",
+    "unknown_verb": "the verb is not in the table",
+    "bad_usage": "the command line is missing an argument the verb needs"
+  }
+}

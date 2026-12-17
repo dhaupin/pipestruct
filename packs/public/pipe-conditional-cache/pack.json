@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "pipe-conditional-cache",
+  "description": "Authenticated conditional requests. An ETag and If-None-Match are stored per endpoint, and a 304 counts as free and is reported SHAPED. The biggest single win for a consumer that treats the forge as a database, because a 304 does not spend the primary budget.",
+  "version": "0.1.0",
+  "entry": "index.js"
+}

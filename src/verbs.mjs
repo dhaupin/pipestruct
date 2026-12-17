@@ -1,0 +1,100 @@
+import { readFileSync } from 'node:fs';
+import { audit, fromJSON } from './trace.mjs';
+import { lintPacks } from './lint.mjs';
+import { loadPack, loadPacks } from './packs.mjs';
+import { createRegistry } from './registry.mjs';
+import { createBudget } from './levers.mjs';
+import { createRenderings, resolveRendering } from './renderings.mjs';
+import { runPipe } from './harness.mjs';
+import { CODES, PREFIX } from './refusals.mjs';
+import { TIERS } from './tiers.mjs';
+
+export const VERSION = '0.1.0';
+
+// One door. The CLI projects this table, and MCP and headless come later and
+// project the same table rather than growing a second one.
+export const verbTable = {
+  version: () => ({ ok: true, verb: 'version', version: VERSION, schema: 'pipes: 1' }),
+
+  lint: ({ dir }) => {
+    const result = lintPacks(dir);
+    return { ok: result.ok, verb: 'lint', dir, verdicts: result.verdicts, refusals: result.refusals };
+  },
+
+  packs: async ({ dir }) => {
+    const packs = await loadPacks(dir);
+    return {
+      ok: true,
+      verb: 'packs',
+      dir,
+      packs: [...packs.values()].map((pack) => ({
+        id: pack.id,
+        title: pack.title ?? null,
+        properties: pack.properties ?? [],
+      })),
+    };
+  },
+
+  run: async ({ packDir, eventsPath, tier = 'staging', budget = 100, rendering = 'virtual' }) => {
+    const pack = await loadPack(packDir);
+    const events = JSON.parse(readFileSync(eventsPath, 'utf8'));
+    const renderings = createRenderings();
+    const resolved = resolveRendering(renderings, rendering, { tier, armedKey: null });
+    const result = runPipe({
+      pack,
+      events,
+      rendering: resolved,
+      budget: createBudget(budget),
+      tier,
+    });
+    return { ok: true, verb: 'run', tier, rendering, ...result };
+  },
+
+  replay: async ({ tracePath, packDir }) => {
+    const trace = fromJSON(JSON.parse(readFileSync(tracePath, 'utf8')));
+    const pack = await loadPack(packDir);
+    const renderings = createRenderings();
+    const events = trace.entries
+      .filter((entry) => entry.phase === 'plan')
+      .map((entry, index) => ({
+        id: entry.event,
+        key: entry.key,
+        class: entry.class,
+        seq: entry.seq ?? index,
+        payload: null,
+      }));
+    const result = runPipe({
+      pack,
+      events,
+      rendering: resolveRendering(renderings, 'virtual', { tier: trace.tier }),
+      budget: createBudget(trace.budget ?? 100),
+      tier: trace.tier,
+    });
+    const replayed = result.trace.entries.filter((entry) => entry.phase === 'plan');
+    const original = trace.entries.filter((entry) => entry.phase === 'plan');
+    const same = replayed.length === original.length &&
+      replayed.every((entry, index) => entry.action === original[index].action);
+    return { ok: same, verb: 'replay', decisions: replayed.length, deterministic: same };
+  },
+
+  audit: ({ tracePath }) => {
+    const trace = JSON.parse(readFileSync(tracePath, 'utf8'));
+    const result = audit(trace);
+    return { ...result, verb: 'audit', tracePath };
+  },
+
+  provision: ({ id, tier = 'staging', budget = 100 }) => {
+    const registry = createRegistry();
+    return registry.provision({ id, tier, budget });
+  },
+
+  revoke: ({ id }) => {
+    const registry = createRegistry();
+    registry.provision({ id });
+    return registry.revoke(id);
+  },
+
+  tiers: () => ({ ok: true, verb: 'tiers', tiers: TIERS }),
+
+  refusals: () => ({ ok: true, verb: 'refusals', prefix: PREFIX, codes: CODES }),
+};
