@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-17 (PRD landed, nothing built, queue ordered by what unblocks the most)
+Last updated: 2026-12-17 (PRD v0.2 landed: standalone, not an arm, nothing built)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -11,8 +11,8 @@ The queue is ordered so that no item needs a later item to be true. P0 needs no 
 - [ ] `npx govstruct names pipestruct --network` and record the answer. The verb probes npm, GitHub, and the roster. `pipestruct` is not in `names.reserved` today, so this is the first fact to establish and the one that can still change the name. Receipt: the verb's output pasted into the work log.
 - [ ] Reserve the name in railyard's `packs/public/family/family.json` `names.reserved`, and retire the ghost `flowforge` in the same commit, since it was renamed `coreforge` and a reserved name for a member that no longer exists is drift of exactly the kind the family refuses.
 - [ ] Stamp the tree: `monoforge new ./pipestruct`, then fill every `FORGE-TODO` slot. The doctor refuses an unfilled slot, so this is done when `monoforge doctor ./pipestruct` is green, not when the files exist.
-- [ ] Write the member record `packs/public/family/members/pipestruct.json` (`role: arm`, `needs: [{packstruct, ">=1"}]`) and `compliance/pipestruct.json`. Gate: `railyard family doctor`.
-- [ ] Fix the stale arm count in railyard's PRD (says five, roster has six, pipestruct makes seven). Same commit as the roster change, because prose and roster disagreeing is the drift the frame's doctor exists to refuse.
+- [ ] Record the deferral instead of a membership: no member record, and the reason written where the roster would be read (PRD section 7.1). A member is governed by the roster, and a layer that may sit above the family and carry vant's and railyard's traffic cannot be its subordinate. The name reservation is the claim; an `adopters` row is the answer once a consumer actually binds to the surface. Gate: none, because there is nothing to gate yet, and inventing one here would be the vacuous green the family refuses.
+- [ ] Fix the stale arm count in railyard's PRD (says five, roster has carried six since tresridge). Same commit as the reservation, because prose and roster disagreeing is the drift the frame's doctor exists to refuse. pipestruct is deliberately not in that count, so the correction is six and stays six.
 
 ### P1 - the spec surface (no harness needed)
 
@@ -28,6 +28,7 @@ The queue is ordered so that no item needs a later item to be true. P0 needs no 
 - [ ] The ledger: `labs/pipeledger.json` write, verify, and the gate rule (fail on new LEAKED or HELD-to-LEAKED regression, never on an accepted risk). Copy `crashledger.json`'s semantics, not its code.
 - [ ] The differential guard: a pack whose control defers or drops returns a vacuous result and never HELD. Negative test required, because this is the rule the lazy implementation defeats.
 - [ ] `bin/pipestruct.mjs` dispatcher plus `lib/verbs.js` as the one door, CLI first. MCP and headless come later and project the same table.
+- [ ] `lib/registry.mjs`: provisioned pipe instances in their smallest honest form, `provision` and `revoke` over a local single-tenant registry. Design the isolation boundary now (own budget, own queue, own state, own receipt chain) and mark it designed rather than proven, because a tenancy test with one tenant proves nothing.
 
 ### P3 - the three packs (v0.1 scope)
 
@@ -41,7 +42,8 @@ The queue is ordered so that no item needs a later item to be true. P0 needs no 
 - [ ] Implement `railyard/lib/connectors/CONTRACT.md` and register as a third factory in `railyard/lib/connectors/index.js`. The record shape, namespaced refusals, never throw, a missing tool reported. Gate: `connector.list` reports it and railyard's suite stays green.
 - [ ] Write the relay receipt before touching either relay: render vant's `web/relay` and the r/2 webhook route, plus gistory's `sync-relay-shapes`, as pipes in one table. This is the describe half of describe-then-converge, and it is the deliverable that stops a fourth relay.
 - [ ] Point vant's `remote.js` at the `forge` rendering for one provider behind a config flag, and publish the before-and-after: requests per hour and how many answered 304. One provider, measured, is worth more than five providers claimed.
-- [ ] Add `needs: pipestruct` to vant and railyard's member records, and check that `govstruct impact pipestruct` answers both. If it answers nothing, the integration is prose.
+- [ ] Add pipestruct to vant and railyard's own records, from their side only. The dependency is declared by the consumer and never claimed by the layer, so the arrow points down and the thing above stays a spec to the family rather than a member of it. If nothing in the family names pipestruct, the integration is prose.
+- [ ] The isolation test that matters: two provisioned pipes in one registry, proving that neither can read the other's payload, spend the other's budget, or append to the other's receipt chain. Write it before a second tenant exists, because after it exists the test tends to get written to pass.
 
 ### P5 - the CI slot (v0.2 headline)
 
@@ -62,6 +64,7 @@ The queue is ordered so that no item needs a later item to be true. P0 needs no 
 2. **Declarative-only for v1.** A pipe definition cannot exfiltrate. A pack that hooks behavior can. Recommendation: ship declarative-only in v0.1 and let hooks wait for a real need, because the first hostile pipe pack will arrive eventually and the arming ceremony should already be proven by then.
 3. **Does SHAPED alarm?** Recommendation: no. It is the pipe doing its job, reported and never gating.
 4. **The first published number.** The PRD claims a budget saving and owes a measurement. Recommendation: vant sync, one provider, requests per hour before and after, with the 304 count named.
+5. **Does pipestruct ever join the roster?** Recommendation: no, and write the answer down once so it stops being reopened. If it later needs a member for a mechanical reason, such as a govstruct render or a compliance row, the honest move is an `adopters` entry plus a spec, not a role change. The only thing that would force membership is pipestruct becoming something the family governs, which is the opposite of sitting above it.
 
 ## Work log
 
@@ -76,3 +79,13 @@ Newest last, the coreforge convention.
 **The shape came from crashtest, not from the relay.** `packs/public/egress-guard-shapes` is a pipe test living in the attack arm: it fires a hostile corpus at the target's own guard route, reads the decision dialect, and refuses to count a blanket-deny guard as a pass. Its manifest says "zero sockets: the guard answers in-process, the pack never dials." Two of its rulings transfer whole, and they are now pipestruct law: a throttle that stops everything proves nothing, so every pipe pack carries a control that must pass; and `skipped` and `unreadable` are honest non-verdicts that never color a ledger. The crashtest arm also already ships `guards/burst-wall` and `volume/cost-amplification`, which are transport assertions in a defense catalog, so pipestruct starts with a corpus instead of a blank page.
 
 **Nothing was measured about pipestruct, because nothing exists.** The receipts in PRD section 12 are measurements of the family as it stands today: roster counts, line counts across vant's six transport files, the packstruct extension-point text, and the published limits the design targets. The first receipt this repo owes is a before-and-after on vant's own sync.
+
+### 2026-12-17 (later) - the role changes: rogue, and above
+
+**The first draft made pipestruct an arm, and that was the wrong side of the dependency.** An arm is governed by the roster and rendered by govstruct. This layer may carry vant's and railyard's traffic and may be depended on by consumers who are not in the family at all, so membership would have the roster describing a dependency it does not control. The member record came out and a deferral went in, with the reason written where the roster would be read. `family.json` already carries an `adopters` list for declared integrators that are not members, so the vocabulary for this shape exists, and its honest state is `UNCHECKED` rather than a silent pass.
+
+**The rule that makes "above the family" work is specs yes, packages no.** A conforming pack host shares a file convention, not an implementation, and packstruct's README says so in as many words: crashtest and poststruct host v1 and "share only this file convention". So pipestruct can cite `implements: packstruct@1`, take a receipt row, and import nothing. The dependency inverts for a text file, which is cheap and correct. It never inverts for a package, which would be a cycle. That also corrected the first draft's claim that pipestruct "composes crashtest's harness primitives", which was a package dependency in disguise; the posture is implemented against the contract, and crashtest is at most a dev dependency for the seed corpus.
+
+**The product shape sharpened into a VPS of pipes.** The unit is not a pipe in general but a provisioned pipe instance that does not otherwise exist for a consumer, with its own budget, queue, state, keys, and receipt chain: allocated, armed, audited, and revocable. That promoted the threat model from "the transport is privileged" to "the transport is a custodian", so tenant isolation and revocation are the product rather than hygiene. It also added the second half of the product, a versioned surface contract with markers, because a consumer that provisions a pipe is betting on behavior it cannot see, and a promise that is not checked is a comment.
+
+**v0.1 stays single tenant and says so.** The isolation boundary is designed now and proven when a second consumer exists. That is written as a named state rather than a green check, because a tenancy test with one tenant proves nothing.

@@ -1,12 +1,16 @@
 # PRD: pipestruct (the pipe)
 
-**Status:** v0.1 - draft (2026-12-17) · Owner: dhaupin **Role:** arm - the transport arm. The sixth today, seventh in the roster once the stale prose is fixed (section 7.1). **Package:** `pipestruct`, npm, zero runtime dependencies, Node ESM, exit codes 0/1/2. **Core law:** a pipe never dials unless its key is armed, and a throttle that stops everything proves nothing. **Family:** the arms are govstruct (govern), packstruct (spec), crashtest (attack), eyestruct (watch), poststruct (audit), tresridge (relate), and now pipestruct (carry). Siblings: railyard (composer), vant (the first consumer), gistory (the second relay).
+**Status:** v0.2 - draft (2026-12-17) · Owner: dhaupin **Role:** standalone, deliberately outside the roster for now. It may sit above the family, so it cannot be a subordinate of it (section 7.1). **Package:** `pipestruct`, npm, zero runtime dependencies, Node ESM, exit codes 0/1/2. **Core law:** a pipe never dials unless its key is armed, and a throttle that stops everything proves nothing. **Family:** the arms are govstruct (govern), packstruct (spec), crashtest (attack), eyestruct (watch), poststruct (audit), tresridge (relate). pipestruct hosts their pack convention without joining their roster, and its first consumers are vant and railyard.
 
 ## 1. One-line pitch
 
 pipestruct is a high level pipe: a request goes from A to B through a declared channel, and the channel carries the policy. One harness, in-process, that throttles, coalesces, paces, and budgets traffic, renders the same pipe as a virtual channel, an HTTP call, a forge API call, or a local write, and emits a receipt for every decision.
 
-The pitch in the family's own words: crashtest asks whether your defense holds under hostile input. pipestruct asks whether your transport holds under real load. Same harness, same packs, same ledger, opposite direction.
+The product shape is a **VPS of pipes**. A consumer provisions pipe instances that do not otherwise exist for them: a rate-limit-aware write channel, a coalescing event channel, a conditional cache in front of a forge. Each instance is allocated, isolated, armed, audited, and revocable, with its own budget, its own queue, its own state, and its own receipt chain. Nobody can buy that from a forge. pipestruct manufactures it and rents it one pipe at a time.
+
+The second half of the product is the **frame and the spec**, because a pipe a consumer depends on has to be a promise rather than a behavior. That means a versioned surface contract, a frozen grammar, and a deprecation window, in the same spirit as packstruct's frozen v1 manifest and railyard's `contract: 1` marker.
+
+The pitch in crashtest's terms: crashtest asks whether your defense holds under hostile input. pipestruct asks whether your transport holds under real load. Same harness, same packs, same ledger, opposite direction.
 
 ## 2. Why now: three pains, each with a receipt
 
@@ -30,7 +34,7 @@ The family has solved this shape twice and both times the same way. memstruct ga
 
 crashtest's `egress-guard-shapes` pack is a pipe test living in the attack arm. Its manifest says it plainly: "zero sockets: the guard answers in-process, the pack never dials." It fires a corpus of hostile targets at the target's own allow/deny route, reads the decision dialect, and returns REFUSED when the guard discriminates. Two of its rules transfer directly and become pipestruct law in section 5.
 
-crashtest also ships two more transport-shaped attacks: `guards/burst-wall` (a wall must carry `Retry-After`, and any break is a finding) and `volume/cost-amplification` (every attack reports backend ops per request). Both are assertions about transport sitting in a catalog about defense. Moving them here sharpens crashtest's catalog and seeds pipestruct's corpus on day one, which is the cheapest possible way to start a new arm.
+crashtest also ships two more transport-shaped attacks: `guards/burst-wall` (a wall must carry `Retry-After`, and any break is a finding) and `volume/cost-amplification` (every attack reports backend ops per request). Both are assertions about transport sitting in a catalog about defense. Moving them here sharpens crashtest's catalog and seeds pipestruct's corpus on day one, which is the cheapest possible way to start.
 
 ## 3. What pipestruct is not
 
@@ -40,9 +44,11 @@ crashtest also ships two more transport-shaped attacks: `guards/burst-wall` (a w
 
 **Not a socket daemon.** The default rendering is virtual and in-process. A real endpoint requires an armed key, which is the whole safety story in one manifest field that packstruct already defines.
 
-**Not a second crashtest.** It composes crashtest's harness primitives rather than growing a rival one. The family law is composed, not competing, and this is the case it was written for.
+**Not a second crashtest.** It holds crashtest's posture without importing crashtest: zero sockets, a decision dialect, a ledger, and a differential control that refuses to count a blanket pass. The posture is a published contract, so it can be implemented against the contract rather than vendored, which keeps the dependency direction clean. Where crashtest's code is genuinely reused it is a dev dependency for the seed corpus, never a runtime one.
 
-**Not a governance layer.** railyard owns the roster, govstruct owns the frame. pipestruct is a member, not a controller.
+**Not a governance layer.** railyard owns the roster, govstruct owns the frame. pipestruct is not a controller.
+
+**Not a family member, yet.** It stays outside the roster until the question in section 7.1 is settled. It depends on the family's *specs* and never on the family's *packages*, and that distinction is the whole reason the layer can sit above: a spec is a text file, a package is a dependency, and only the second one inverts.
 
 ## 4. The shape
 
@@ -129,7 +135,11 @@ Two states are not verdicts and never color a ledger: `skipped` (the target decl
 
 `labs/pipeledger.json`, shaped like `labs/crashledger.json`. The gate fails on a new LEAKED finding or a HELD-to-LEAKED regression, and never on an accepted risk. `labs/pipes.md` is the human-first report beside it.
 
-## 6. The pipe contract: five normative properties
+## 6. The contracts
+
+Two contracts, and they answer different questions. The behavioral one says what a pipe must do. The surface one says what a consumer may depend on, and that second one is the half that turns a harness into something a stranger can build on.
+
+### 6.1 The behavioral contract: five normative properties
 
 memstruct set the pattern for this: a short list of properties a conforming implementation must hold, checkable without reading the implementation. A conforming pipe holds all five.
 
@@ -139,44 +149,57 @@ memstruct set the pattern for this: a short list of properties a conforming impl
 4. **Budget boundedness.** A pipe never exceeds its declared budget. On exhaustion it defers with a named reason and never silently drops.
 5. **Ordering per key.** Forwarded order matches arrival order, modulo declared coalescing. A force push is never coalesced across, because a non-fast-forward means an intermediate commit may be pinned by an open pull request.
 
-Each property is testable in-process against a virtual rendering, which is what makes the arm gateable rather than aspirational.
+Each property is testable in-process against a virtual rendering, which is what makes the whole thing gateable rather than aspirational.
+
+### 6.2 The surface contract: what a consumer may depend on
+
+A consumer that provisions a pipe is betting on behavior it cannot see. So the surface is versioned and frozen the way packstruct's manifest is frozen, with the same discipline: a wire change is a bump, an additive verb keeps the marker, and a removal needs a deprecation window and a named replacement.
+
+| surface | promise | marker |
+|---|---|---|
+| the pipe grammar | the fields a pipe entry may carry | `schemaVersion: 1` in the pack manifest |
+| the host record | `{ ok, verb, class, ... }`, refusals by namespaced code, never throwing | `contract: 1`, the railyard shape |
+| the verdict vocabulary | HELD, SHAPED, LEAKED, BOUNDED, plus `skipped` and `unreadable` | `pipes: 1` |
+| the ledger | `pipeledger.json` keeps its shape, and an accepted risk never re-alarms | `ledger: 1` |
+| the pack convention | `implements: packstruct@1` | the packstruct receipt row |
+
+The marker is a promise about the wire, not about the version. A consumer pins the marker and takes patch releases freely, which is the only arrangement that lets a safety layer be both stable and fixable.
+
+Two rules make the promise real rather than decorative. A new verb is additive and never changes an existing record shape, which is railyard's ruling and the reason its marker has held at `contract: 1` across four minor versions. And a spec page that describes behavior the harness cannot run is a bug in the spec, so the grammar freezes at what ships rather than at what is imagined.
 
 ## 7. Where it sits
 
-### 7.1 The roster
+### 7.1 The roster, deliberately deferred
 
-A member record under railyard's `packs/public/family/members/`, plus a compliance record:
+The first instinct was to write a member record with `role: arm` and a `needs: packstruct` floor, because that is what every arm holds. That record is wrong for this project, and the reason is structural rather than cosmetic.
 
-```json
-{
-  "id": "pipestruct",
-  "name": "Pipestruct",
-  "role": "arm",
-  "section": "open-source",
-  "status": "In Development",
-  "repo": "dhaupin/pipestruct",
-  "npm": "pipestruct",
-  "home": null,
-  "needs": [{ "id": "packstruct", "floor": ">=1" }],
-  "grants": [],
-  "blurb": "The transport arm: one pipe harness, throttled and coalesced, with a receipt per decision."
-}
-```
+A member is governed by the roster and rendered by govstruct. A layer that may carry vant's and railyard's traffic, and that other consumers may depend on independently of the family, cannot be a subordinate of the thing it carries. Membership would make the transport answer to the roster, and the roster would then be describing a dependency it does not control. The family's own vocabulary already has a place for this shape: `family.json` carries an `adopters` list for declared integrators that are not members, and the existing entry records its mode and its honest `UNCHECKED` state rather than passing silently.
 
-`needs: packstruct` is the signature every arm carries, and holding it is what makes pipestruct an arm rather than a product.
+So the split:
 
-vant and railyard then declare `needs: [{ "id": "pipestruct", "floor": ">=1" }]`, which is the fit stated in the family's own dependency vocabulary: `govstruct impact pipestruct` should answer "vant and railyard", and if it answers nothing then the integration is prose rather than a fact.
+| question | answer now |
+|---|---|
+| is the name claimed | yes, in `names.reserved`, before any code |
+| is there a member record | no, and the absence is recorded with its reason |
+| is there an adopter row | a candidate, once a consumer actually binds to the surface |
+| does it hold `needs: packstruct` | no. It implements the packstruct spec, not the package |
 
-Two prose corrections land in the same change, because both are hand-copied numbers on truth surfaces:
+That last row is what lets the layer sit above. A conforming host shares a file convention, not an implementation: crashtest and poststruct both host v1 with no shared code, and packstruct's README says so in as many words. pipestruct does the same. It cites `implements: packstruct@1`, takes a receipt row in packstruct's family lanes table, and imports nothing.
 
-- railyard's PRD still says "the five arms" and lists five. The roster has carried six since tresridge. pipestruct makes seven.
+The dependency direction inverts for specs, which is correct and cheap. It never inverts for packages, which would be a cycle. If pipestruct ever needs to import govstruct or railyard to work, the design has drifted and the answer is a spec, not an import.
+
+The consumers still declare the relationship from their side, which is the direction that stays honest: vant and railyard name pipestruct in their own records, and pipestruct does not name them back. A layer above the family is described by its consumers, not by itself.
+
+Two prose corrections still land with the reservation, because both are hand-copied numbers on truth surfaces:
+
+- railyard's PRD says "the five arms" and lists five. The roster has carried six since tresridge.
 - `family.json` `names.reserved` still lists `flowforge`, which was renamed `coreforge` (railyard PRD section 7). Reserving `pipestruct` is the moment to retire the ghost.
 
 ### 7.2 The connector seam
 
 railyard's `lib/connectors/` already has the registry, the contract, and two entries: `cli` and `github`. Its `github.js` header says it is a shape receipt of vant's, reduced to what the yard needs, and it can only speak one provider. vant carries five provider connectors plus `remote.js` for about 2,650 lines of transport across six files.
 
-pipestruct implements `lib/connectors/CONTRACT.md`: the `{ ok, verb, class, ... }` record, namespaced refusal codes, never throwing, a missing tool reported rather than crashed. Then it registers as a third factory, and the family has one transport contract with several adapters instead of two implementations and five unshared providers.
+pipestruct implements `lib/connectors/CONTRACT.md`: the `{ ok, verb, class, ... }` record, namespaced refusal codes, never throwing, a missing tool reported rather than crashed. Then it registers as a third factory. The registry is a table of lazy factories, so an external one costs a line and creates no dependency in either direction, which is the only way a layer above the family can also be a connector inside it. The result is one transport contract with several adapters instead of two implementations and five unshared providers.
 
 The first integration target is vant's `remote.js`, not railyard's 64 lines. vant is where the budget is actually spent.
 
@@ -202,8 +225,10 @@ One constraint shapes all three: GitHub gives a webhook ten seconds and does not
 
 ## 8. Threat model
 
-pipestruct is the most privileged component in the family and, if careless, the softest. A hook in the transport path sees every payload and sits next to every credential.
+Once it carries more than one consumer, pipestruct stops being a component and becomes a custodian: the most privileged process in the picture and, if careless, the softest. A hook in the transport path sees every payload and sits next to every credential, and a shared pipe is a shared blast radius.
 
+- **Tenant isolation is the product.** A provisioned pipe has its own budget, queue, state, keys, and receipt chain. A pipe that can observe another tenant's payload, or spend another tenant's budget, is a LEAKED finding against pipestruct itself rather than against the tenant.
+- **Revocation is a first-class verb.** A provisioned pipe can be destroyed, and destroying it revokes its armed key and its state in one step with a receipt. A pipe that cannot be revoked is a credential that cannot be rotated.
 - **Virtual by default.** Every non-virtual rendering requires `armedByKey`. An unarmed pipe that reaches a real endpoint is a LEAKED finding by definition, not a configuration accident.
 - **No credential passthrough.** A pack receives a redacted view of the request. The token stays in the rendering, which is host code, never pack code.
 - **Receipts, not invention.** Every decision emits a receipt. A read that answers from a cache says so.
@@ -220,6 +245,8 @@ Ship the harness, the contract, and three packs, with slot A wired:
 4. `pipe-mutative-pace`: one second between mutative requests, serialized queue instead of concurrent, `retry-after` obedience.
 5. `pipestruct admit` as a pre-push face, and the five contract properties as the battery.
 6. The two migrated crashtest attacks (`burst-wall`, `cost-amplification`) as the seed corpus.
+7. The control plane in its smallest honest form: `pipestruct provision` and `pipestruct revoke` over a local registry, single tenant, with the isolation boundary designed now and exercised when a second consumer exists. A tenancy test with one tenant proves nothing, which is why the boundary is named as designed rather than proven.
+8. The surface markers from section 6.2, emitted and verified, because a promise that is not checked is a comment.
 
 ## 10. Non-goals
 
@@ -228,6 +255,8 @@ Ship the harness, the contract, and three packs, with slot A wired:
 - Owning the roster. railyard and govstruct do.
 - A general HTTP proxy for arbitrary traffic. The unit is a declared pipe with a policy, not a man in the middle.
 - Real sockets in tests. The harness invariant is zero sockets, and a test that dials is a bug in the test.
+- Hosting other people's tenants in v0.1. The registry is local and single tenant. Multi-tenant hosting is a v0.2 question and it needs the isolation test before it needs a server.
+- Importing family packages. Specs yes, packages no (section 7.1).
 
 ## 11. Open questions
 
@@ -245,6 +274,8 @@ Measured on 2026-12-17 against the trees as they stood, so a later reader can re
 |---|---|
 | pipestruct is unclaimed in the roster | `family.json` `names.reserved` lists 29 ids, no pipestruct |
 | the arms count is stale in prose | roster carries six `role: arm` members; railyard PRD says five |
+| an outside integrator already has a declared home | `family.json` `adopters.list`, mode `commit`, honest `UNCHECKED` state rather than a silent pass |
+| conforming hosts share a convention, not code | packstruct README: crashtest and poststruct "share only this file convention" |
 | `flowforge` is a ghost in the roster | renamed `coreforge` (railyard PRD section 7) and still reserved |
 | the fifth profile is sanctioned | packstruct `spec/SPEC.md` section 3, profiles are an extension point |
 | the arming field exists and is presence-only | packstruct SPEC section 2, `armedByKey` |
