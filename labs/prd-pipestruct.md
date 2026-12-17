@@ -1,6 +1,6 @@
 # PRD: pipestruct (the pipe)
 
-**Status:** v0.3 - draft (2026-12-17) · Owner: dhaupin **Role:** standalone, deliberately outside the roster for now. It may sit above the family, so it cannot be a subordinate of it (section 7.1). **Package:** `pipestruct`, npm, zero runtime dependencies, Node ESM, exit codes 0/1/2. **Core law:** a pipe never dials unless its key is armed, a throttle that stops everything proves nothing, and flexibility lives in the pack while invariants live in the host. **Family:** the arms are govstruct (govern), packstruct (spec), crashtest (attack), eyestruct (watch), poststruct (audit), tresridge (relate). pipestruct hosts their pack convention without joining their roster, and its first consumers are vant and railyard.
+**Status:** v0.4 - draft (2026-12-17) · Owner: dhaupin **Role:** standalone, deliberately outside the roster for now. It may sit above the family, so it cannot be a subordinate of it (section 7.1). **Package:** `pipestruct`, npm, zero runtime dependencies, Node ESM, exit codes 0/1/2. **Core law:** a pipe never dials unless its key is armed, a throttle that stops everything proves nothing, and flexibility lives in the pack while invariants live in the host. **Family:** the arms are govstruct (govern), packstruct (spec), crashtest (attack), eyestruct (watch), poststruct (audit), tresridge (relate). pipestruct hosts their pack convention without joining their roster, and its first consumers are vant and railyard.
 
 ## 1. One-line pitch
 
@@ -11,6 +11,25 @@ The product shape is a **VPS of pipes**. A consumer provisions pipe instances th
 The second half of the product is the **frame and the spec**, because a pipe a consumer depends on has to be a promise rather than a behavior. That means a versioned surface contract, a frozen grammar, and a deprecation window, in the same spirit as packstruct's frozen v1 manifest and railyard's `contract: 1` marker.
 
 The pitch in crashtest's terms: crashtest asks whether your defense holds under hostile input. pipestruct asks whether your transport holds under real load. Same harness, same packs, same ledger, opposite direction.
+
+### 1.1 The position, in order
+
+Three functions and one position. The order matters, because each one is only enforceable given the one before it.
+
+| | what it is | why it has to come in this order |
+|---|---|---|
+| **custodian** | holds the credential, counts the spend, refuses on the consumer's behalf | you cannot throttle a token you do not hold |
+| **router** | picks the adapter, the provider, the rendering, the fallback | you cannot route traffic you do not carry |
+| **firewall** | outbound policy: what may leave, to where, how fast | you cannot refuse traffic you do not route |
+| **gate** | turns a trace into a verdict at a point in a chain | you cannot gate on evidence you did not record |
+
+Router, firewall and the CI and QC opportunity are what the project keeps naming, and all three are real. Custody is the position underneath them, and it is the one that makes the other three enforceable rather than advisory. Section 4.6 says it plainly: the proxy cannot be bypass-proof, so the credential is the enforcement. That is why custody is first in the table even though it is last in the pitch.
+
+One line for the record and the README: a multi-functional tunnel that holds the family's forge credentials, routes and paces the calls, and leaves a replayable trace for every decision.
+
+Two things sit outside that ladder and must not drop out of the story, because they are the parts a competitor cannot copy quickly. The **frame** (a frozen grammar, four markers, a receipt chain that rebuilds attribution) is what lets a stranger depend on the thing at all. And the **trace** is what turns transport into a QC product, because it can answer what an agent did to a repository after the fact, which is a question nothing else in the family can currently answer about transport.
+
+The CI and the QC halves are worth keeping separate in the pitch even though they share one artifact, because they sell to different buyers. CI sells to whoever pays the Actions bill: it is about minutes, queue pressure, and not getting the account throttled. QC sells to whoever has to trust an agent: it is about proof, replay, and the audit that survives the session. One artifact, two buyers, and the second one is the harder sell with the better margin.
 
 ## 2. Why now: three pains, each with a receipt
 
