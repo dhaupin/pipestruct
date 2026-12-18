@@ -30,7 +30,7 @@ Nothing in that table is a layer. It is a reading order.
 
 The PHP port targets PHP 8 with no extensions beyond `json`, no autoloader, and no long-lived process, because the case it exists for is a request-scoped throttle inside somebody else's shared hosting. It does not port the mash, the hooks, the worker boundary or the fabric yet, and its `dialect.json` says so.
 
-Its ledger is schema 2: the engine's is a single counter, this one is keyed by subject and claim, so each refuses the other's file rather than reinterpreting it. `ports/php/examples/throttle.php` is the working model of the request lifecycle built on it — `before` decides, `during` acts, `after` observes — and `labs/throttle.md` is why it has that shape.
+Its ledger is schema 2: the engine's is a single counter, this one is keyed by subject and claim, so each refuses the other's file rather than reinterpreting it. `ports/php/examples/throttle.php` is the working model of the request lifecycle built on it: `before` decides, `during` acts, `after` observes. `labs/throttle.md` is why it has that shape.
 
 ## What a port must get right
 
