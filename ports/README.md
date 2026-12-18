@@ -8,18 +8,27 @@ A port is proven by `spec/conformance/cases/`, not by reading this engine. That 
 
 The engine is written so that each module has one job, and the port follows the same order, because each file depends on the ones above it.
 
-| engine | what it holds | port file (`python`) |
-|---|---|---|
-| `src/refusals.mjs` | the vocabulary, read from `spec/refusals.json` at runtime | `pipestruct/refusals.py` |
-| `src/contract.mjs` | verdicts, actions, the receipt | `pipestruct/contract.py` |
-| `src/levers.mjs` | budget, coalesce, squash, defer | `pipestruct/levers.py` |
-| `src/table.mjs` | a pack as data, which is what makes cases portable | `pipestruct/table.py` |
-| `src/renderings.mjs` | virtual, file, srv; http and forge refuse without a transport | `pipestruct/renderings.py` |
-| `src/trace.mjs` | `trace: 1`, plan before effect | `pipestruct/trace.py` |
-| `src/harness.mjs` | the settle order | `pipestruct/harness.py` |
-| `src/ledger.mjs` | the durable budget, in the same file format | `pipestruct/ledger.py` |
+| engine | what it holds | python | php |
+|---|---|---|---|
+| `src/refusals.mjs` | the vocabulary, read from `spec/refusals.json` at runtime | `pipestruct/refusals.py` | `src/refusals.php` |
+| `src/contract.mjs` | verdicts, actions, the receipt | `pipestruct/contract.py` | `src/contract.php` |
+| `src/levers.mjs` | budget, coalesce, squash, defer | `pipestruct/levers.py` | `src/levers.php` |
+| `src/table.mjs` | a pack as data, which is what makes cases portable | `pipestruct/table.py` | `src/table.php` |
+| `src/renderings.mjs` | virtual, file, srv; http and forge refuse without a transport | `pipestruct/renderings.py` | `src/renderings.php` |
+| `src/trace.mjs` | `trace: 1`, plan before effect | `pipestruct/trace.py` | `src/trace.php` |
+| `src/harness.mjs` | the settle order | `pipestruct/harness.py` | `src/harness.php` |
+| `src/ledger.mjs` | the durable budget, in the same file format | `pipestruct/ledger.py` | not yet |
 
 Nothing in that table is a layer. It is a reading order.
+
+## The two ports
+
+| id | language | how it runs | what it is for |
+|---|---|---|---|
+| `python.reference` | Python 3 | `python3 -m pipestruct conformance` | the reference port: the whole contract, a CLI, and a worker child (`pipestruct/worker.py`) |
+| `php.reference` | PHP 8 | `php bin/conformance.php` | the embedding port: `require_once()` and no autoloader, so a WordPress plugin on shared hosting can use it |
+
+The PHP port targets PHP 8 with no extensions beyond `json`, no autoloader, and no long-lived process, because the case it exists for is a request-scoped throttle inside somebody else's shared hosting. It does not port the ledger, the mash, the hooks, the worker boundary or the fabric yet, and its `dialect.json` says so.
 
 ## What a port must get right
 
@@ -41,12 +50,15 @@ Each port ships a `dialect.json` that states the skip as a **rule** rather than 
 { "dialect": 1, "id": "python.reference", "language": "python",
   "prefix": "pipestruct_", "codes": "spec/refusals.json",
   "run": ["python3", "-m", "pipestruct", "conformance"],
+  "parity": ["python3", "-m", "pipestruct", "run"],
   "implements": ["refusals", "contract", "levers", "table", "renderings", "trace", "harness", "ledger"],
   "skips": { "when": "given.pack is a string", "why": "the case names a JavaScript module..." },
   "not_ported": ["mash", "hooks", "worker", "fabric", "services"] }
 ```
 
 `test/dialect.test.mjs` computes the predicted skip set from that rule and fails when the port's report disagrees with it, when a claimed module has no file in the port, when the id does not start with the language, when the prefix differs from `spec/refusals.json`, or when the port reports a vocabulary the file does not carry.
+
+`parity` is the other command: given `--pack`, `--events` and `--budget`, it prints `{"receipts": [...]}`. The test runs the same pack through this engine and through the port and compares the receipts **field for field**, so a port that gets `at`, `attribution` or the merge flush wrong cannot pass by passing the cases alone.
 
 The manifest is also where the vocabulary is checked. `conformance` reports a `vocabulary` block: the source, the number of codes, whether any is unregistered, and a probe proving that a code the file does not carry comes back as `unregistered_code`. A port that hardcoded a subset reports a shorter count, and the test compares it with the file, so the gap is a number rather than a silence.
 

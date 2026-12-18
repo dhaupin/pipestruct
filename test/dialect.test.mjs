@@ -1,9 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { runPipe } from '../src/harness.mjs';
+import { createBudget } from '../src/levers.mjs';
+import { createRenderings, resolveRendering } from '../src/renderings.mjs';
+import { packFromTable } from '../src/table.mjs';
 
 // A dialect manifest is how a port states what it covers. The point of checking
 // it here rather than trusting it is that a claim nobody tests drifts: a port
@@ -31,6 +37,22 @@ const cases = readdirSync(caseDir)
   .map((name) => ({ file: name, ...JSON.parse(readFileSync(join(caseDir, name), 'utf8')) }));
 
 const spec = JSON.parse(readFileSync(join(root, 'spec', 'refusals.json'), 'utf8'));
+
+// The demo the parity check uses. It is small on purpose: coalescing, a serial
+// forward, a merge flush and a deferral cover every field a receipt carries, so
+// a port that gets `at` or `attribution` wrong cannot pass by accident.
+const PARITY_PACK = {
+  id: 'parity-demo',
+  rules: [
+    { when: { class: 'coalescible' }, then: { verdict: 'HELD', action: 'merge', reason: 'writes merge' } },
+    { when: { class: 'serial' }, then: { verdict: 'BOUNDED', action: 'forward', reason: 'serial is paced' } },
+  ],
+};
+const PARITY_EVENTS = [
+  { id: 'e1', key: 'a', class: 'coalescible', seq: 0, payload: { v: 1 } },
+  { id: 'e2', key: 'a', class: 'coalescible', seq: 1, payload: { v: 2 } },
+  { id: 'e3', key: 'b', class: 'serial', seq: 2, payload: { v: 3 } },
+];
 
 const portDirs = readdirSync(portsDir, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
@@ -95,6 +117,33 @@ for (const { dir, manifest } of manifests) {
     );
     assert.deepEqual(report.failed, [], 'the port disagreed with a case it claims to run');
     assert.equal(report.passed, cases.length - predicted.length, 'every case the rule does not skip must pass');
+  });
+
+  test(`${manifest.id} produces the receipts this engine produces, field for field`, () => {
+    if (!Array.isArray(manifest.parity)) {
+      assert.fail(`${manifest.id} declares no parity command, so nothing compares its receipts with this engine's`);
+    }
+    const scratch = mkdtempSync(join(tmpdir(), 'pipestruct-parity-'));
+    const packPath = join(scratch, 'pack.json');
+    const eventsPath = join(scratch, 'events.json');
+    writeFileSync(packPath, JSON.stringify(PARITY_PACK));
+    writeFileSync(eventsPath, JSON.stringify(PARITY_EVENTS));
+
+    const here = runPipe({
+      pack: packFromTable(PARITY_PACK),
+      events: PARITY_EVENTS,
+      rendering: resolveRendering(createRenderings(), 'virtual', {}),
+      budget: createBudget(2),
+    }).receipts;
+
+    const [command, ...args] = manifest.parity;
+    const result = spawnSync(command, [...args, '--pack', packPath, '--events', eventsPath, '--budget', '2'], {
+      cwd: join(portsDir, dir),
+      encoding: 'utf8',
+    });
+    assert.equal(result.error, undefined, `${command} is not on PATH`);
+    assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+    assert.deepEqual(JSON.parse(result.stdout).receipts, here);
   });
 
   test(`${manifest.id} carries the vocabulary the spec carries`, () => {

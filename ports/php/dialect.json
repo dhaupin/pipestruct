@@ -1,0 +1,15 @@
+{
+  "dialect": 1,
+  "id": "php.reference",
+  "language": "php",
+  "prefix": "pipestruct_",
+  "codes": "spec/refusals.json",
+  "run": ["php", "bin/conformance.php"],
+  "parity": ["php", "bin/parity.php"],
+  "implements": ["refusals", "contract", "levers", "table", "renderings", "trace", "harness"],
+  "skips": {
+    "when": "given.pack is a string",
+    "why": "the case names a JavaScript module, and this port imports no JavaScript; a case that named one could only be run by the engine that owns it"
+  },
+  "not_ported": ["ledger", "mash", "hooks", "worker", "fabric", "services"]
+}

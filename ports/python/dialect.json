@@ -10,6 +10,12 @@
     "pipestruct",
     "conformance"
   ],
+  "parity": [
+    "python3",
+    "-m",
+    "pipestruct",
+    "run"
+  ],
   "implements": [
     "refusals",
     "contract",

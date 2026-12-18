@@ -8,7 +8,8 @@
 ## Where we are
 Read this before touching anything, then `labs/TASKS.md` for the full history.
 - **Done and gated:** the nine stages (`ci|publish|request` x `before|during|after`, `src/stages.mjs`), the durable budget (`--ledger`) and the durable traveler (`--traveler`) with a guard that revokes mid-run, the second implementation (`ports/python/`) held to receipt parity, the dialect manifest (`ports/python/dialect.json`), and the docs build (the docs workflow was red on `bigdecimal` and 25 dead nav links; it is green now).
-- **Next, in order:** a shipped foreign pack once packstruct settles whether `entry` is still required, then a third port (PHP is the likely one) if a need arrives.
+- **Next, in order:** the request lifecycle in the PHP port (the durable ledger, so a per-request throttle counts across requests), then a shipped foreign pack once packstruct settles whether `entry` is still required.
+- **Also done:** a second port in PHP (`ports/php/`, `php.reference`), held to the same seven cases, the same vocabulary and receipt parity by `test/dialect.test.mjs`. It is the embedding port: PHP 8, `require_once()`, no autoloader, no daemon, because the case behind it is a request-scoped throttle inside shared hosting.
 - **Also done:** the `worker: 1` wire (`spec/worker.md`) with `worker.json` in a pack directory, so `pipestruct run --pack <dir>` decides in another language and the receipts are identical; `ports/python/pipestruct/worker.py` is the second child.
 - **Not doing, with the reason recorded:** a `src/` to `lib/` rename (see Settled calls).
 
@@ -53,7 +54,7 @@ Read this before touching anything, then `labs/TASKS.md` for the full history.
 - railyard holds the name roster (`packs/public/family/family.json`). pipestruct is reserved there; a new pack id does not need a roster row, but a new *name* does.
 
 ## The port
-- `ports/python/` is a second implementation held to receipt parity by `test/port.test.mjs`. It runs only table packs (`spec/conformance/cases/*.json` whose `given.pack` is an object), and it reports module-pack cases as skipped. If you add a case, add it as a table or the port will fall behind and the parity test will say so.
+- `ports/python/` and `ports/php/` are second and third implementations, held to receipt parity by `test/dialect.test.mjs` (which reads each port's `dialect.json`, runs its `parity` command and compares the receipts field for field) and to the case files by each port's own `conformance` run. `test/port.test.mjs` holds the Python port specifically. It runs only table packs (`spec/conformance/cases/*.json` whose `given.pack` is an object), and it reports module-pack cases as skipped. If you add a case, add it as a table or the port will fall behind and the parity test will say so.
 - A fact a port needs belongs in `spec/SPEC.md`, not only in `src/`. Porting found two: the frame's reason strings, now section 4, and the merge flush order.
 - A port declares its coverage in `ports/<language>/dialect.json` (`dialect: 1`): language, id in that family, prefix, the vocabulary address, the argv that runs its own suite, the modules it implements and does not, and the skip as a **rule** with a reason. `test/dialect.test.mjs` computes the predicted skip set from that rule and fails when the port's report disagrees.
 - The port is not a layer. `packs`, `adapters`, `connectors`, `srv` and `services` are privilege tiers inside one engine; a port is a peer implementation with its own of each. `labs/dialects.md` records the argument, and `ports/README.md` carries the reading order a new language follows.
