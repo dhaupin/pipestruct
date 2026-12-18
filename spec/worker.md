@@ -61,6 +61,18 @@ A run whose decisions come from a worker must produce **the same receipts** as a
 
 Any executable that speaks the wire. The caller supplies the argv, and the label travels in `init.pack`, so a child is free to interpret it as a module path, a directory, or an environment name; the pipe id in `ready` is the only thing the parent checks against its own record. `src/worker-child.mjs` is this repository's own child; `ports/python/pipestruct/worker.py` is a second one, and the pair is what proves the wire is a contract rather than a description of Node. `test/worker-wire.test.mjs` runs the second child through this engine and compares the receipts field for field.
 
+## Naming a child in a pack directory
+
+A pack directory declares its child in `worker.json`, beside `pack.json`:
+
+```json
+{ "command": ["python3", "worker.py"], "label": "rules.json" }
+```
+
+`command` is argv, not a shell string: no quoting rules, no shell, nothing to escape. `label` is optional and resolved against the pack directory; without one the child receives the directory itself. `pack.json` still names the pipe, so the registry gate, the id check and the refusal vocabulary are the same as they are for a JavaScript pack.
+
+`worker.json` is this engine's transport and not part of the pack manifest, so it is not in packstruct's schema: a port reads `pack.json` and ignores the wire. One consequence is worth naming rather than hiding. The pack gate requires `entry` to name an existing file, so a **shipped** foreign pack still needs a JavaScript entry today. The wire is for operator packs until that question is settled with packstruct.
+
 ## Not covered in `worker: 1`
 
 - **One process per run.** The wire has no pooling and no backpressure beyond the timeout. A long-lived worker that serves many pipes is a later version, and it needs a session id before it needs anything else.

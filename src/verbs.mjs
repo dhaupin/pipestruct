@@ -14,6 +14,7 @@ import { createFileLedger, createLedgerBudget } from './ledger.mjs';
 import { loadTraveler, watchTraveler } from './traveler.mjs';
 import { createRenderings, resolveRendering } from './renderings.mjs';
 import { runPipe } from './harness.mjs';
+import { readWorkerSpec, runForeignWorker } from './worker.mjs';
 import { CODES, PREFIX } from './refusals.mjs';
 import { TIERS } from './tiers.mjs';
 
@@ -44,7 +45,12 @@ export const verbTable = {
   },
 
   run: async ({ packDir, eventsPath, tier = 'staging', budget = 100, rendering = 'virtual', ledger = null, traveler: travelerPath = null }) => {
-    const pack = await loadPack(packDir);
+    const manifestPath = join(packDir, 'pack.json');
+    if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
+    // A pack may be decided elsewhere (`spec/worker.md`). The manifest still
+    // names the pipe, so the registry gate and the id check are unchanged.
+    const foreign = existsSync(join(packDir, 'worker.json')) ? readWorkerSpec(packDir) : null;
+    const pack = foreign ? null : await loadPack(packDir);
     const events = JSON.parse(readFileSync(eventsPath, 'utf8'));
     const renderings = createRenderings();
     const resolved = resolveRendering(renderings, rendering, { tier, armedKey: null });
@@ -52,20 +58,34 @@ export const verbTable = {
     // Without one the pipe is the consumer, which is the CLI's own case.
     const { fabric, traveler } = travelerPath ? loadTraveler(travelerPath) : { fabric: null, traveler: null };
     const guard = traveler ? watchTraveler({ traveler, path: travelerPath }) : null;
-    const result = runPipe({
-      pack,
-      events,
-      rendering: resolved,
-      fabric,
-      traveler,
-      guard,
-      // A named ledger makes the quota outlive the process. Without one the
-      // budget is this run's alone, which is the right default for a test.
-      budget: ledger
-        ? createLedgerBudget({ limit: budget, ledger: createFileLedger(ledger) })
-        : createBudget(budget),
-      tier,
-    });
+    const spend = ledger
+      ? createLedgerBudget({ limit: budget, ledger: createFileLedger(ledger) })
+      : createBudget(budget);
+    const result = foreign
+      ? runForeignWorker({
+        id: JSON.parse(readFileSync(manifestPath, 'utf8')).name,
+        command: foreign.command,
+        label: foreign.label,
+        events,
+        rendering: resolved,
+        fabric,
+        traveler,
+        guard,
+        budget: spend,
+        tier,
+      })
+      : runPipe({
+        pack,
+        events,
+        rendering: resolved,
+        fabric,
+        traveler,
+        guard,
+        // A named ledger makes the quota outlive the process. Without one the
+        // budget is this run's alone, which is the right default for a test.
+        budget: spend,
+        tier,
+      });
     return { ok: true, verb: 'run', tier, rendering, ...result };
   },
 

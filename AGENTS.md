@@ -8,7 +8,8 @@
 ## Where we are
 Read this before touching anything, then `labs/TASKS.md` for the full history.
 - **Done and gated:** the nine stages (`ci|publish|request` x `before|during|after`, `src/stages.mjs`), the durable budget (`--ledger`) and the durable traveler (`--traveler`) with a guard that revokes mid-run, the second implementation (`ports/python/`) held to receipt parity, the dialect manifest (`ports/python/dialect.json`), and the docs build (the docs workflow was red on `bigdecimal` and 25 dead nav links; it is green now).
-- **Next, in order:** the `worker: 1` wire so a pack can be written in another language (`spec/worker.md` is the contract, and it is written before the code), then a foreign-pack decider to prove it, then a third port (PHP is the likely one) if a need arrives.
+- **Next, in order:** a shipped foreign pack once packstruct settles whether `entry` is still required, then a third port (PHP is the likely one) if a need arrives.
+- **Also done:** the `worker: 1` wire (`spec/worker.md`) with `worker.json` in a pack directory, so `pipestruct run --pack <dir>` decides in another language and the receipts are identical; `ports/python/pipestruct/worker.py` is the second child.
 - **Not doing, with the reason recorded:** a `src/` to `lib/` rename (see Settled calls).
 
 ## Settled calls (do not re-litigate without new evidence)

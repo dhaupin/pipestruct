@@ -125,3 +125,53 @@ test('the Python child refuses a pack that is not a table', () => {
   });
   assert.match(result.stdout, /bad_manifest/);
 });
+
+test('a pack directory that names a foreign decider runs through the CLI', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-foreign-'));
+  writeFileSync(join(dir, 'pack.json'), JSON.stringify({ name: 'wire-demo', title: 'wire demo' }));
+  writeFileSync(join(dir, 'rules.json'), JSON.stringify(spec));
+  writeFileSync(join(dir, 'worker.json'), JSON.stringify({ command: ['python3', child], label: 'rules.json' }));
+  const eventsPath = join(dir, 'events.json');
+  writeFileSync(eventsPath, JSON.stringify(events));
+
+  const result = spawnSync(process.execPath, [join(root, 'bin', 'cli.mjs'), 'run', '--pack', dir, '--events', eventsPath, '--budget', '2'], {
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+
+  const here = runPipe({
+    pack: packFromTable(spec),
+    events,
+    rendering: rendering(),
+    budget: createBudget(2),
+  }).receipts;
+  assert.deepEqual(JSON.parse(result.stdout).receipts, here);
+});
+
+test('a worker.json that names a missing executable refuses rather than skipping the pack', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-foreign-'));
+  writeFileSync(join(dir, 'pack.json'), JSON.stringify({ name: 'wire-demo' }));
+  writeFileSync(join(dir, 'worker.json'), JSON.stringify({ command: ['pipestruct-no-such-binary-xyz'] }));
+  const eventsPath = join(dir, 'events.json');
+  writeFileSync(eventsPath, JSON.stringify([events[0]]));
+
+  const result = spawnSync(process.execPath, [join(root, 'bin', 'cli.mjs'), 'run', '--pack', dir, '--events', eventsPath], {
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /worker_failed/);
+});
+
+test('a worker.json that is not a command refuses as bad_manifest', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-foreign-'));
+  writeFileSync(join(dir, 'pack.json'), JSON.stringify({ name: 'wire-demo' }));
+  writeFileSync(join(dir, 'worker.json'), JSON.stringify({ command: 'python3 worker.py' }));
+  const eventsPath = join(dir, 'events.json');
+  writeFileSync(eventsPath, JSON.stringify([events[0]]));
+
+  const result = spawnSync(process.execPath, [join(root, 'bin', 'cli.mjs'), 'run', '--pack', dir, '--events', eventsPath], {
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /bad_manifest/);
+});

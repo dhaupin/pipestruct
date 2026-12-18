@@ -107,6 +107,23 @@ The boundary enforces the contract on the way back:
 | anything else | `worker_protocol` |
 | an id other than the manifest name | `worker_mismatch` |
 | no answer within the timeout | `worker_timeout`, and the process is killed |
+| a wire version other than 1 | `worker_protocol` |
+
+## A decider in another language
+
+The same boundary carries a pack whose `decide` is not JavaScript. `spec/worker.md` is the wire, and the shape is the same: one event in, one decision out, everything consequential settled here.
+
+A pack directory names its child in `worker.json`, beside `pack.json`:
+
+```json
+{ "command": ["python3", "worker.py"], "label": "rules.json" }
+```
+
+`command` is argv rather than a shell string, so there is nothing to quote and nothing to escape. `label` is optional, resolved against the pack directory, and opaque to this engine: the child decides whether it is a module path, a directory or an environment name. `pack.json` still names the pipe, so the registry gate and the id check are the same as they are for a JavaScript pack.
+
+The receipt is the proof. `test/worker-wire.test.mjs` runs a Python decider through this engine and compares the receipts with an in-process run, field for field, which is what makes "the pack may live elsewhere" a claim instead of a hope.
+
+One limit worth naming: the pack gate requires `entry` to name an existing file, so a *shipped* pack still needs a JavaScript entry. The wire is for operator packs until that question is settled with packstruct.
 
 ## The honest limit
 

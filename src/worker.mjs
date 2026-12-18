@@ -31,6 +31,7 @@ export function runWorker({
   traveler = null,
   timeoutMs = 5000,
   maxBuffer = 8 * 1024 * 1024,
+  guard = null,
 }) {
   const manifestPath = join(packDir, 'pack.json');
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
@@ -59,7 +60,7 @@ export function runWorker({
     maxBuffer,
   });
 
-  return settle({ name, decisions, events, rendering, budget, tier, at, fabric, traveler });
+  return settle({ name, decisions, events, rendering, budget, tier, at, fabric, traveler, guard });
 }
 
 // The wire, shared by this repository's own child and any other executable that
@@ -121,7 +122,7 @@ function exchange({ command, init, events, name, timeoutMs, maxBuffer }) {
 
 // Settling is the parent's job whatever language answered, so both entry points
 // end here and a foreign worker produces the receipts this engine would produce.
-function settle({ name, decisions, events, rendering, budget, tier, at, fabric, traveler }) {
+function settle({ name, decisions, events, rendering, budget, tier, at, fabric, traveler, guard }) {
   let index = 0;
   return runPipe({
     pack: { id: name, decide: () => refuse('worker_protocol', `${name}: no decision`) },
@@ -132,6 +133,7 @@ function settle({ name, decisions, events, rendering, budget, tier, at, fabric, 
     at,
     fabric,
     traveler,
+    guard,
     // The core decides nothing here. It pulls one decision per event from the
     // sandboxed process and settles it exactly as it would settle its own.
     decider: () => {
@@ -163,6 +165,7 @@ export function runForeignWorker({
   traveler = null,
   timeoutMs = 5000,
   maxBuffer = 8 * 1024 * 1024,
+  guard = null,
 }) {
   if (fabric) {
     if (!traveler) refuse('unknown_traveler', `pipe ${id} needs a traveler`);
@@ -186,5 +189,29 @@ export function runForeignWorker({
     maxBuffer,
   });
 
-  return settle({ name: id, decisions, events, rendering, budget, tier, at, fabric, traveler });
+  return settle({ name: id, decisions, events, rendering, budget, tier, at, fabric, traveler, guard });
+}
+
+// A pack directory may name a decider that is not a JavaScript module. The file
+// sits next to `pack.json` rather than inside it because the manifest is
+// packstruct's contract and this is this engine's transport; a port reads the
+// manifest and ignores the wire.
+export function readWorkerSpec(dir) {
+  const path = join(dir, 'worker.json');
+  let spec;
+  try {
+    spec = JSON.parse(readFileSync(path, 'utf8'));
+  } catch (error) {
+    refuse('bad_manifest', `${path}: ${error.message}`);
+  }
+  const { command } = spec;
+  if (!Array.isArray(command) || command.length === 0 || command.some((part) => typeof part !== 'string' || !part)) {
+    refuse('bad_manifest', `${path}: command must be a non-empty array of strings`);
+  }
+  if (spec.label !== undefined && (typeof spec.label !== 'string' || !spec.label)) {
+    refuse('bad_manifest', `${path}: label must be a non-empty string`);
+  }
+  // The label is resolved against the pack directory so a pack travels as a
+  // directory, and left opaque otherwise: the child decides what it means.
+  return { command, label: spec.label ? join(dir, spec.label) : dir };
 }
