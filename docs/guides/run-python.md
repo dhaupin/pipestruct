@@ -5,7 +5,7 @@ author: "Creadev.org"
 lang: "en"
 date: 2026-12-17
 last_modified_at: 2026-12-17
-nav_order: 12
+nav_order: 13
 permalink: /guides/run-python
 layout: default
 version: 0.1.0

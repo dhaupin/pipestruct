@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **A guides index** (`/guides`) and a `run it` entry in the site navigation. The four runbooks were reachable only by URL, which is a page nobody reads.
 - **A refusal log in the PHP example** (`ReceiptLog`): only refusals are written, so a normal day writes nothing and a spike writes one line per request that was not served. `after()` stays pure and the caller appends. Over HTTP the tests assert the log is empty when every request was answered and holds exactly the refusals when they were not.
 - **The pack surface is a gate, not a convention** (`src/surface.mjs`): a pack may import `pipestruct/contract` and `pipestruct/refusals` and nothing else. Host builtins, dependencies, every other module in `src/`, the package root entry, computed imports and the globals that reach past the frame (`process`, `globalThis`, `eval`, `new Function`, `fetch`, `XMLHttpRequest`, `WebSocket`, `createRequire`) are refused with `layer_capability`. Checked before the import in `loadPack`, before the spawn in `runWorker`, and reported by `lintPacks`. `spec/pack-surface.md` is the contract; the marker test proves the module never runs.
 - **A documentation bug the gate found**: `docs/reference/writing-a-pack.md` taught packs to `import { decision } from 'pipestruct'`, which is the entire frame including the renderings. The example now imports `pipestruct/contract`, and the root entry is refused with the two subpaths named.
