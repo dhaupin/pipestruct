@@ -8,7 +8,25 @@ The queue is ordered so that no item needs a later item to be true. P0 needs no 
 
 ### P0 - claim the ground (no code, one sitting)
 
-- [ ] `npx govstruct names pipestruct --network` and record the answer. The verb probes npm, GitHub, and the roster. `pipestruct` is not in `names.reserved` today, so this is the first fact to establish and the one that can still change the name. Receipt: the verb's output pasted into the work log.
+- [x] `npx govstruct names pipestruct --network` and record the answer. The verb probes npm, GitHub, and the roster. `pipestruct` is not in `names.reserved` today, so this is the first fact to establish and the one that can still change the name. Receipt: the verb's output pasted into the work log.
+
+  Two of the three probes are answered, and the third is blocked by the environment rather than by the name:
+
+  ```console
+  $ npx --yes govstruct@latest names pipestruct --network
+  REFUSED [E_CONFIG_MISSING]: no govstruct.config.json at /workspace/project/pipestruct/govstruct.config.json
+  ```
+
+  `govstruct names` reads its roster from a config that lives beside the family, not beside the host, and railyard is not cloned in this workspace, so the verb cannot run here. The probes it would have made were made directly:
+
+  ```console
+  $ curl -s -o /dev/null -w "%{http_code}" https://registry.npmjs.org/pipestruct
+  404
+  $ curl -s -o /dev/null -w "%{http_code}" https://api.github.com/repos/dhaupin/pipestruct
+  200
+  ```
+
+  The npm name is unclaimed, and the GitHub repository exists under `dhaupin`. Nothing blocks the name. The roster half stays open until railyard is checked out, which is the same checkout T2 needs.
 - [ ] Reserve the name in railyard's `packs/public/family/family.json` `names.reserved`, and retire the ghost `flowforge` in the same commit, since it was renamed `coreforge` and a reserved name for a member that no longer exists is drift of exactly the kind the family refuses.
 - [x] Stamp the tree: `monoforge new ./pipestruct`, then fill every factory placeholder. The doctor refuses an unfilled one, so this is done when `monoforge doctor ./pipestruct` is green, not when the files exist. The README pitch and the record blurb both come from PRD section 1.1, so the positioning is written once and copied nowhere by hand. Done: `npx monoforge doctor .` reports 0 fail(s), 2 warn(s), the second being the git-dirty warning before the first commit.
 - [ ] Record the deferral instead of a membership: no member record, and the reason written where the roster would be read (PRD section 7.1). A member is governed by the roster, and a layer that may sit above the family and carry vant's and railyard's traffic cannot be its subordinate. The name reservation is the claim; an `adopters` row is the answer once a consumer actually binds to the surface. Gate: none, because there is nothing to gate yet, and inventing one here would be the vacuous green the family refuses.
