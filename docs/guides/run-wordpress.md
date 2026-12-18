@@ -62,6 +62,8 @@ Many plugins arrive with one, and replacing it is usually the wrong move. Read i
 
 If the counter is sound, the piece worth adding is not another counter. It is the **claim**: one request does the work for a key and the rest read the answer, which is what `Throttle::before()` and `during()` do. If the counter is sound and the reads are ungated, the piece worth adding is a read gate with its own number.
 
+A worked example of that second case is `dhaupin/khf-wp` pull request 4: a read gate on `parse_request` that reuses the plugin's own limiter on a separate `read` flow, ships off, and has a `monitor` mode so the number is measured rather than guessed. Its exemptions are the list above, and each one is written down with its reason.
+
 ## What a refusal looks like
 
 For a JSON route:
