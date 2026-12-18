@@ -1,0 +1,111 @@
+{
+  "id": "table-pack-is-language-neutral",
+  "spec": "SPEC v1 section 9, a case names a pack a port can reproduce, and the merge flush comes after the loop",
+  "given": {
+    "tier": "private",
+    "budget": 10,
+    "pack": {
+      "id": "table-demo",
+      "rules": [
+        {
+          "when": {
+            "class": "coalescible"
+          },
+          "then": {
+            "verdict": "HELD",
+            "action": "merge",
+            "reason": "coalescible writes merge"
+          }
+        },
+        {
+          "when": {
+            "class": "serial"
+          },
+          "then": {
+            "verdict": "BOUNDED",
+            "action": "forward",
+            "reason": "serial writes go one at a time"
+          }
+        }
+      ]
+    }
+  },
+  "events": [
+    {
+      "id": "e1",
+      "key": "a",
+      "class": "coalescible",
+      "seq": 0,
+      "payload": {
+        "v": 1
+      }
+    },
+    {
+      "id": "e2",
+      "key": "b",
+      "class": "coalescible",
+      "seq": 1,
+      "payload": {
+        "v": 2
+      }
+    },
+    {
+      "id": "e3",
+      "key": "c",
+      "class": "serial",
+      "seq": 2,
+      "payload": {
+        "v": 3
+      }
+    },
+    {
+      "id": "e4",
+      "key": "d",
+      "class": "read",
+      "seq": 3,
+      "payload": {
+        "v": 4
+      }
+    }
+  ],
+  "expect": {
+    "receipts": [
+      {
+        "event": "e1",
+        "action": "merge",
+        "verdict": "HELD",
+        "reason": "coalescible writes merge"
+      },
+      {
+        "event": "e2",
+        "action": "merge",
+        "verdict": "HELD",
+        "reason": "coalescible writes merge"
+      },
+      {
+        "event": "e3",
+        "action": "forward",
+        "verdict": "BOUNDED",
+        "reason": "serial writes go one at a time"
+      },
+      {
+        "event": "e4",
+        "action": "forward",
+        "verdict": "HELD",
+        "reason": "no rule matched"
+      },
+      {
+        "event": "e1",
+        "action": "forward",
+        "verdict": "SHAPED",
+        "reason": "coalesced 1 writes of a"
+      },
+      {
+        "event": "e2",
+        "action": "forward",
+        "verdict": "SHAPED",
+        "reason": "coalesced 1 writes of b"
+      }
+    ]
+  }
+}

@@ -163,13 +163,23 @@ A port is conforming when it can do these five things, and the conformance cases
 
 Each case is a JSON document with a `given`, a list of `events` and an `expect`. `test/conformance.test.mjs` runs every case against this engine, so the cases are a fact about the implementation rather than an aspiration about a future one.
 
+**A case may name its pack as a table** (`src/table.mjs`, and `spec/conformance/cases/table-pack-is-language-neutral.json`). A rule names fields of the event and a primitive for each, and a rule whose fields all equal the event's is the rule that answers:
+
+```json
+{ "given": { "pack": { "id": "table-demo", "rules": [
+  { "when": { "class": "coalescible" }, "then": { "verdict": "HELD", "action": "merge", "reason": "coalescible writes merge" } }
+] } } }
+```
+
+The form exists because a case that names a JavaScript module can only be run by an engine that imports JavaScript, and a contract proven by one language describes that language. A table is small enough to reproduce exactly, so the same case file is a fair test of a second implementation. Three rules make it unambiguous: matching is equality on primitives and nothing else (a richer predicate would be a language, and a language is what a port gets wrong), a rule carries exactly one of `then` or `refuse`, and an event no rule matches answers `HELD`/`forward` with the reason `no rule matched`.
+
 ## 10. What v1 does not cover, and says so
 
 | gap | consequence | where it is tracked |
 |---|---|---|
 | a transport in the package | the `http` and `forge` renderings refuse with `unimplemented_transport`; the caller supplies the function | `src/renderings.mjs:10` |
 | travelers that survive a process | a traveler is a label built in memory by whoever starts the process | `labs/TASKS.md` |
-| a second implementation | npm only. pypi and crates are unblocked by this page, not written by it | `labs/TASKS.md` |
-| attribution across processes | the consumer is the traveler's id in this process. A traveler is not yet durable, so a receipt cannot name a tenant across a restart | `labs/TASKS.md` |
+| a second implementation | npm only. A case can now express its pack as data (section 9), so the cases no longer require a port to reproduce this engine's packs; the port itself is still unwritten | `labs/TASKS.md` |
+| attribution across processes | the consumer is the traveler's id in this process. A traveler is not yet durable, so a receipt cannot name a tenant across a restart. The spend is durable (`src/ledger.mjs`), so a quota holds across a restart even though the label does not | `labs/TASKS.md` |
 
 A spec that hides these would be a spec nobody could conform to, because it would describe a product that does not exist. The engine-first rule cuts both ways: what is not enforced is not normative.
