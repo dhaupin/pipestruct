@@ -33,6 +33,13 @@
 - Docs: docs.creadev.org/pipestruct (Jekyll + Pagefind + Freestruct via docs.yml)
 - The normative contract page is `docs/reference/pipe-contract.md`. Keep it and `src/contract.mjs` in step; the page is what a third party reads before running the code.
 
+## Sibling specs
+- packstruct declares the manifest grammar and the entry profiles. pipestruct's entry shape is the `pipe` profile (draft: dhaupin/packstruct#147, SPEC v1.4.0 row 10). A change to `src/packs.mjs` or the `decide` contract is a change to a published profile, so check the row before moving a rule.
+- railyard holds the name roster (`packs/public/family/family.json`). pipestruct is reserved there; a new pack id does not need a roster row, but a new *name* does.
+
+## Durability
+- A count in memory is refunded by every restart. Quota lives in `src/ledger.mjs` (`--ledger <file>` on `run`), and it fails closed: an unreadable ledger refuses rather than starting at zero. A traveler label is still per-process, so a receipt can name a spend across a restart but not a tenant.
+
 ## Gates
 - `npm test` runs the suite, including the five properties.
 - `npm run check` runs `node --check` over every source file.
