@@ -9,11 +9,13 @@
 require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../examples/throttle.php';
 
+use Pipestruct\Examples\ReceiptLog;
 use Pipestruct\Examples\Throttle;
 use Pipestruct\Ledger;
 
 $ledgerPath = getenv('PIPESTRUCT_LEDGER') ?: sys_get_temp_dir() . '/pipestruct-serve.json';
 $workPath = $ledgerPath . '.work';
+$logPath = $ledgerPath . '.refusals';
 $limit = (int) (getenv('PIPESTRUCT_LIMIT') ?: 3);
 $windowMs = (int) (getenv('PIPESTRUCT_WINDOW_MS') ?: 60000);
 $debounceMs = (int) (getenv('PIPESTRUCT_DEBOUNCE_MS') ?: 5000);
@@ -32,7 +34,7 @@ if ($path === '/health') {
 }
 
 if ($path === '/reset' && getenv('PIPESTRUCT_ALLOW_RESET') === '1') {
-    foreach (array($ledgerPath, $ledgerPath . '.lock', $workPath) as $file) {
+    foreach (array($ledgerPath, $ledgerPath . '.lock', $workPath, $logPath, $logPath . '.1') as $file) {
         @unlink($file);
     }
     echo json_encode(array('ok' => true));
@@ -68,6 +70,10 @@ $work = function () use ($workMs, $workPath) {
 
 $payload = $gate->during($verdict, $work);
 $receipt = $gate->after($verdict, $payload);
+
+// A refusal is the outcome somebody will ask about later, so it is the only one
+// that costs a write.
+(new ReceiptLog($logPath))->append($receipt);
 
 header('X-Pipestruct-Action: ' . $verdict['action']);
 header('X-Pipestruct-Verdict: ' . $verdict['verdict']);

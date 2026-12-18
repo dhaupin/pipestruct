@@ -189,6 +189,69 @@ final class Throttle
     }
 }
 
+/**
+ * The evidence, and only the evidence.
+ *
+ * A spike is survivable and unexplainable without a record, and a record of
+ * every request is a second write per request at the exact moment the host is
+ * counting writes. So this logs what did not go through: a refusal is the one
+ * outcome somebody will ask about later. A normal day writes nothing, and a
+ * spike writes in proportion to what went wrong rather than to what worked.
+ *
+ * The receipt is built by after(), which stays pure; appending is the caller's
+ * decision, because a witness that writes is not a witness.
+ */
+final class ReceiptLog
+{
+    private $path;
+    private $maxBytes;
+
+    public function __construct($path, $maxBytes = 1048576)
+    {
+        if (!is_string($path) || $path === '') {
+            throw new \InvalidArgumentException('a receipt log needs a path');
+        }
+        $this->path = $path;
+        $this->maxBytes = $maxBytes;
+    }
+
+    public function append(array $receipt)
+    {
+        if (!isset($receipt['outcome']) || $receipt['outcome'] !== 'refused') {
+            return false;
+        }
+        $this->rotate();
+        $line = json_encode($receipt, JSON_UNESCAPED_SLASHES) . "\n";
+        return @file_put_contents($this->path, $line, FILE_APPEND | LOCK_EX) !== false;
+    }
+
+    public function lines()
+    {
+        if (!is_file($this->path)) {
+            return array();
+        }
+        $body = @file_get_contents($this->path);
+        if ($body === false) {
+            return array();
+        }
+        return array_values(array_filter(explode("\n", $body), 'strlen'));
+    }
+
+    // One file and one previous file, so the log cannot fill a quota during the
+    // event it is describing.
+    private function rotate()
+    {
+        if (!is_file($this->path)) {
+            return;
+        }
+        clearstatcache(true, $this->path);
+        if (filesize($this->path) < $this->maxBytes) {
+            return;
+        }
+        @rename($this->path, $this->path . '.1');
+    }
+}
+
 // The demo runs only when this file is the entry point, so a plugin can require
 // it for the class without executing anything.
 if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === realpath(__FILE__)) {

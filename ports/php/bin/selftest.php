@@ -7,6 +7,7 @@
 require_once __DIR__ . '/../src/bootstrap.php';
 require_once __DIR__ . '/../examples/throttle.php';
 
+use Pipestruct\Examples\ReceiptLog;
 use Pipestruct\Examples\Throttle;
 use Pipestruct\Ledger;
 use Pipestruct\Refusal;
@@ -231,6 +232,27 @@ check('a second session on the same address is refused', $first['action'] === 'f
     $first['action'] . ',' . $second['action']);
 check('the refusal names the subject that tripped', strpos($second['reason'], 'ip:203.0.113.9') !== false,
     $second['reason']);
+cleanup($path);
+
+// 10d. The receipt log keeps the refusals and only the refusals.
+$path = scratch();
+$logPath = $path . '.refusals';
+$clock = 1000;
+$ledger = new Ledger($path, function () use (&$clock) {
+    return $clock;
+});
+$gate = new Throttle($ledger, array('limit' => 1, 'windowMs' => 60000, 'debounceMs' => 5000));
+$log = new ReceiptLog($logPath);
+$forwarded = $gate->before('visitor-1', 'GET /a');
+$log->append($gate->after($forwarded, array('tickets' => 12)));
+check('a forwarded request writes no line', count($log->lines()) === 0, count($log->lines()) . ' lines');
+$refused = $gate->before('visitor-1', 'GET /b');
+$log->append($gate->after($refused, null));
+check('a refusal writes one line', count($log->lines()) === 1);
+$entry = json_decode($log->lines()[0], true);
+check('the line is the receipt', $entry['outcome'] === 'refused' && $entry['action'] === 'drop', json_encode($entry));
+check('the line carries no payload', !isset($entry['payload']));
+@unlink($logPath);
 cleanup($path);
 
 // 11. A failed attempt gives its claim back, or one error refuses the site.

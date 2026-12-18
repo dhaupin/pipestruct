@@ -64,6 +64,12 @@ async function start(env) {
   throw new Error(`the harness never answered\n${logs.join('')}`);
 }
 
+const refusalLines = (ledger) => {
+  const path = `${ledger}.refusals`;
+  if (!existsSync(path)) return [];
+  return readFileSync(path, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+};
+
 const workCount = (ledger) => {
   const path = `${ledger}.work`;
   if (!existsSync(path)) return 0;
@@ -80,6 +86,9 @@ test('a spike of five simultaneous requests does the work once', async () => {
     const outcomes = bodies.map((body) => body.outcome);
 
     assert.equal(workCount(server.ledger), 1, `the work ran ${workCount(server.ledger)} times for five requests`);
+    // Served answers are not evidence, so the log stays empty when everything
+    // that arrived was answered.
+    assert.deepEqual(refusalLines(server.ledger), [], 'a served request wrote to the refusal log');
     assert.equal(outcomes.filter((outcome) => outcome === 'forwarded').length, 1, outcomes.join(','));
     assert.equal(outcomes.filter((outcome) => outcome === 'served-from-cache').length, 4, outcomes.join(','));
     assert.ok(responses.every((response) => response.status === 200));
@@ -106,6 +115,14 @@ test('a subject over its window is refused with a retry hint', async () => {
     assert.deepEqual(statuses, [200, 200, 200, 429, 429]);
     assert.ok(retryAfter !== null && Number(retryAfter) > 0, `retry-after was ${retryAfter}`);
     assert.equal(workCount(server.ledger), 3);
+
+    const logged = refusalLines(server.ledger);
+    assert.equal(logged.length, 2, `expected two refusals in the log, got ${logged.length}`);
+    for (const line of logged) {
+      assert.equal(line.outcome, 'refused');
+      assert.equal(line.action, 'drop');
+      assert.equal(line.payload, undefined, 'the log carried a payload');
+    }
   } finally {
     server.child.kill('SIGKILL');
     rmSync(server.dir, { recursive: true, force: true });

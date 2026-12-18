@@ -111,6 +111,15 @@ Watch the ledger for a day before trusting the numbers. It is a document, not a 
 cat wp-content/uploads/pipestruct/ledger.json | php -r 'print_r(json_decode(stream_get_contents(STDIN), true));'
 ```
 
+The ledger holds the current window, not the history. The history is the refusal log, and it is why a spike can be explained afterwards rather than argued about:
+
+```php
+$log = new Pipestruct\Examples\ReceiptLog($dir . '/refusals.jsonl');
+$log->append($gate->after($verdict, $payload));
+```
+
+Only refusals are written, so a normal day adds nothing and a spike adds one line per request that was not served. Each line is the receipt: which subject tripped which window, when, and what retry hint the caller was given. That is the evidence for the host who asks what happened at 10:04, and it is the number an operator tunes the limits with.
+
 ## What belongs here and what belongs in the plugin
 
 This repository ships the contract: the ledger, the three phases, the receipt, and the harness that proves them. The plugin ships the routes, the class table for its own traffic, the HTML for a refusal, and the subject extraction. That split is why the port has no framework assumptions: the same classes load in WordPress, Laravel, Symfony and Drupal.

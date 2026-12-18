@@ -67,6 +67,16 @@ Two things are different from the engine's ledger, and both are on purpose:
 
 `test/php.test.mjs` starts ten PHP processes against one ledger with a limit of five and asserts that exactly five are allowed. A lock that is not tested is a lock that is decoration.
 
+## The evidence
+
+A spike is survivable and unexplainable without a record, and the ledger is not that record: it holds the current window, so the count from an hour ago is gone the moment the window rolls.
+
+`ReceiptLog` is the record, and it writes only refusals. That is the whole design: a served request is not evidence of anything, so a normal day writes nothing, and a spike writes in proportion to what went wrong rather than to what worked. A log of every request would be a second write per request at the exact moment the host is counting writes, which is a way to be suspended for logging the reason you were nearly suspended.
+
+Each line is the receipt `after()` built: pipe, event, key, class, attribution, verdict, action, reason, outcome, at. No payload, because the payload is the thing that was being protected.
+
+The log rotates at a megabyte into a single previous file, so it cannot fill a quota during the event it is describing.
+
 ## The trade-off that is not hidden
 
 The window is fixed, not sliding. That means a burst across the boundary can spend two windows' worth in a moment: `limit` requests just before the reset and `limit` just after.

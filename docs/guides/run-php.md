@@ -43,6 +43,14 @@ $receipt = $gate->after($verdict, $payload);
 
 `before` decides and never dials. `during` does only what the verdict allows. `after` builds the receipt and writes nothing. A request that decides and dials in the same breath is a request nobody can audit afterwards.
 
+The receipt is the observation, and persisting it is the caller's decision, which is what keeps the last phase a witness:
+
+```php
+(new Pipestruct\Examples\ReceiptLog(__DIR__ . '/var/refusals.jsonl'))->append($receipt);
+```
+
+`ReceiptLog` writes only refusals. A served request is not evidence of anything, and a log of every request is a second write per request at the moment the host is counting writes.
+
 ## The policy
 
 | key | meaning |
