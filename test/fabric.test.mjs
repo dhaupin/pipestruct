@@ -147,7 +147,13 @@ test('a granted traveler runs the pipe and the receipts are unchanged', () => {
 
   const managed = run({ fabric, traveler });
   const unmanaged = run();
-  assert.deepEqual(managed.receipts, unmanaged.receipts);
+
+  // Provenance is not a permission: the decision and the effect are the same
+  // either way. The only field that may differ is who the receipt names.
+  const withoutAttribution = (receipts) => receipts.map(({ attribution, ...rest }) => rest);
+  assert.deepEqual(withoutAttribution(managed.receipts), withoutAttribution(unmanaged.receipts));
+  assert.equal(managed.receipts[0].attribution.consumer, 'p1');
+  assert.equal(unmanaged.receipts[0].attribution.consumer, unmanaged.receipts[0].pipe);
 });
 
 test('the three sizes are the same mechanism: a gate observes, a firewall decides, a mesh scopes', () => {

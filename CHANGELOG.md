@@ -7,6 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- `spec/SPEC.md`: the pipe profile contract, version 1. Every normative row cites the engine that holds it, so the spec tags what the code does rather than what it intends. It is the authoritative module-shape contract for the `pipe` profile that packstruct SPEC section 3 declares, which is what unblocks a pypi or a crates port.
+- `spec/trace.md`: the trace record, the three postures and the four tiers, with the rule that a tier never widens silently and the limit that an audit is evidence about decisions and not proof about effects.
+- `spec/conformance/cases/` and `test/conformance.test.mjs`: the spec as executable cases, run against this engine. The first run found a hole: a decider returning a raw object bypassed the vocabulary, so `unknown_verdict` was never thrown in process. It is now checked at the boundary every decider crosses.
+- Pacing in the dial path. `runPipe` takes a `pace` lever, and a dialing rendering asks it before it spends the budget, so a call that never happens costs nothing. An empty bucket defers with the reason `paced, no token`. The frame still never sleeps and never retries.
+- `examples/github-forge`: the whole path in one file. The connector shapes the request, the bucket paces it, a pipe decides, and `flush` is the only part that touches a socket.
+- `attribution` on every receipt and every trace plan: consumer, capability, budget line and what remained. `audit` treats a forward without one as a LEAKED finding, so the rule in `labs/TASKS.md` is now enforced rather than written down.
+- `scripts/check-refusals.cjs`: the docs gate fails when a page names a refusal code the registry does not carry, in either the key or the wire form. `pipestruct_` is the wire prefix and the key is what the engine throws, which is now stated in the spec.
+- `test/pace.test.mjs` and `test/attribution.test.mjs`. The GitHub connector, which shapes every outgoing request, had no behavioural test; it has eight now.
+
 - `src/layers.mjs`: the five extension layers and the authority each one grants. A pack may not dial, read a file or schedule; a connector may dial and nothing else; a service may hold state and a clock but not dial; `srv/` owns the process. The gate reads a contribution's source and never imports it, so a hostile module cannot run during the check.
 - `pipestruct layers <root>`: the layer gate, plus `lint:layers` in `prepublishOnly`. Refusals are `unknown_layer`, `missing_layer`, `layer_capability`, `service_unmanaged` and `missing_entry`.
 - `services/`: the layer for things that stay alive between forwards, with `services/token-bucket` as the reference. A service declares a tier and exports `start` and `stop`, and one that cannot stop is refused.
@@ -51,6 +60,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 - A forward wrote two receipts, one in the loop and one from the settle path, so the first event answered for the second in the receipt chain.
 - The squash flush read `squash(events)[0]` from an object, so any squash mode pipe forwarded `undefined`.
+- A replay wrote `live` into its own trace record, which was a lie in the one field whose job is to prevent one. It writes `simulate`.
+- The loader did not check that a pack's entry answers to the name the registry granted. It does, in process and in the sandbox.
 - `staging` refused a local file write. The invariant is that `staging` never dials, so the refusal code is now `staging_dials` and it fires on `http` and `forge` only.
 
 ### Changed

@@ -49,7 +49,12 @@ test('a pack written outside this repository runs the same as one shipped in it'
   const withoutRegistry = run(custom);
 
   assert.equal(withRegistry[0].action, ACTION.DROP);
-  assert.deepEqual(withRegistry[0], withoutRegistry[0], 'the registry changed the outcome, not the pack');
+  // The decision and the effect are identical; the receipt names who spent.
+  const { attribution: named, ...decided } = withRegistry[0];
+  const { attribution: unnamed, ...same } = withoutRegistry[0];
+  assert.deepEqual(decided, same, 'the registry changed the outcome, not the pack');
+  assert.equal(named.consumer, 'p');
+  assert.equal(unnamed.consumer, custom.id);
 });
 
 test('the registry refuses a custom pack and a shipped pack with the same code', () => {

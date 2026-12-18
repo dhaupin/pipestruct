@@ -51,12 +51,13 @@ export function decision({ verdict, action, reason, key = null, extra = null }) 
   return Object.freeze({ verdict, action, reason, key, extra });
 }
 
-export function receipt({ pipe, event, decided, outcome = null, at = 0 }) {
+export function receipt({ pipe, event, decided, outcome = null, at = 0, attribution = null }) {
   return Object.freeze({
     pipe,
     event: event.id,
     key: event.key ?? null,
     class: event.class,
+    attribution,
     verdict: decided.verdict,
     action: decided.action,
     reason: decided.reason,

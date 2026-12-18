@@ -93,14 +93,25 @@ export function audit(trace) {
     findings.push(finding(4, null, `${forwards.length} forwards against a budget of ${t.budget}`));
   }
 
-  // 5. Ordering per key. The forwarded order matches the arrival order.
+  // 5. Attribution. A forward names who spent, on what capability, out of which
+  // budget line. A record that cannot answer that is a LEAKED finding, because
+  // the custody claim is the only thing that makes a forward auditable at all.
+  for (const plan of plans) {
+    if (plan.action !== 'forward' && plan.action !== 'degrade') continue;
+    const who = plan.attribution;
+    if (!who || typeof who.consumer !== 'string' || who.consumer.length === 0) {
+      findings.push(finding(5, plan.event, 'forwarded without attribution'));
+    }
+  }
+
+  // 6. Ordering per key. The forwarded order matches the arrival order.
   const lastSeq = new Map();
   for (const settle of forwards) {
     const plan = planById.get(settle.event);
     if (!plan || plan.key === null) continue;
     const previous = lastSeq.get(plan.key);
     if (previous !== undefined && plan.seq < previous) {
-      findings.push(finding(5, plan.event, `seq ${plan.seq} forwarded after ${previous}`));
+      findings.push(finding(6, plan.event, `seq ${plan.seq} forwarded after ${previous}`));
     }
     lastSeq.set(plan.key, plan.seq);
   }

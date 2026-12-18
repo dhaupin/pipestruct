@@ -1,4 +1,4 @@
-import { ACTION, OP_CLASS, VERDICT, decision, receipt } from './contract.mjs';
+import { ACTION, OP_CLASS, VERDICT, decision, isAction, isVerdict, receipt } from './contract.mjs';
 import { coalesce, createBudget, deferEvent, squash } from './levers.mjs';
 import { refuse } from './refusals.mjs';
 import { createTrace } from './trace.mjs';
@@ -8,6 +8,19 @@ import { PERMISSION } from './fabric.mjs';
 // One pipe over a list of events. The harness owns the order of operations:
 // plan the trace entry, apply the pack's decision, then settle. The trace is
 // therefore never behind the effect.
+// Who is spending, on what, out of which line. The consumer is the traveler when
+// a fabric is in play and the pipe itself when the pipe is the caller, which is
+// the CLI case. A receipt that names neither is a receipt nobody can audit, so
+// the block is always present and `audit` refuses a forward that lacks one.
+function attributeFor({ traveler, pack, budget }) {
+  return {
+    consumer: traveler?.id ?? pack.id,
+    capability: `pipe:${pack.id}`,
+    budget: budget.limit,
+    remaining: budget.remaining,
+  };
+}
+
 export function runPipe({
   pack,
   events,
@@ -20,6 +33,8 @@ export function runPipe({
   fabric = null,
   traveler = null,
   decider = null,
+  mode = 'live',
+  pace = null,
 }) {
   // Under a fabric, nothing runs without a traveler, and the traveler must be
   // allowed to decide on this pipe. Outside a fabric the frame runs unmanaged,
@@ -43,7 +58,7 @@ export function runPipe({
   // method; out of process it is a pull from a sandboxed worker that never
   // sees the state, the budget or the trace. Settling stays in the core.
   const decide = decider ?? ((context) => pack.decide(context));
-  const t = trace ?? createTrace({ pipe: pack.id, tier, budget: budget.limit });
+  const t = trace ?? createTrace({ pipe: pack.id, tier, mode, budget: budget.limit });
   const receipts = [];
   const pending = new Map();
   const queue = [];
@@ -56,6 +71,11 @@ export function runPipe({
     runPackHooks(pack, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
     runHook(hooks, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
     const decided = decide({ event, state, budget, at: clock });
+    // A decider may hand back a raw object instead of going through decision(),
+    // so the vocabulary is checked here too. This is the one boundary every
+    // decider crosses: in process, in a mash, or in a sandbox.
+    if (!isVerdict(decided?.verdict)) refuse('unknown_verdict', String(decided?.verdict));
+    if (!isAction(decided?.action)) refuse('unknown_action', String(decided?.action));
     runPackHooks(pack, HOOK.AFTER_DECIDE, { pipe: pack.id, event, decided, tier });
     runHook(hooks, HOOK.AFTER_DECIDE, { pipe: pack.id, event, decided, tier });
 
@@ -67,6 +87,7 @@ export function runPipe({
       action: decided.action,
       verdict: decided.verdict,
       reason: decided.reason,
+      attribution: attributeFor({ traveler, pack, budget }),
     });
 
     switch (decided.action) {
@@ -76,17 +97,17 @@ export function runPipe({
         const slot = pending.get(key) ?? { mode, events: [] };
         slot.events.push(event);
         pending.set(key, slot);
-        receipts.push(receipt({ pipe: pack.id, event, decided, at: clock }));
+        receipts.push(receipt({ pipe: pack.id, event, decided, at: clock, attribution: attributeFor({ traveler, pack, budget }) }));
         break;
       }
       case ACTION.DEFER: {
         queue.push(deferEvent(event, { at: clock, maxAgeMs: decided.extra?.maxAgeMs }));
-        receipts.push(receipt({ pipe: pack.id, event, decided, at: clock }));
+        receipts.push(receipt({ pipe: pack.id, event, decided, at: clock, attribution: attributeFor({ traveler, pack, budget }) }));
         break;
       }
       case ACTION.FORWARD:
       case ACTION.DEGRADE: {
-        const outcome = settleForward({ pack, event, decided, rendering, budget, t, receipts, pipe: pack.id, at: clock, hooks, tier });
+        const outcome = settleForward({ pack, event, decided, rendering, budget, t, receipts, pipe: pack.id, at: clock, hooks, tier, pace, traveler });
         if (outcome.deferred) {
           queue.push(deferEvent(event, { at: clock, maxAgeMs: outcome.maxAgeMs }));
         }
@@ -94,7 +115,7 @@ export function runPipe({
       }
       case ACTION.DROP: {
         t.settle(event.id, { dropped: true, reason: decided.reason });
-        receipts.push(receipt({ pipe: pack.id, event, decided, at: clock }));
+        receipts.push(receipt({ pipe: pack.id, event, decided, at: clock, attribution: attributeFor({ traveler, pack, budget }) }));
         break;
       }
       default:
@@ -119,7 +140,7 @@ export function runPipe({
         : `coalesced ${slot.events.length} writes of ${key}`,
       key,
     });
-    const outcome = settleForward({ pack, event: merged, decided, rendering, budget, t, receipts, pipe: pack.id, at: clock, hooks, tier });
+    const outcome = settleForward({ pack, event: merged, decided, rendering, budget, t, receipts, pipe: pack.id, at: clock, hooks, tier, pace, traveler });
     if (outcome.deferred) {
       queue.push(deferEvent(merged, { at: clock, maxAgeMs: outcome.maxAgeMs }));
     }
@@ -141,7 +162,23 @@ export function runPipe({
   }
 }
 
-function settleForward({ pack, event, decided, rendering, budget, t, receipts, pipe, at, hooks = null, tier = null }) {
+function settleForward({ pack, event, decided, rendering, budget, t, receipts, pipe, at, hooks = null, tier = null, pace = null, traveler = null }) {
+  // Pacing is the outside world's limit and the budget is the frame's own, so
+  // pacing is asked first: a call that never happens must not spend a budget.
+  // The frame never sleeps and never retries. It defers, by name.
+  if (rendering.dials && pace && !pace.take(1)) {
+    const paced = decision({
+      verdict: VERDICT.BOUNDED,
+      action: ACTION.DEFER,
+      reason: 'paced, no token',
+      key: event.key ?? null,
+      extra: { maxAgeMs: 30_000 },
+    });
+    t.settle(event.id, { deferred: true, reason: paced.reason });
+    receipts.push(receipt({ pipe, event, decided: paced, at, attribution: attributeFor({ traveler, pack, budget }) }));
+    return { deferred: true, maxAgeMs: paced.extra.maxAgeMs };
+  }
+
   if (!budget.spend(1)) {
     // Budget exhaustion defers with a named reason. It never drops silently.
     const bounded = decision({
@@ -152,7 +189,7 @@ function settleForward({ pack, event, decided, rendering, budget, t, receipts, p
       extra: { maxAgeMs: 60_000 },
     });
     t.settle(event.id, { deferred: true, reason: bounded.reason });
-    receipts.push(receipt({ pipe, event, decided: bounded, at }));
+    receipts.push(receipt({ pipe, event, decided: bounded, at, attribution: attributeFor({ traveler, pack, budget }) }));
     return { deferred: true, maxAgeMs: bounded.extra.maxAgeMs };
   }
 
@@ -162,6 +199,7 @@ function settleForward({ pack, event, decided, rendering, budget, t, receipts, p
   t.settle(event.id, outcome);
   receipts.push(
     receipt({
+      attribution: attributeFor({ traveler, pack, budget }),
       pipe,
       event,
       decided,

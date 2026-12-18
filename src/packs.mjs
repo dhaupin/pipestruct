@@ -18,6 +18,13 @@ export async function loadPack(dir) {
   if (!pack || typeof pack.decide !== 'function') {
     refuse('bad_manifest', `${manifest.name}: entry has no decide()`);
   }
+  // The manifest names the pipe and the registry grants that name, so a module
+  // that answers to a different one is not the pack that was allowed. The
+  // sandboxed runner holds the same rule (src/worker.mjs); this is the
+  // in-process half, and a port owes both.
+  if (pack.id !== manifest.name) {
+    refuse('bad_pack', `${manifest.name}: entry calls itself ${pack.id ?? 'nothing'}`);
+  }
 
   // A manifest may declare hooks by export name, so a pack's hooks are visible
   // in the manifest and wired from the module rather than hidden in code. A

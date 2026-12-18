@@ -98,17 +98,20 @@ Four verdicts, and two honest non-verdicts that report without colouring a ledge
 
 ## The receipt
 
-Every decision emits a receipt. A receipt names the pipe, the event, the key, the class, the verdict, the action, the reason and the outcome. A reason is mandatory, and the harness refuses a decision without one, so an unexplained decision cannot be logged.
+Every decision emits a receipt. A receipt names the pipe, the event, the key, the class, who spent it, the verdict, the action, the reason and the outcome.
+
+The attribution block answers three questions at once: which consumer, which capability, and which budget line. The consumer is the traveler when a fabric is in play and the pipe itself when the pipe is the caller. It is always present, and `audit` treats a forward without one as a LEAKED finding, because a forward nobody can attribute is a forward nobody can bill or bound. A reason is mandatory, and the harness refuses a decision without one, so an unexplained decision cannot be logged.
 
 ## The five properties
 
-These are the contract. Every pipe asserts some subset, and `audit` reads a recorded trace and checks all five.
+These are the contract. Every pipe asserts some subset, and `audit` reads a recorded trace and checks all six.
 
 1. Conservation. Every accepted event is forwarded, merged, deferred or dropped with a named reason. Nothing vanishes silently.
 2. Last write wins. The effect that survives for a key is the final write for that key. An earlier forward is legal only as a named exemption.
 3. Idempotence. One effect per delivery identity, so a retry cannot double a mutation.
 4. Budget boundedness. Forwards never exceed the declared budget, and exhaustion defers with a named reason.
-5. Ordering per key. The effect order matches the arrival order.
+5. Attribution. A forward names its consumer, its capability and its budget line. A record that cannot answer that is LEAKED.
+6. Ordering per key. The effect order matches the arrival order.
 
 ## The trace
 
@@ -143,3 +146,11 @@ pipestruct replay --trace labs/trace.json --pack packs/public/pipe-write-coalesc
 | forge | yes | Needs an armed key and an injected transport |
 
 A rendering that dials refuses while unarmed with `pipestruct_unarmed_rendering`. Armed and given no transport, it refuses with `pipestruct_unimplemented_transport` rather than opening a socket of its own. The transport is always injected by the caller, so a test cannot accidentally reach the network.
+
+## Pacing
+
+A dialing rendering takes an optional `pace` lever, and `services/token-bucket` is the one that ships. The frame asks the bucket before it spends the budget, because a call that never happens must not cost a call. An empty bucket defers the event with the reason `paced, no token` and a `BOUNDED` verdict, and the deferral carries a `maxAgeMs` like any other.
+
+The frame never sleeps and never retries. A sleeping frame is a blocked process with no receipt, and a retrying frame is a hidden policy. Retry, timeout and circuit breaking belong to the transport, which is the caller's code. What the frame guarantees is narrower and more useful: it decides once, it records why, and it never sends more than the pace allows.
+
+`examples/github-forge` is the whole path in one file: the `github-rest` connector shapes the request, the bucket paces it, a pipe decides, and `flush` is the only part that touches a socket.

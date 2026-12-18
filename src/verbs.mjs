@@ -75,6 +75,8 @@ export const verbTable = {
       rendering: resolveRendering(renderings, 'virtual', { tier: trace.tier }),
       budget: createBudget(trace.budget ?? 100),
       tier: trace.tier,
+      // A replay is not a live run, and the record says which it was.
+      mode: 'simulate',
     });
     const replayed = result.trace.entries.filter((entry) => entry.phase === 'plan');
     const original = trace.entries.filter((entry) => entry.phase === 'plan');

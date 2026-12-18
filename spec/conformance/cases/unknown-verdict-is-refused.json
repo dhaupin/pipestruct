@@ -1,0 +1,9 @@
+{
+  "id": "unknown-verdict-is-refused",
+  "spec": "SPEC v1 section 3, the vocabulary is closed",
+  "given": { "pack": "fixture:bad-verdict", "tier": "private", "budget": 10 },
+  "events": [
+    { "id": "e1", "key": "k", "class": "serial", "seq": 0, "payload": null }
+  ],
+  "expect": { "refuses": "unknown_verdict" }
+}
