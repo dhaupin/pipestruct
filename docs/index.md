@@ -12,7 +12,7 @@ version: 0.1.0
 ---
 # pipestruct
 
-An engine for extensions that need privileged operations. The frame holds the credential, routes and paces the calls, and leaves a replayable trace for every decision.
+An engine for extensions that need to do dangerous things safely. A broker of privileged operations: an extension asks the frame for the dangerous part and never holds it, and the frame leaves a replayable trace for every decision.
 
 ```bash
 # documented usage here (keep this line honest: usage in docs must match the CLI)
