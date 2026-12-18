@@ -24,8 +24,7 @@ const readStdin = async () => {
 };
 
 const main = async () => {
-  const [packPath] = process.argv.slice(2);
-  if (!packPath) die('worker_role', 'no pack path was given');
+  const [fromArgv] = process.argv.slice(2);
 
   const raw = await readStdin();
   const lines = raw.split('\n').filter((line) => line.trim().length > 0);
@@ -37,6 +36,11 @@ const main = async () => {
     die('worker_protocol', 'the first message was not JSON');
   }
   if (init?.kind !== 'init') die('worker_protocol', 'the first message was not init');
+  if (init.worker !== 1) die('worker_protocol', `worker ${init.worker} is not 1`);
+  // The label travels in the init message, so a child is spawned with no
+  // positional contract of its own. argv stays as the fallback this file had.
+  const packPath = init.pack ?? fromArgv;
+  if (!packPath) die('worker_role', 'no pack path was given');
 
   // Rules and role are declared by the parent, checked here. A worker that was
   // not initialized for this role does not run, which is what makes the init
@@ -58,7 +62,7 @@ const main = async () => {
   const pack = module.default;
   if (!pack || typeof pack.decide !== 'function') die('bad_manifest', `${packPath} has no decide()`);
 
-  emit({ kind: 'ready', id: pack.id ?? null });
+  emit({ kind: 'ready', worker: 1, id: pack.id ?? null });
 
   for (const line of lines) {
     let message;

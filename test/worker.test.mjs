@@ -151,12 +151,15 @@ export default { id: 'pipe-role', decide() { return { verdict: 'HELD', action: '
     encoding: 'utf8',
   });
 
-  const wrongRole = run({ kind: 'init', role: 'srv', permissions: ['decide'] });
+  const wrongRole = run({ kind: 'init', worker: 1, role: 'srv', permissions: ['decide'] });
   assert.match(wrongRole.stdout, /worker_role/);
 
-  const noRule = run({ kind: 'init', role: 'packs', permissions: ['observe'] });
+  const noRule = run({ kind: 'init', worker: 1, role: 'packs', permissions: ['observe'] });
   assert.match(noRule.stdout, /worker_role/);
 
-  const ok = run({ kind: 'init', role: 'packs', permissions: ['observe', 'decide'] });
+  const wrongWire = run({ kind: 'init', worker: 2, role: 'packs', permissions: ['observe', 'decide'] });
+  assert.match(wrongWire.stdout, /worker_protocol/);
+
+  const ok = run({ kind: 'init', worker: 1, role: 'packs', permissions: ['observe', 'decide'] });
   assert.match(ok.stdout, /"kind":"ready"/);
 });

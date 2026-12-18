@@ -4,7 +4,12 @@
   "language": "python",
   "prefix": "pipestruct_",
   "codes": "spec/refusals.json",
-  "run": ["python3", "-m", "pipestruct", "conformance"],
+  "run": [
+    "python3",
+    "-m",
+    "pipestruct",
+    "conformance"
+  ],
   "implements": [
     "refusals",
     "contract",
@@ -13,11 +18,17 @@
     "renderings",
     "trace",
     "harness",
-    "ledger"
+    "ledger",
+    "worker"
   ],
   "skips": {
     "when": "given.pack is a string",
     "why": "the case names a JavaScript module, and this port imports no JavaScript; a case that named one could only be run by the engine that owns it"
   },
-  "not_ported": ["mash", "hooks", "worker", "fabric", "services"]
+  "not_ported": [
+    "mash",
+    "hooks",
+    "fabric",
+    "services"
+  ]
 }

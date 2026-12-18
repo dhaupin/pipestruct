@@ -5,6 +5,20 @@
 - **Repo:** dhaupin/pipestruct
 - **Core law:** A pipe never dials unless its key is armed, and a throttle that stops everything proves nothing. Both halves are load bearing: the first is the safety invariant, the second is the reason the product exists, because a pipe that refuses all traffic is indistinguishable from an outage.
 
+## Where we are
+Read this before touching anything, then `labs/TASKS.md` for the full history.
+- **Done and gated:** the nine stages (`ci|publish|request` x `before|during|after`, `src/stages.mjs`), the durable budget (`--ledger`) and the durable traveler (`--traveler`) with a guard that revokes mid-run, the second implementation (`ports/python/`) held to receipt parity, the dialect manifest (`ports/python/dialect.json`), and the docs build (the docs workflow was red on `bigdecimal` and 25 dead nav links; it is green now).
+- **Next, in order:** the `worker: 1` wire so a pack can be written in another language (`spec/worker.md` is the contract, and it is written before the code), then a foreign-pack decider to prove it, then a third port (PHP is the likely one) if a need arrives.
+- **Not doing, with the reason recorded:** a `src/` to `lib/` rename (see Settled calls).
+
+## Settled calls (do not re-litigate without new evidence)
+- **`src/` stays `src/`.** There is no build step, so the name carries no lie, monoforge stamps `src/`, and half the siblings use it. A rename would churn every citation in `spec/SPEC.md` and the reading-order table in `ports/README.md` for no functional gain. Revisit only if a build or a bundled artifact appears.
+- **Nine stages, not fourteen.** `before` decides and refuses, `during` acts and dials, `after` observes and never decides, across three lifecycles. The count is a consequence of the phases, not a target.
+- **`--ledger` stays a flag.** Without it every invocation starts at zero, so a cron job's "100 calls a day" is really "100 per invocation" - the exact pattern that gets an account flagged.
+- **A port gets no layer vocabulary.** Adapters, connectors and srv are privilege tiers inside one engine; a port is a peer. `labs/dialects.md` has the argument against vant and mycelium.
+- **The traveler's registry lives inside the traveler document.** Two files that must agree are two files that can disagree, and the failure mode is a traveler granted by one registry and named by another.
+- **A narrowed grant stops the run** (`not_granted`) instead of being ignored, because authority already handed to a handle cannot be taken back out of it.
+
 ## Mechanical conventions (this repo)
 - Source lives in `src/`, CLI in `bin/`. Keep `package.json` exports/bin pointing at both.
 - Fixtures are law: the negative test in `test/` asserts exact expected ids. Update fixtures and assertions in the same commit as a check change, and run `npm test` FIRST to see whether the change is planned or a regression you just caught by accident.
@@ -44,7 +58,7 @@
 - The port is not a layer. `packs`, `adapters`, `connectors`, `srv` and `services` are privilege tiers inside one engine; a port is a peer implementation with its own of each. `labs/dialects.md` records the argument, and `ports/README.md` carries the reading order a new language follows.
 
 ## Durability
-- A count in memory is refunded by every restart. Quota lives in `src/ledger.mjs` (`--ledger <file>` on `run`), and it fails closed: an unreadable ledger refuses rather than starting at zero. The label is durable too: a traveler document (`src/traveler.mjs`, `--traveler <file>`) carries the registry inside it, so the same file makes the same tenant. Revocation is still local to a process.
+- A count in memory is refunded by every restart. Quota lives in `src/ledger.mjs` (`--ledger <file>` on `run`), and it fails closed: an unreadable ledger refuses rather than starting at zero. The label is durable too: a traveler document (`src/traveler.mjs`, `--traveler <file>`) carries the registry inside it, so the same file makes the same tenant. Revocation reaches a running process through `watchTraveler` (`src/traveler.mjs`), which the frame calls before every decision; the interval is the honest bound. What is still local is `stop(id)`, which does not edit the document, so a second process keeps its handle until the file says otherwise.
 
 ## Gates
 - `npm test` runs the suite, including the five properties.

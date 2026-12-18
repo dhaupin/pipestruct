@@ -1,0 +1,68 @@
+# The worker wire, `worker: 1`
+
+A pack's `decide` may live in another process, and that process may be written in another language. This document is the wire between them, written before the code so the boundary is a decision rather than an accident.
+
+The split is the whole point. The child answers **what to do with one event**. The parent decides **what that answer is allowed to mean**: whether the verdict is in the vocabulary, whether the action is in the vocabulary, whether the budget covers it, whether a deferral has a maximum age, whether the receipt is written. A child that lies about its decision produces a different decision, never a different record.
+
+## Framing
+
+JSON Lines over stdin and stdout: one object per line, no trailing whitespace requirements, blank lines ignored. The parent writes the request stream and closes stdin; the child writes the response stream and exits.
+
+```text
+parent -> child    {"kind":"init", "worker":1, "role":"packs", "permissions":["observe","decide"], "pack":"<opaque label>"}
+parent -> child    {"kind":"event", "event":{...}}
+parent -> child    {"kind":"event", "event":{...}}
+                   ... one per event, then EOF
+child  -> parent   {"kind":"ready", "worker":1, "id":"pipe-write-coalesce"}
+child  -> parent   {"kind":"decided", "decision":{"verdict":"HELD","action":"merge","reason":"..."}}
+child  -> parent   {"kind":"refused", "code":"bad_manifest", "detail":"..."}
+```
+
+`init` is first and is a gate, not a formality. A child that does not understand the role, or that needs a permission it was not granted, must answer `refused` with `worker_role` and exit non-zero. The parent kills the process on timeout, so a child that never answers cannot hold a run open.
+
+`ready` carries the pipe id the child believes it is serving. The parent compares it with the manifest name and refuses `worker_mismatch` on disagreement, because the registry granted a name and a worker that answers to another name is not the pack that was allowed.
+
+`worker: 1` is the contract marker, in both directions: the parent sends it in `init`, the child echoes it in `ready`. A child that speaks a different version is refused as `worker_protocol` rather than being guessed at. Additive fields inside a version are fine; a changed shape is a bump.
+
+## What the child never sees
+
+The child receives one event and the permissions it was granted. It never receives:
+
+- the budget, the ledger, or any count;
+- the trace, the receipts, or the clock;
+- the rendering, the transport, or a credential;
+- the fabric, the traveler, or the registry document;
+- the other events.
+
+That list is the boundary. A decision that needs the budget is a decision the child cannot make, by construction, which is why the frame settles budget, coalescing, deferral and pacing itself. The child cannot spend, cannot dial, and cannot record. `docs/reference/runtime.md` has the same table from the parent's side.
+
+This is a capability boundary, not a memory sandbox: the child runs as the same user on the same machine, so it can read what that user can read. What it cannot do is reach the frame's state, because none of it is in the child's process and none of it is in the protocol.
+
+## What the parent checks
+
+| the child says | the parent does |
+|---|---|
+| a verdict outside the vocabulary | `worker_protocol`, naming the value |
+| an action outside the vocabulary | `worker_protocol`, naming the value |
+| a line that is not JSON | `worker_protocol` |
+| `ready` with another id | `worker_mismatch` |
+| `ready` with another worker version | `worker_protocol` |
+| nothing before the timeout | `worker_timeout` |
+| a non-zero exit with no output | `worker_failed` |
+| `refused` | re-raises that code, if the file carries it |
+
+An unregistered code from a child becomes `unregistered_code` like any other invention, so a child cannot mint vocabulary.
+
+## Parity
+
+A run whose decisions come from a worker must produce **the same receipts** as a run whose decisions came from the same answers in process. Same fields, same order, same `attribution`, same `at`. That is the test, and it is the only thing that makes "the pack may live elsewhere" a claim rather than a hope: if the receipts differ, the frame is doing something in the child's process that it should be doing in its own.
+
+## What the child may be
+
+Any executable that speaks the wire. The caller supplies the argv, and the label travels in `init.pack`, so a child is free to interpret it as a module path, a directory, or an environment name; the pipe id in `ready` is the only thing the parent checks against its own record. `src/worker-child.mjs` is this repository's own child; `ports/python/pipestruct/worker.py` is a second one, and the pair is what proves the wire is a contract rather than a description of Node. `test/worker-wire.test.mjs` runs the second child through this engine and compares the receipts field for field.
+
+## Not covered in `worker: 1`
+
+- **One process per run.** The wire has no pooling and no backpressure beyond the timeout. A long-lived worker that serves many pipes is a later version, and it needs a session id before it needs anything else.
+- **No streaming decisions.** One `decided` per `event`, in order. A child that answers out of order is `worker_protocol`.
+- **No child-to-parent calls.** The child cannot ask the frame anything. A decision that needs more than the event is a decision that belongs in the parent.
