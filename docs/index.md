@@ -15,8 +15,13 @@ version: 0.1.0
 An engine for extensions that need to do dangerous things safely. A broker of privileged operations: an extension asks the frame for the dangerous part and never holds it, and the frame leaves a replayable trace for every decision.
 
 ```bash
-# documented usage here (keep this line honest: usage in docs must match the CLI)
+npx pipestruct --help          # every verb, one line each
+npx pipestruct version
+npx pipestruct run --pack ./packs/pipe-write-coalesce --events ./events.json
+npx pipestruct lint ./packs
 ```
+
+Exit codes are part of the contract: `0` a decision was held, `1` a finding, `2` a refusal. A refusal names a code from `spec/refusals.json` and never invents one.
 
 The release ladder: 0.9.x is manual npm; 1.0.0 flips OIDC trusted publishing (publish.yml refuses 0.x versions). See DEPLOY.md in the repo.
 

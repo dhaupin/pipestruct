@@ -165,11 +165,13 @@ $ledger = new Ledger($path, function () use (&$clock) {
 $gate = new Throttle($ledger, array('limit' => 3, 'windowMs' => 60000, 'debounceMs' => 5000));
 $drops = 0;
 $hinted = 0;
+$seen = array();
 for ($i = 0; $i < 6; $i++) {
     $verdict = $gate->before('visitor-1', 'GET /tickets?event=' . $i);
     $gate->during($verdict, function () {
         return array('tickets' => 12);
     });
+    $seen[] = $verdict['action'];
     if ($verdict['action'] === 'drop') {
         $drops++;
         if (is_int($verdict['retryAfter']) && $verdict['retryAfter'] > 0) {
@@ -180,6 +182,7 @@ for ($i = 0; $i < 6; $i++) {
 }
 check('six requests against a limit of three drop three', $drops === 3, 'dropped ' . $drops);
 check('every drop carries a retry hint', $hinted === 3, 'hinted ' . $hinted);
+check('the throttle never defers', !in_array('defer', $seen, true), implode(',', $seen));
 cleanup($path);
 
 // 10. after() only observes: it writes nothing and changes nothing.
@@ -200,6 +203,34 @@ check('after writes nothing', file_get_contents($path) === $before);
 check('after reports the verdict it was given', $receipt['action'] === $verdict['action']);
 check('after is idempotent', $receipt === $second);
 check('the receipt carries the ten fields', count($receipt) === 10, 'got ' . count($receipt));
+cleanup($path);
+
+// 10b. A claim held elsewhere ends in a drop once the bounded wait is spent.
+$path = scratch();
+$clock = 1000;
+$ledger = new Ledger($path, function () use (&$clock) {
+    return $clock;
+});
+$gate = new Throttle($ledger, array('limit' => 10, 'debounceMs' => 5000, 'waitMs' => 40, 'waitStepMs' => 10));
+$ledger->claim('GET /tickets', 5000);
+$verdict = $gate->before('visitor-2', 'GET /tickets');
+check('a claim held elsewhere ends in a drop', $verdict['action'] === 'drop', $verdict['action']);
+check('the drop says when to come back', is_int($verdict['retryAfter']) && $verdict['retryAfter'] > 0);
+cleanup($path);
+
+// 10c. Two subjects, and whichever trips first stops the request.
+$path = scratch();
+$clock = 1000;
+$ledger = new Ledger($path, function () use (&$clock) {
+    return $clock;
+});
+$gate = new Throttle($ledger, array('limit' => 1, 'windowMs' => 60000, 'debounceMs' => 5000));
+$first = $gate->before(array('sess:aaa', 'ip:203.0.113.9'), 'POST /cart/add');
+$second = $gate->before(array('sess:bbb', 'ip:203.0.113.9'), 'POST /cart/add');
+check('a second session on the same address is refused', $first['action'] === 'forward' && $second['action'] === 'drop',
+    $first['action'] . ',' . $second['action']);
+check('the refusal names the subject that tripped', strpos($second['reason'], 'ip:203.0.113.9') !== false,
+    $second['reason']);
 cleanup($path);
 
 // 11. A failed attempt gives its claim back, or one error refuses the site.

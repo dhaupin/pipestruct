@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Runbooks**: `docs/guides/run-node`, `run-python`, `run-php` and `run-wordpress`. The WordPress page is the class table a WooCommerce site needs, including cart fragments, the Store API cart and heartbeat, and the rule that browsing and the cart never share a counter.
+- **A real HTTP harness for the PHP throttle** (`ports/php/bin/serve.php`) and `test/php-http.test.mjs`: four workers, five simultaneous requests for one key, one call to the work, then a 429 with `Retry-After`, two route classes over one ledger, and a corrupt ledger refused rather than reset.
+- **A bounded wait** (`waitMs`, 120ms default) so a request that arrives while the same key is in flight gets the answer instead of a 429. The deadline is the policy's, not the upstream's.
+- **More than one subject per request**: `before()` takes a list, so a session window and an address window both apply and the strictest wins.
+- **The front page's usage block** is no longer a placeholder: it carries commands that run, and the exit codes are stated as part of the contract.
 - **A durable, keyed ledger in the PHP port** (`ports/php/src/ledger.php`, schema 2): windows per subject and claims per key, so a per-request throttle counts across requests. The lock is a separate file so the document can be replaced by a rename; corruption refuses with `ledger_corrupt` instead of starting at zero; a file that did not exist is fresh, an empty file that did is not.
 - **`ports/php/examples/throttle.php`**: the request lifecycle in three phases (`before` decides, `during` acts, `after` observes), with leading-edge debounce (one call per key, the rest served or refused) and a window that drops with `Retry-After`. `labs/throttle.md` records why. Ten concurrent PHP processes against one ledger are tested to spend exactly the limit.
 - **A PHP port** (`ports/php/`, `php.reference`): PHP 8, `require_once()` and no autoloader, no daemon, because the case it exists for is a request-scoped throttle inside somebody else's shared hosting. It passes the same seven table cases, skips the same six module packs by the same declared rule, carries the same 69-code vocabulary with the `unregistered_code` probe, and matches this engine's receipts field for field through `php bin/parity.php`.

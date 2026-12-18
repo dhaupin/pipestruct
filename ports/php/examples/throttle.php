@@ -31,6 +31,12 @@ final class Throttle
         'windowMs' => 60000,
         'debounceMs' => 2000,
         'retryAfter' => 30,
+        // A request that arrives while the same key is being worked on waits
+        // this long for the answer before being refused. It is bounded by the
+        // policy and never by the upstream, so a slow origin cannot turn the
+        // waiters into held connections. Set it to 0 to refuse immediately.
+        'waitMs' => 120,
+        'waitStepMs' => 15,
     );
 
     private $ledger;
@@ -54,16 +60,29 @@ final class Throttle
      * from a stored answer still cost the host a process, so it still spends a
      * token: a throttle that only counted the expensive ones would let a spike
      * of cheap ones suspend the site just as effectively.
+     *
+     * More than one subject can apply, and the strictest wins. A session and an
+     * address are different questions: a session limit does not see thirty
+     * devices behind one address, and an address limit does not see one session
+     * spread across thirty addresses. Passing both spends a token on each, so a
+     * refusal from either one stops the request.
      */
-    public function before($subject, $key = null)
+    public function before($subjects, $key = null)
     {
-        $at = $this->ledger->clock();
-        $taken = $this->ledger->take($subject, $this->policy['limit'], $this->policy['windowMs']);
-
-        if (!$taken['allowed']) {
-            return $this->verdict('drop', 'BOUNDED', 'subject over its window', $subject, $key, null,
-                $this->retryAfter($taken['resetAt'], $at), $at);
+        $subjects = is_array($subjects) ? array_values($subjects) : array($subjects);
+        if (count($subjects) === 0) {
+            throw new \InvalidArgumentException('a throttle needs at least one subject');
         }
+        $at = $this->ledger->clock();
+
+        foreach ($subjects as $subject) {
+            $taken = $this->ledger->take($subject, $this->policy['limit'], $this->policy['windowMs']);
+            if (!$taken['allowed']) {
+                return $this->verdict('drop', 'BOUNDED', 'subject over its window: ' . $subject, $subject, $key,
+                    null, $this->retryAfter($taken['resetAt'], $at), $at);
+            }
+        }
+        $subject = implode(' + ', $subjects);
 
         if ($key !== null) {
             $cached = $this->ledger->recall($key);
@@ -72,10 +91,16 @@ final class Throttle
                     null, $at);
             }
             if (!$this->ledger->claim($key, $this->policy['debounceMs'])) {
-                // The work is already in flight and there is nothing stored yet,
-                // so there is no answer to serve. Say when to come back rather
-                // than holding the connection: a shared host counts entry
-                // processes, and a held request is a process spent waiting.
+                // The work is already in flight. Wait a bounded moment for its
+                // answer rather than handing a refusal to someone who would have
+                // been served: a 429 on the ticket page is a buyer who leaves.
+                // The wait is a few tens of milliseconds, which is cheaper than
+                // doing the work twice and shorter than a WordPress boot.
+                $answer = $this->waitForAnswer($key);
+                if ($answer !== null) {
+                    return $this->verdict('degrade', 'SHAPED', 'waited for the answer in flight', $subject, $key,
+                        $answer, null, $at);
+                }
                 return $this->verdict('drop', 'BOUNDED', 'the same request is already in flight', $subject, $key,
                     null, max(1, (int) ceil($this->policy['debounceMs'] / 1000)), $at);
             }
@@ -128,6 +153,20 @@ final class Throttle
                 : ($verdict['action'] === 'degrade' ? 'served-from-cache' : 'refused'),
             'at' => $verdict['at'],
         );
+    }
+
+    private function waitForAnswer($key)
+    {
+        $step = max(1, (int) $this->policy['waitStepMs']);
+        $steps = (int) ceil($this->policy['waitMs'] / $step);
+        for ($attempt = 0; $attempt < $steps; $attempt++) {
+            usleep($step * 1000);
+            $answer = $this->ledger->recall($key);
+            if ($answer !== null) {
+                return $answer;
+            }
+        }
+        return null;
     }
 
     private function verdict($action, $verdict, $reason, $subject, $key, $payload, $retryAfter, $at)
@@ -216,10 +255,33 @@ function demo()
     printf("   %-12s %-9s %-8s %-18s %s\n\n", $verdict['subject'], $verdict['action'],
         $verdict['verdict'], $receipt['outcome'], $verdict['reason']);
 
+    echo "4. a session limit and an address limit, and whichever trips first wins\n\n";
+    $path3 = sys_get_temp_dir() . '/pipestruct-throttle-' . uniqid() . '.json';
+    $ledger3 = new Ledger($path3, function () use (&$clock) {
+        return $clock;
+    });
+    // One address, two sessions: the scalper case, where a session limit alone
+    // would let thirty devices through one connection.
+    $gate3 = new Throttle($ledger3, array('limit' => 1, 'windowMs' => 60000, 'debounceMs' => 5000));
+    printf("%-4s %-24s %-9s %-8s %-18s %s\n", '#', 'subjects', 'action', 'verdict', 'outcome', 'reason');
+    $trials = array(
+        array('sess:aaa', 'ip:203.0.113.9'),
+        array('sess:bbb', 'ip:203.0.113.9'),
+    );
+    foreach ($trials as $i => $subjects) {
+        $verdict = $gate3->before($subjects, 'POST /cart/add');
+        $payload = $gate3->during($verdict, $work);
+        $receipt = $gate3->after($verdict, $payload);
+        printf("%-4s %-24s %-9s %-8s %-18s %s\n", $i + 1, implode(' + ', $subjects), $verdict['action'],
+            $verdict['verdict'], $receipt['outcome'], $verdict['reason']);
+        $clock += 40;
+    }
+    echo "\n";
+
     echo "The ledger is a document, not a log, so it can be read while the site is up:\n\n";
     echo '   ' . trim(file_get_contents($path2)) . "\n\n";
 
-    foreach (array($path, $path2) as $file) {
+    foreach (array($path, $path2, $path3) as $file) {
         @unlink($file);
         @unlink($file . '.lock');
     }

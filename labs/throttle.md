@@ -20,7 +20,26 @@ The window counts requests and the claim counts work, on purpose. A request serv
 
 Real debounce is trailing edge: the work happens after the noise stops. That requires holding the request, which is the one thing this platform cannot do.
 
-So what the example implements is leading edge. The first request for a key does the work and stores the answer for `debounceMs`; the rest are served from that answer. If a second request arrives while the first is still working and nothing is stored yet, it is refused with a retry hint rather than queued. The name `debounce` is kept because it is the same lever, but the edge is stated rather than implied: a leading-edge debounce is a stampede guard, not a quiet period.
+So what the example implements is leading edge. The first request for a key does the work and stores the answer for `debounceMs`; the rest are served from that answer. If a request arrives while the first is still working and nothing is stored yet, it waits `waitMs` (120ms by default) for the answer and only then is refused.
+
+That wait is bounded by the policy and never by the upstream, which is the distinction that keeps it honest: a slow origin cannot turn waiters into held connections, because the deadline is ours. It exists because a 429 on the ticket page is a buyer who leaves, and a few tens of milliseconds is cheaper than doing the work twice. Set `waitMs` to 0 to refuse immediately. The name `debounce` is kept because it is the same lever, but the edge is stated rather than implied: a leading-edge debounce is a stampede guard, not a quiet period.
+
+## Why there is no `defer`
+
+`defer` means "not now, later". A request has four ways to be later, and all four are worse than a refusal:
+
+- **hold the connection** until it can be served: that is a process spent waiting, which is the suspension this exists to prevent;
+- **hand it to a worker**: shared hosting does not give a plugin one;
+- **queue it in a table** for a cron to drain: WP-Cron fires on page loads, so draining the queue costs the very requests the queue was protecting, and a ticket sale is a race where a delayed buyer loses to a later one anyway;
+- **tell the client to come back**: that is `drop` with `Retry-After`, and it is what this does.
+
+The engine keeps `defer` because in a batch it is real: a coalesced write is deferred to the flush, and a budget refusal is deferred with the frame's own reason. The throttler is a different shape, and the absence is a property of the shape rather than an omission. `ports/php/bin/selftest.php` asserts that no verdict from the throttle ever carries it.
+
+## Two subjects, and the strictest wins
+
+A session limit and an address limit answer different questions. Thirty devices through one connection is an address problem; one session across thirty addresses is a session problem. `before()` takes a list, spends a token on each, and stops on the first refusal, so the reason names the window that tripped.
+
+The ledger keys by subject string, which is also how route classes stay apart: `read:1.2.3.4` and `cart:1.2.3.4` are two windows over one document. That is what keeps a shopper's cart from being throttled by their browsing, and it needs no new mechanism.
 
 ## Refuse, degrade, and never queue
 

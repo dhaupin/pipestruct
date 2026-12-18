@@ -31,6 +31,10 @@ const ALLOW = new Set([
   'after_decide', 'before_decide', 'after_forward', 'on_refusal',
   // a GitHub API name, not a refusal
   'workflow_dispatch',
+  // WordPress hooks and a WooCommerce AJAX action, named in the WordPress
+  // guide. They are hook names, not codes the engine can throw.
+  'muplugins_loaded', 'plugins_loaded', 'template_redirect', 'rest_pre_dispatch',
+  'get_refreshed_fragments',
 ]);
 
 const walk = (dir, out = []) => {
