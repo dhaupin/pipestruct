@@ -23,6 +23,6 @@ permalink: /search
 <div class="crosslinks">
 <p><strong>More in these docs:</strong>
 <a href="{{ '/' | relative_url }}">home</a> ·
-<a href="{{ '/spec' | relative_url }}">SPEC v1</a> ·
-<a href="{{ '/linter' | relative_url }}">linter</a></p>
+<a href="https://github.com/dhaupin/pipestruct/blob/main/spec/SPEC.md">SPEC v1</a> ·
+<a href="{{ '/reference/writing-a-pack' | relative_url }}">the pack gate</a></p>
 </div>
