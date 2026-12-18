@@ -34,7 +34,9 @@ const ALLOW = new Set([
   // WordPress hooks and a WooCommerce AJAX action, named in the WordPress
   // guide. They are hook names, not codes the engine can throw.
   'muplugins_loaded', 'plugins_loaded', 'template_redirect', 'rest_pre_dispatch',
-  'get_refreshed_fragments',
+  'parse_request', 'get_refreshed_fragments',
+  // the WordPress function a reader greps for, not a code
+  'add_action',
 ]);
 
 const walk = (dir, out = []) => {

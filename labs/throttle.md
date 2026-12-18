@@ -83,6 +83,8 @@ The window is fixed, not sliding. That means a burst across the boundary can spe
 
 A sliding window would cost a timestamp list per subject, which is the one thing this document cannot afford to grow during a spike. For the job it does (keeping a site off a suspension list) a fixed window is enough, and the boundary burst is bounded at `2 × limit`, which is a number an operator can choose. A sliding window is the right upgrade when the quota is a billing contract rather than a survival limit.
 
+It is also achievable without a database: a compare-and-swap loop over the stored row, as a WordPress option-row limiter does (`labs/field-report.md`). It costs a CAS loop and a timestamp list per subject. Worth knowing before claiming that a fixed window is the only option on a shared host.
+
 ## What this protects, and what it does not
 
 It protects the origin: WordPress does not boot, the database is not queried, the upstream is not called. That is what gets a site suspended, so that is what this spends its effort on.
