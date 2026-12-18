@@ -57,6 +57,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `models/public/pipestruct/`: the brain, being identity, goals, architecture, boundaries, errors and lessons.
 - `examples/dotthis-consumer/`: a first consumer of `dhaupin/.this`. It reads a tree, maps the four states onto the four tiers, classifies each kind as a value (mergeable) or an event (serial), refuses a blessed record that points into `staging` (rule 7), and refuses a record of an undeclared kind.
 
+### Added
+- **A budget that survives a restart.** `src/ledger.mjs` adds `createFileLedger` and `createLedgerBudget`, and `pipestruct run` takes `--ledger <file>`. A count in memory is refunded by every restart, which makes crashing the cheapest way to buy more calls than you paid for; a ledger that cannot be read refuses as `pipestruct_ledger_corrupt` rather than starting at zero, a spend is written before it is counted (`pipestruct_ledger_unwritable`), and the write is a temp file and a rename so a crash mid-write leaves the previous count. Nine tests in `test/ledger.test.mjs`, including two separate CLI processes sharing one quota.
+
 ### Fixed
 - `request/before` carried `dial`, so a request gate could act before it decided. The phase rule is now the same for all three lifecycles: a `before` decides and refuses, a `during` acts and dials, an `after` only observes. `test/stages.test.mjs` asserts the rule over the matrix, so the table cannot drift from it again.
 - A forward wrote two receipts, one in the loop and one from the settle path, so the first event answered for the second in the receipt chain.

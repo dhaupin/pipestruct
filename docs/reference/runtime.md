@@ -40,6 +40,32 @@ A run has exactly one step the core does not own: `decide`. Everything else is t
 
 Because `decide` is a function, not an assumption about a language, it can be supplied from anywhere. In process it is the pack's own method. Out of process it is a pull from a sandboxed worker.
 
+## A budget that survives the restart
+
+The budget is a count, and a count in memory is refunded by every restart. That is fine for a test and wrong for a quota, because the cheapest way to get more calls than you paid for is to crash.
+
+`createLedgerBudget` takes the same shape as `createBudget` and reads its starting count from a ledger:
+
+```js
+import { createFileLedger, createLedgerBudget } from 'pipestruct';
+
+const budget = createLedgerBudget({ limit: 100, ledger: createFileLedger('.pipestruct/budget.json') });
+```
+
+The `run` verb takes the same thing as a flag, so a quota can outlive the process that spends it:
+
+```console
+$ pipestruct run --pack packs/public/pipe-write-coalesce --events events.json --budget 100 --ledger .pipestruct/budget.json
+```
+
+Three rules make it fail closed rather than open:
+
+- A ledger that cannot be read is not a fresh ledger. A missing file reads as zero spent, because that is a first run; a file that will not parse, or one whose `schemaVersion` is not the one this engine writes, refuses with `pipestruct_ledger_corrupt`.
+- A spend is written before it is counted. If the write fails, the call is refused with `pipestruct_ledger_unwritable` instead of being counted in memory and repeated by the next process.
+- The write is a temp file and a rename, so a crash mid-write leaves the previous count rather than a half-written file that the next start would read as corrupt.
+
+A limit lowered under an already-spent ledger reads as exhausted, not as a refusal: the quota did not get smaller by accident, and the calls that already happened did happen.
+
 ## Running a pack out of process
 
 ```js

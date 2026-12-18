@@ -10,6 +10,7 @@ import { lintPacks } from './lint.mjs';
 import { loadPack, loadPacks } from './packs.mjs';
 import { createRegistry } from './registry.mjs';
 import { createBudget } from './levers.mjs';
+import { createFileLedger, createLedgerBudget } from './ledger.mjs';
 import { createRenderings, resolveRendering } from './renderings.mjs';
 import { runPipe } from './harness.mjs';
 import { CODES, PREFIX } from './refusals.mjs';
@@ -41,7 +42,7 @@ export const verbTable = {
     };
   },
 
-  run: async ({ packDir, eventsPath, tier = 'staging', budget = 100, rendering = 'virtual' }) => {
+  run: async ({ packDir, eventsPath, tier = 'staging', budget = 100, rendering = 'virtual', ledger = null }) => {
     const pack = await loadPack(packDir);
     const events = JSON.parse(readFileSync(eventsPath, 'utf8'));
     const renderings = createRenderings();
@@ -50,7 +51,11 @@ export const verbTable = {
       pack,
       events,
       rendering: resolved,
-      budget: createBudget(budget),
+      // A named ledger makes the quota outlive the process. Without one the
+      // budget is this run's alone, which is the right default for a test.
+      budget: ledger
+        ? createLedgerBudget({ limit: budget, ledger: createFileLedger(ledger) })
+        : createBudget(budget),
       tier,
     });
     return { ok: true, verb: 'run', tier, rendering, ...result };
