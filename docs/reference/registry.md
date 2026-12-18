@@ -29,6 +29,36 @@ Nothing runs under the registry without a traveler. A traveler is a module insta
 
 **Travelers** are the instances that act. `init({ id, layer, groups })` returns a handle with `may(permission, object)` and `assert(permission, object)`, and `stop(id)` revokes it.
 
+## A traveler that outlives the process
+
+A traveler built by `init` dies with the process that built it, so a receipt could name a consumer but never the same consumer twice. A traveler document is that label written down:
+
+```json
+{
+  "traveler": "traveler: 1",
+  "id": "tenant-a",
+  "layer": "packs",
+  "groups": ["tenant-a"],
+  "revoked": false,
+  "registry": {
+    "objects": [{ "kind": "pipe", "id": "pipe-write-coalesce" }],
+    "groups": [{ "id": "tenant-a", "permissions": ["decide"], "objects": ["pipe:pipe-write-coalesce"] }]
+  }
+}
+```
+
+```console
+$ pipestruct run --pack packs/public/pipe-write-coalesce --events events.json --traveler tenant-a.json
+```
+
+The registry travels **inside** the document rather than beside it, because two files that must agree are two files that can disagree, and the failure would be a traveler granted by one registry and named by another. Loading a document goes through the same checks as declaring by hand, so a document cannot arrive with a grant the vocabulary does not allow: a group that asks for `dial` in the `packs` layer is refused as `pipestruct_layer_permission`.
+
+Three rules keep it failing closed:
+
+- A document that is not there refuses as `pipestruct_traveler_missing`, and one that will not parse, or carries a schema this engine does not write, refuses as `pipestruct_traveler_corrupt`. Neither falls back to an anonymous run.
+- A revoked document refuses at load with `pipestruct_revoked`, before anything decides. Revocation that arrives after the spend is revocation that arrived too late.
+- `saveTraveler` writes a temp file and renames it, so a crash mid-write leaves the previous document rather than a truncated one that would read as corrupt on the next start.
+
 ## The layer caps the group
 
 A group can grant anything the vocabulary allows. A traveler can only hold what its layer may hold, and a group that grants beyond the layer is refused rather than trimmed, because trimming leaves the group author believing in a permission that does not exist.

@@ -69,6 +69,8 @@
     "worker_role": "the sandboxed process was initialized for a role or a rule set it may not use",
     "worker_mismatch": "the sandboxed pack announced an id other than the one the registry allowed",
     "ledger_corrupt": "a spend ledger that cannot be read is not a fresh ledger, so the budget refuses instead of refunding",
-    "ledger_unwritable": "a spend that cannot be recorded is a spend the next process would repeat, so the budget refuses"
+    "ledger_unwritable": "a spend that cannot be recorded is a spend the next process would repeat, so the budget refuses",
+    "traveler_missing": "a traveler document that is not there is not a traveler, so the run refuses rather than running unmanaged",
+    "traveler_corrupt": "a traveler document that cannot be read or is the wrong schema refuses instead of falling back to an anonymous run"
   }
 }

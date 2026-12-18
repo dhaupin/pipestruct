@@ -37,8 +37,12 @@
 - packstruct declares the manifest grammar and the entry profiles. pipestruct's entry shape is the `pipe` profile (draft: dhaupin/packstruct#147, SPEC v1.4.0 row 10). A change to `src/packs.mjs` or the `decide` contract is a change to a published profile, so check the row before moving a rule.
 - railyard holds the name roster (`packs/public/family/family.json`). pipestruct is reserved there; a new pack id does not need a roster row, but a new *name* does.
 
+## The port
+- `ports/python/` is a second implementation held to receipt parity by `test/port.test.mjs`. It runs only table packs (`spec/conformance/cases/*.json` whose `given.pack` is an object), and it reports module-pack cases as skipped. If you add a case, add it as a table or the port will fall behind and the parity test will say so.
+- A fact a port needs belongs in `spec/SPEC.md`, not only in `src/`. Porting found two: the frame's reason strings, now section 4, and the merge flush order.
+
 ## Durability
-- A count in memory is refunded by every restart. Quota lives in `src/ledger.mjs` (`--ledger <file>` on `run`), and it fails closed: an unreadable ledger refuses rather than starting at zero. A traveler label is still per-process, so a receipt can name a spend across a restart but not a tenant.
+- A count in memory is refunded by every restart. Quota lives in `src/ledger.mjs` (`--ledger <file>` on `run`), and it fails closed: an unreadable ledger refuses rather than starting at zero. The label is durable too: a traveler document (`src/traveler.mjs`, `--traveler <file>`) carries the registry inside it, so the same file makes the same tenant. Revocation is still local to a process.
 
 ## Gates
 - `npm test` runs the suite, including the five properties.

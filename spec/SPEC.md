@@ -105,6 +105,17 @@ Two consequences worth stating as rules:
 
 Merges flush after the event list, in insertion order of their keys, one settle per key (`src/harness.mjs:109-127`).
 
+**The reasons the frame itself writes are fixed strings**, because a port that names a deferral differently produces a receipt nobody can diff against this one:
+
+| frame decision | verdict | action | reason | `extra.maxAgeMs` |
+|---|---|---|---|---|
+| the budget is spent | `BOUNDED` | `defer` | `budget exhausted, deferred` | 60000 |
+| the pace has no token | `BOUNDED` | `defer` | `paced, no token` | 30000 |
+| a coalesced key flushes | `SHAPED` | `forward` | `coalesced <n> writes of <key>` | - |
+| a squashed key flushes | `SHAPED` | `forward` | `squashed <n> writes of <key>` | - |
+
+A pack's own reasons are its own words, and the frame never rewrites them. Only the four rows above are the frame's, and a port reproduces them byte for byte or it is a different product.
+
 ## 5. Refusals
 
 `spec/refusals.json` is the one address for the vocabulary. It is the normative list, and a port that invents a code the file does not carry is not conforming.
@@ -178,8 +189,8 @@ The form exists because a case that names a JavaScript module can only be run by
 | gap | consequence | where it is tracked |
 |---|---|---|
 | a transport in the package | the `http` and `forge` renderings refuse with `unimplemented_transport`; the caller supplies the function | `src/renderings.mjs:10` |
-| travelers that survive a process | a traveler is a label built in memory by whoever starts the process | `labs/TASKS.md` |
-| a second implementation | npm only. A case can now express its pack as data (section 9), so the cases no longer require a port to reproduce this engine's packs; the port itself is still unwritten | `labs/TASKS.md` |
-| attribution across processes | the consumer is the traveler's id in this process. A traveler is not yet durable, so a receipt cannot name a tenant across a restart. The spend is durable (`src/ledger.mjs`), so a quota holds across a restart even though the label does not | `labs/TASKS.md` |
+| travelers that survive a process | a traveler **document** (`src/traveler.mjs`, `traveler: 1`) makes the same label in every process that opens it, and a revoked document refuses at load. What does not travel is a revocation that arrives while a process is already running: `stop(id)` is local, so a long-lived process keeps its handle until it reloads | `labs/TASKS.md` |
+| a second implementation | `ports/python/` runs every table case (section 9) and is held to receipt parity by `test/port.test.mjs`. It covers the decision vocabulary, the settle order, the receipt, the trace, the refusal file, table packs, the renderings that do not dial, and the durable budget. It does not cover mashes, hooks, the worker boundary, or the fabric, so "a second implementation" is a claim about the contract and not about the whole product | `labs/TASKS.md` |
+| attribution across processes | the consumer is the traveler's id, and a traveler document makes that id the same in every process. The spend is durable too (`src/ledger.mjs`), so both halves of a receipt's attribution - who and how much - survive a restart. The remaining gap is revocation, above | `labs/TASKS.md` |
 
 A spec that hides these would be a spec nobody could conform to, because it would describe a product that does not exist. The engine-first rule cuts both ways: what is not enforced is not normative.

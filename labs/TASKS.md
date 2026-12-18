@@ -284,5 +284,8 @@ Two gaps, both found by asking what a second process or a second implementation 
 - [x] `pipestruct run --ledger <file>`, and a test that spends the quota in one process and finds it gone in the next. The traveler label is still per-process; the spend is not, and the SPEC's gap table now says exactly that.
 - [x] `src/table.mjs`: `packFromTable`, so a conformance case can name its pack as data. A case that names a JavaScript module can only be run by an engine that imports JavaScript, which made the suite a test of this implementation rather than of the contract. Matching is equality on primitives, a rule carries exactly one of `then` or `refuse`, and an unmatched event answers `HELD`/`forward` with `no rule matched`.
 - [x] `spec/conformance/cases/table-pack-is-language-neutral.json` pins the merge flush order the other cases left implicit: four events, six receipts, and the two coalesced forwards arrive last.
-- [ ] The port itself, which is now the only thing between the cases and a second implementation.
-- [ ] A durable traveler: a label that outlives the process, so a receipt can name a tenant and not only a spend. That is the same open question as the registry document, asked a third time.
+- [x] The port: `ports/python/` runs every table case, and `test/port.test.mjs` holds it to receipt parity with this engine. The cases it cannot run name a JavaScript pack, and it reports those as skipped rather than passing them.
+- [x] `src/traveler.mjs`: a traveler document (`traveler: 1`) with the registry inside it, so a receipt names the same tenant in the next process. A revoked document refuses at load.
+- [x] `docs/reference/worked-example.md`: a real run of `pipe-write-coalesce`, so the worked example is not a markdown format.
+- [ ] Revocation that reaches a running process: `stop(id)` is local, so a long-lived process keeps a handle a document cannot take back.
+- [ ] The port's second half: mashes, hooks, the worker boundary and the fabric. The contract travels; the product does not yet.

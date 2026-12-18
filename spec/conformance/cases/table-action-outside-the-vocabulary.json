@@ -1,0 +1,18 @@
+{
+  "id": "table-action-outside-the-vocabulary",
+  "spec": "SPEC v1 section 3, an action outside the five is refused as unknown_action",
+  "given": {
+    "tier": "private",
+    "budget": 10,
+    "pack": {
+      "id": "table-bad-action",
+      "rules": [
+        { "when": { "class": "read" }, "then": { "verdict": "HELD", "action": "retry", "reason": "the frame does not retry" } }
+      ]
+    }
+  },
+  "events": [
+    { "id": "e1", "key": "a", "class": "read", "seq": 0, "payload": { "v": 1 } }
+  ],
+  "expect": { "refuses": "unknown_action" }
+}

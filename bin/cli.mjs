@@ -7,7 +7,7 @@ const USAGE = `pipestruct - the pipe
   pipestruct version
   pipestruct lint <packs-dir>
   pipestruct packs <packs-dir>
-  pipestruct run --pack <dir> --events <file.json> [--tier staging] [--budget 100] [--rendering virtual] [--ledger <file>]
+  pipestruct run --pack <dir> --events <file.json> [--tier staging] [--budget 100] [--rendering virtual] [--ledger <file>] [--traveler <file>]
   pipestruct replay --trace <file.json> --pack <dir>
   pipestruct audit --trace <file.json>
   pipestruct layers [<root>]

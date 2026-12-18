@@ -1,0 +1,18 @@
+{
+  "id": "table-verdict-outside-the-vocabulary",
+  "spec": "SPEC v1 section 3, a verdict outside the six is refused as unknown_verdict",
+  "given": {
+    "tier": "private",
+    "budget": 10,
+    "pack": {
+      "id": "table-bad-verdict",
+      "rules": [
+        { "when": { "class": "read" }, "then": { "verdict": "PROBABLY_FINE", "action": "forward", "reason": "a word the vocabulary does not carry" } }
+      ]
+    }
+  },
+  "events": [
+    { "id": "e1", "key": "a", "class": "read", "seq": 0, "payload": { "v": 1 } }
+  ],
+  "expect": { "refuses": "unknown_verdict" }
+}

@@ -11,6 +11,7 @@ import { loadPack, loadPacks } from './packs.mjs';
 import { createRegistry } from './registry.mjs';
 import { createBudget } from './levers.mjs';
 import { createFileLedger, createLedgerBudget } from './ledger.mjs';
+import { loadTraveler } from './traveler.mjs';
 import { createRenderings, resolveRendering } from './renderings.mjs';
 import { runPipe } from './harness.mjs';
 import { CODES, PREFIX } from './refusals.mjs';
@@ -42,15 +43,20 @@ export const verbTable = {
     };
   },
 
-  run: async ({ packDir, eventsPath, tier = 'staging', budget = 100, rendering = 'virtual', ledger = null }) => {
+  run: async ({ packDir, eventsPath, tier = 'staging', budget = 100, rendering = 'virtual', ledger = null, traveler: travelerPath = null }) => {
     const pack = await loadPack(packDir);
     const events = JSON.parse(readFileSync(eventsPath, 'utf8'));
     const renderings = createRenderings();
     const resolved = resolveRendering(renderings, rendering, { tier, armedKey: null });
+    // A traveler document is how a receipt names a tenant across a restart.
+    // Without one the pipe is the consumer, which is the CLI's own case.
+    const { fabric, traveler } = travelerPath ? loadTraveler(travelerPath) : { fabric: null, traveler: null };
     const result = runPipe({
       pack,
       events,
       rendering: resolved,
+      fabric,
+      traveler,
       // A named ledger makes the quota outlive the process. Without one the
       // budget is this run's alone, which is the right default for a test.
       budget: ledger
