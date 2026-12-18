@@ -16,10 +16,13 @@ export const PHASE = Object.freeze({
   AFTER: 'after',
 });
 
-// What a phase may do. `after` never decides: a post-phase that can decide is
-// a post-phase that can rewrite history, and the whole point of an after is
-// that the thing already happened. `before` decides, because a gate that
-// cannot refuse is a formality.
+// What a phase may do, and the matrix is the rule rather than a table: a
+// `before` decides and refuses, a `during` acts and dials, an `after` only
+// observes. `after` never decides, because a post-phase that can decide is a
+// post-phase that can rewrite history. `before` never dials, because a gate
+// that has already acted has nothing left to refuse. A before step that needs
+// to know whether a dial would be allowed asks the fabric with `may`, which is
+// a question about a grant and not the exercise of one.
 export const STAGES = Object.freeze({
   'ci/before': Object.freeze([PERMISSION.OBSERVE, PERMISSION.DECIDE]),
   'ci/during': Object.freeze([PERMISSION.OBSERVE, PERMISSION.DECIDE, PERMISSION.DIAL]),
@@ -27,7 +30,7 @@ export const STAGES = Object.freeze({
   'publish/before': Object.freeze([PERMISSION.OBSERVE, PERMISSION.DECIDE]),
   'publish/during': Object.freeze([PERMISSION.OBSERVE, PERMISSION.DECIDE, PERMISSION.DIAL]),
   'publish/after': Object.freeze([PERMISSION.OBSERVE]),
-  'request/before': Object.freeze([PERMISSION.OBSERVE, PERMISSION.DECIDE, PERMISSION.DIAL]),
+  'request/before': Object.freeze([PERMISSION.OBSERVE, PERMISSION.DECIDE]),
   'request/during': Object.freeze([PERMISSION.OBSERVE, PERMISSION.DECIDE, PERMISSION.DIAL]),
   'request/after': Object.freeze([PERMISSION.OBSERVE]),
 });

@@ -21,9 +21,13 @@ Nine stages, three lifecycles by three phases:
 |---|---|---|---|
 | **ci** | may decide | may decide, may dial | observe |
 | **publish** | may decide | may decide, may dial | observe |
-| **request** | may decide, may dial | may decide, may dial | observe |
+| **request** | may decide | may decide, may dial | observe |
 
 The asymmetry is the design. A `before` decides, because a gate that cannot refuse is a formality. A `during` acts, which is where a connector dials. An `after` only observes, because a post-phase that can decide is a post-phase that can rewrite history, and the one thing an after knows for certain is that the thing already happened.
+
+The same three rules hold for all three lifecycles, and `test/stages.test.mjs` asserts them over the matrix rather than trusting the table above. A `before` never dials: a gate that has already acted has nothing left to refuse. A `during` always may. An `after` is observe and nothing else.
+
+A `before` step that needs to know whether a dial would be allowed asks the fabric with `may`, which is a question about a grant rather than the exercise of one. That is how a request scope check reads the connector's reach without spending it.
 
 ## A gate that skips a step is not a gate
 

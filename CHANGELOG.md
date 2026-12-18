@@ -58,6 +58,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `examples/dotthis-consumer/`: a first consumer of `dhaupin/.this`. It reads a tree, maps the four states onto the four tiers, classifies each kind as a value (mergeable) or an event (serial), refuses a blessed record that points into `staging` (rule 7), and refuses a record of an undeclared kind.
 
 ### Fixed
+- `request/before` carried `dial`, so a request gate could act before it decided. The phase rule is now the same for all three lifecycles: a `before` decides and refuses, a `during` acts and dials, an `after` only observes. `test/stages.test.mjs` asserts the rule over the matrix, so the table cannot drift from it again.
 - A forward wrote two receipts, one in the loop and one from the settle path, so the first event answered for the second in the receipt chain.
 - The squash flush read `squash(events)[0]` from an object, so any squash mode pipe forwarded `undefined`.
 - A replay wrote `live` into its own trace record, which was a lie in the one field whose job is to prevent one. It writes `simulate`.

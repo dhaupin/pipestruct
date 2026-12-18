@@ -170,3 +170,44 @@ test('a coreforge-shaped request is gated before, during and after without chang
   assert.deepEqual(STAGES['request/after'], [PERMISSION.OBSERVE]);
   assert.throws(() => after.step({ id: 'rewrite', fn: () => ({ ok: true }) }), code('stage_rewrite'));
 });
+
+// The matrix is the rule, so the rule is a test rather than a table someone
+// edits. A `before` that dials has already acted and has nothing left to
+// refuse; an `after` that decides can rewrite what already happened.
+test('the nine stages hold the phase rule: before decides, during acts, after observes', () => {
+  assert.equal(STAGE_NAMES.length, 9);
+  for (const lifecycle of Object.values(LIFECYCLE)) {
+    for (const phase of Object.values(PHASE)) {
+      const name = `${lifecycle}/${phase}`;
+      const may = STAGES[name];
+      assert.ok(may.includes(PERMISSION.OBSERVE), `${name} must observe`);
+
+      if (phase === PHASE.BEFORE) {
+        assert.ok(may.includes(PERMISSION.DECIDE), `${name} is a gate, so it must decide`);
+        assert.ok(!may.includes(PERMISSION.DIAL), `${name} must not dial: a gate that acted cannot refuse`);
+      }
+      if (phase === PHASE.DURING) {
+        assert.ok(may.includes(PERMISSION.DIAL), `${name} is where the call happens`);
+      }
+      if (phase === PHASE.AFTER) {
+        assert.deepEqual([...may], [PERMISSION.OBSERVE], `${name} is a witness and nothing else`);
+      }
+    }
+  }
+});
+
+test('a before stage cannot dial even when its cast is allowed to', () => {
+  const fabric = createFabric();
+  fabric.object({ kind: 'repo', id: 'acme/one' });
+  fabric.object({ kind: 'stage', id: 'request/before' });
+  fabric.group({ id: 'reader', permissions: ['observe', 'dial'], objects: ['repo:acme/one', 'stage:request/before'] });
+  fabric.group({ id: 'gate', permissions: ['observe', 'decide'], objects: ['stage:request/before'] });
+  const connector = fabric.init({ id: 'c1', layer: LAYER.CONNECTORS, groups: ['reader'] });
+  const pipe = fabric.init({ id: 'p1', layer: LAYER.PACKS, groups: ['gate'] });
+
+  // The cast can dial and can decide. The stage it runs in can only decide, so
+  // the dial stays in `during` where the call is the point.
+  assert.equal(connector.may(PERMISSION.DIAL, 'repo:acme/one'), true);
+  const before = createStage({ lifecycle: LIFECYCLE.REQUEST, phase: PHASE.BEFORE, fabric, travelers: [pipe, connector] });
+  assert.deepEqual(before.done().may, [PERMISSION.OBSERVE, PERMISSION.DECIDE]);
+});
