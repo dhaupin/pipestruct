@@ -132,7 +132,7 @@ A pack's own reasons are its own words, and the frame never rewrites them. Only 
 
 ## 6. The record
 
-See `spec/trace.md` for the trace record, the postures and the tiers. The receipt is the per-decision line and is frozen here:
+See `spec/trace.md` for the trace record, the postures and the tiers. The receipt is the per-decision line and is frozen here. It carries ten fields, and the count is stated because it was miscounted as nine in two places until a port implemented it from the list rather than the number: `pipe`, `event`, `key`, `class`, `attribution`, `verdict`, `action`, `reason`, `outcome`, `at`.
 
 ```json
 { "pipe": "pipe-secret-scan", "event": "e1", "key": "k", "class": "serial",
@@ -169,7 +169,7 @@ A port is conforming when it can do these five things, and the conformance cases
 1. load a pack that conforms to packstruct v1, and refuse a manifest that does not, with the code the file names,
 2. return a decision in the vocabulary, and refuse one outside it,
 3. settle in the order in section 4, including the merge flush and the budget defer,
-4. write a receipt with the nine fields in section 6, and a trace with the `trace: 1` marker,
+4. write a receipt with the ten fields in section 6, and a trace with the `trace: 1` marker,
 5. refuse with the registered code, not a paraphrase of it.
 
 Each case is a JSON document with a `given`, a list of `events` and an `expect`. `test/conformance.test.mjs` runs every case against this engine, so the cases are a fact about the implementation rather than an aspiration about a future one.
