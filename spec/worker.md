@@ -73,6 +73,10 @@ A pack directory declares its child in `worker.json`, beside `pack.json`:
 
 `worker.json` is this engine's transport and not part of the pack manifest, so it is not in packstruct's schema: a port reads `pack.json` and ignores the wire. One consequence is worth naming rather than hiding. The pack gate requires `entry` to name an existing file, so a **shipped** foreign pack still needs a JavaScript entry today. The wire is for operator packs until that question is settled with packstruct.
 
+## Replay
+
+`replay` dispatches on `worker.json` the same way `run` does, so a trace recorded from a foreign pack replays through the same child. The determinism claim then covers the wire rather than only the in-process path, and `mode: 'simulate'` reaches the trace so the record says which it was.
+
 ## Not covered in `worker: 1`
 
 - **One process per run.** The wire has no pooling and no backpressure beyond the timeout. A long-lived worker that serves many pipes is a later version, and it needs a session id before it needs anything else.

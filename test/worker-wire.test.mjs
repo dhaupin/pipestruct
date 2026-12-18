@@ -175,3 +175,29 @@ test('a worker.json that is not a command refuses as bad_manifest', () => {
   assert.equal(result.status, 2);
   assert.match(result.stderr, /bad_manifest/);
 });
+
+test('a foreign pack replays a trace with the same decisions', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-foreign-'));
+  writeFileSync(join(dir, 'pack.json'), JSON.stringify({ name: 'wire-demo' }));
+  writeFileSync(join(dir, 'rules.json'), JSON.stringify(spec));
+  writeFileSync(join(dir, 'worker.json'), JSON.stringify({ command: ['python3', child], label: 'rules.json' }));
+
+  // The trace comes from an in-process run of the same pack, so a replay that
+  // agrees is a replay of the wire rather than of the file it just wrote.
+  const live = runPipe({
+    pack: packFromTable(spec),
+    events,
+    rendering: rendering(),
+    budget: createBudget(2),
+  });
+  const tracePath = join(dir, 'trace.json');
+  writeFileSync(tracePath, JSON.stringify(live.trace));
+
+  const result = spawnSync(process.execPath, [join(root, 'bin', 'cli.mjs'), 'replay', '--trace', tracePath, '--pack', dir], {
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.deterministic, true);
+  assert.equal(report.decisions, events.length);
+});

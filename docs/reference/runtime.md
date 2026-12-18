@@ -125,6 +125,8 @@ The receipt is the proof. `test/worker-wire.test.mjs` runs a Python decider thro
 
 One limit worth naming: the pack gate requires `entry` to name an existing file, so a *shipped* pack still needs a JavaScript entry. The wire is for operator packs until that question is settled with packstruct.
 
+`replay` reads the same file, so a trace recorded from a foreign pack replays through the same child and the determinism claim covers the wire.
+
 ## The honest limit
 
 This is a capability boundary, not a memory sandbox. The child is another Node process under the same user, so it can read what that user can read. What it cannot do is reach the frame's state, budget, trace or rendering, because none of those are in its process and none of them are in the protocol.

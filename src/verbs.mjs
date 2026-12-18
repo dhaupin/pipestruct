@@ -91,7 +91,11 @@ export const verbTable = {
 
   replay: async ({ tracePath, packDir }) => {
     const trace = fromJSON(JSON.parse(readFileSync(tracePath, 'utf8')));
-    const pack = await loadPack(packDir);
+    // A pack decided elsewhere replays the same way it runs: the child answers
+    // the recorded events and this engine settles them, so the determinism
+    // claim covers the wire rather than only the in-process path.
+    const foreign = existsSync(join(packDir, 'worker.json')) ? readWorkerSpec(packDir) : null;
+    const pack = foreign ? null : await loadPack(packDir);
     const renderings = createRenderings();
     const events = trace.entries
       .filter((entry) => entry.phase === 'plan')
@@ -102,15 +106,28 @@ export const verbTable = {
         seq: entry.seq ?? index,
         payload: null,
       }));
-    const result = runPipe({
-      pack,
-      events,
-      rendering: resolveRendering(renderings, 'virtual', { tier: trace.tier }),
-      budget: createBudget(trace.budget ?? 100),
-      tier: trace.tier,
-      // A replay is not a live run, and the record says which it was.
-      mode: 'simulate',
-    });
+    const rendering = resolveRendering(renderings, 'virtual', { tier: trace.tier });
+    const budget = createBudget(trace.budget ?? 100);
+    const result = foreign
+      ? runForeignWorker({
+        id: JSON.parse(readFileSync(join(packDir, 'pack.json'), 'utf8')).name,
+        command: foreign.command,
+        label: foreign.label,
+        events,
+        rendering,
+        budget,
+        tier: trace.tier,
+        mode: 'simulate',
+      })
+      : runPipe({
+        pack,
+        events,
+        rendering,
+        budget,
+        tier: trace.tier,
+        // A replay is not a live run, and the record says which it was.
+        mode: 'simulate',
+      });
     const replayed = result.trace.entries.filter((entry) => entry.phase === 'plan');
     const original = trace.entries.filter((entry) => entry.phase === 'plan');
     const same = replayed.length === original.length &&
