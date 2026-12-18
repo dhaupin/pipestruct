@@ -1,6 +1,6 @@
 ---
 title: "A run, end to end"
-description: "One shipped pack, four events, and the receipts it produced. Not a markdown format and not a family product: a write coalescer in front of a forge, with the numbers a run actually printed."
+description: "One shipped pack, four events, and the receipts it produced. Not a document format and not a demo of one: a write coalescer in front of a forge, with the numbers a run actually printed."
 author: "Creadev.org"
 lang: "en"
 date: 2026-12-17

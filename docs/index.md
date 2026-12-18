@@ -22,5 +22,5 @@ The release ladder: 0.9.x is manual npm; 1.0.0 flips OIDC trusted publishing (pu
 
 <div class="crosslinks">
 <p><strong>More in these docs:</strong>
-<a href="{{ '/search/' | relative_url }}">search</a></p>
+<a href="{{ '/search' | relative_url }}">search</a></p>
 </div>
