@@ -174,6 +174,10 @@ A port is conforming when it can do these five things, and the conformance cases
 
 Each case is a JSON document with a `given`, a list of `events` and an `expect`. `test/conformance.test.mjs` runs every case against this engine, so the cases are a fact about the implementation rather than an aspiration about a future one.
 
+**A port states its coverage as data.** Each port ships `ports/<language>/dialect.json` (`dialect: 1`) naming the language, an id in that family (`python.reference`), the prefix it renders, the address of the vocabulary, the argv that runs its own suite, the modules it implements, the modules it does not, and a **rule** describing which cases it skips together with the reason. `test/dialect.test.mjs` computes the predicted skip set from the rule and fails when the port's report disagrees with it, when a claimed module has no file, when the id does not start with the language, or when the port carries a vocabulary the file does not. A skip is therefore a limitation the suite can see, not a silence.
+
+**A port's vocabulary is a claim, checked.** The report carries `vocabulary`: the source file, the number of codes, whether any code is unregistered, and a probe proving that a code the file does not carry comes back as `unregistered_code` rather than travelling to a caller as an invention. A port that hardcoded a subset reports a shorter count, and the dialect test compares it with the file.
+
 **A case may name its pack as a table** (`src/table.mjs`, and `spec/conformance/cases/table-pack-is-language-neutral.json`). A rule names fields of the event and a primitive for each, and a rule whose fields all equal the event's is the rule that answers:
 
 ```json

@@ -8,7 +8,7 @@ import os
 
 from .harness import run_pipe
 from .levers import create_budget
-from .refusals import Refusal
+from .refusals import Refusal, vocabulary
 from .renderings import create_renderings, resolve_rendering
 from .table import pack_from_table
 
@@ -72,5 +72,7 @@ def run_all(case_dir):
     passed = [item for item in results if item.get("passed")]
     skipped = [item for item in results if "skipped" in item]
     failed = [item for item in results if "failed" in item]
+    claimed = vocabulary()
     return {"ran": len(results), "passed": len(passed), "skipped": skipped, "failed": failed,
-            "ok": not failed}
+            "vocabulary": claimed,
+            "ok": not failed and claimed["rejects_unregistered"] and not claimed["invented"]}

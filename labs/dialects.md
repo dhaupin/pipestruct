@@ -87,6 +87,16 @@ If that is what "other languages" means, the work is a `worker: 1` wire (request
 3. **Do** write the module map into `ports/README.md` and cite it from SPEC section 9.
 4. **Then** decide whether "other languages" means ports or foreign packs. If it means foreign packs, build the `worker: 1` wire and a Python decider; the port is already enough to prove the contract.
 
+## What was decided
+
+Both were adopted, and the third language is planned for rather than waited for:
+
+- **A dialect manifest per port**, `dialect: 1`, checked by `test/dialect.test.mjs`. A skip is a rule plus a reason, the predicted set is computed from the rule, and the port's own report has to agree. A claimed module must exist as a file. The id must start with the language so ports group without a lookup table.
+- **A checked vocabulary.** `conformance` now reports a `vocabulary` block, and the probe proves an unregistered code comes back as `unregistered_code` instead of travelling as an invention. A port that hardcoded a subset reports a shorter count and the test compares it with the file.
+- **The layer vocabulary stays with the layers.** `packs`, `adapters`, `connectors`, `srv` and `services` remain privilege tiers. `ports/` gets no such words.
+
+The order is: a third port next (PHP is the likely one, and the manifest is what makes it a checklist instead of an archaeology exercise), then foreign packs behind a `worker: 1` wire if the need arrives first.
+
 ## The open question
 
 A dialect manifest describes coverage of the *cases*. It does not describe the engine's **vocabulary**: a port could pass every case and still invent a refusal code the file does not carry, because the cases do not enumerate all 69. The cheapest closure is a case that asserts the port's code list equals `spec/refusals.json`, which the Python port can already do by reading the file. That is the next case to write, whichever way the ports question lands.

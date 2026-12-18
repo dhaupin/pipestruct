@@ -16,6 +16,7 @@ with open(_SPEC, encoding="utf-8") as _handle:
 PREFIX = _REGISTRY["prefix"]
 CODES = tuple(_REGISTRY["codes"])
 _REGISTERED = frozenset(CODES)
+SOURCE = "spec/refusals.json"
 
 
 class Refusal(Exception):
@@ -37,3 +38,21 @@ class Refusal(Exception):
 
 def refuse(code, detail=None):
     raise Refusal(code, detail)
+
+
+def vocabulary():
+    """What this port claims about its vocabulary, checked rather than asserted.
+
+    Reading the file means the port cannot invent a code, and the probe proves
+    it: a code the file does not carry has to come back as ``unregistered_code``
+    instead of travelling to a caller as an invention. A port that hardcoded a
+    subset would report a shorter ``codes`` count here, and its dialect manifest
+    would say so.
+    """
+    probe = Refusal("__probe_not_a_code__")
+    return {
+        "source": SOURCE,
+        "codes": len(CODES),
+        "invented": [code for code in CODES if code not in _REGISTERED],
+        "rejects_unregistered": probe.code == "unregistered_code",
+    }

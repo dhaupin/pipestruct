@@ -40,6 +40,8 @@
 ## The port
 - `ports/python/` is a second implementation held to receipt parity by `test/port.test.mjs`. It runs only table packs (`spec/conformance/cases/*.json` whose `given.pack` is an object), and it reports module-pack cases as skipped. If you add a case, add it as a table or the port will fall behind and the parity test will say so.
 - A fact a port needs belongs in `spec/SPEC.md`, not only in `src/`. Porting found two: the frame's reason strings, now section 4, and the merge flush order.
+- A port declares its coverage in `ports/<language>/dialect.json` (`dialect: 1`): language, id in that family, prefix, the vocabulary address, the argv that runs its own suite, the modules it implements and does not, and the skip as a **rule** with a reason. `test/dialect.test.mjs` computes the predicted skip set from that rule and fails when the port's report disagrees.
+- The port is not a layer. `packs`, `adapters`, `connectors`, `srv` and `services` are privilege tiers inside one engine; a port is a peer implementation with its own of each. `labs/dialects.md` records the argument, and `ports/README.md` carries the reading order a new language follows.
 
 ## Durability
 - A count in memory is refunded by every restart. Quota lives in `src/ledger.mjs` (`--ledger <file>` on `run`), and it fails closed: an unreadable ledger refuses rather than starting at zero. The label is durable too: a traveler document (`src/traveler.mjs`, `--traveler <file>`) carries the registry inside it, so the same file makes the same tenant. Revocation is still local to a process.

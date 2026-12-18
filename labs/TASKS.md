@@ -239,7 +239,7 @@ The correction: the family is a working model, not the product. The shipped surf
 - [x] A registry is a document, and `load` goes through the same checks as declaring by hand, so a shipped registry cannot arrive with a wildcard grant or a grant on an object that does not exist.
 - [x] The publish gate validates every shipped manifest against `pack/1`.
 - [ ] A registry document format with a version and a signature, so a registry can travel between machines. That is the same open question as the traveler, and it is now asked twice, which usually means it is the next thing.
-- [ ] A second worked example that is not a markdown format, so the docs cannot drift back into describing one consumer.
+- [x] A second worked example that is not a markdown format, so the docs cannot drift back into describing one consumer. Done: `docs/reference/worked-example.md`, four events and the receipts a run actually printed.
 
 ## P13 - packs are the on-ramp, and packs are a hooks beast
 
@@ -272,8 +272,11 @@ Two claims, one mechanism. The core imports no layer, so it can be released on i
 - [x] `runWorker`: registry-gated process init, role and rules declared by the parent and checked by the child, events only, contract enforced at the boundary, timeout and kill.
 - [x] `docs/reference/runtime.md`: the table of who owns each step, and the honest limit, being a capability boundary rather than a memory sandbox.
 - [ ] The same boundary for adapters, connectors and services, so every layer has an out-of-process mode rather than only packs.
-- [ ] A `pypi` and a `crates` port that share the refusal codes, with a conformance suite in `spec/` so "the same contract" is checkable rather than aspirational.
-  Unblocked by `spec/SPEC.md` and the conformance cases, and by `packFromTable` (below): a case can now name its pack as data, so a port does not have to reproduce this engine's JavaScript packs to run the same file. The port itself is not started.
+- [x] A `pypi` port that shares the refusal codes, with a conformance suite in `spec/` so "the same contract" is checkable rather than aspirational.
+  Done: `ports/python/` runs 7 cases and skips 6 (the module packs) with the skip list derived from the case directory, and `test/port.test.mjs` compares receipts field for field. The port found two facts that only existed in JavaScript: the frame's own reason strings and the merge-flush order, both now in SPEC section 4.
+- [x] A dialect manifest per port (`ports/<language>/dialect.json`, `dialect: 1`), so coverage is a claim the suite can fail on rather than prose. A skip is a rule plus a reason, the predicted set is computed from the rule, and `test/dialect.test.mjs` fails when the port's report disagrees, when a claimed module has no file, or when the id does not start with the language.
+- [x] A checked vocabulary: the conformance report carries `vocabulary`, including a probe that proves an unregistered code comes back as `unregistered_code` rather than travelling to a caller as an invention.
+- [ ] A `crates` port, or the `worker: 1` wire for foreign packs, whichever need arrives first. `labs/dialects.md` argues the two are different products: a port reimplements the engine and is proven by parity, a foreign pack keeps its language behind the worker boundary and needs a typed wire contract.
 - [ ] A per-pack choice in the manifest, `isolation: inline | process`, so the operator's decision lives where the pack is declared.
 
 ## P16 - a quota that survives the restart, and a case a port can run
