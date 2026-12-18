@@ -59,6 +59,12 @@ Three rules keep it failing closed:
 - A revoked document refuses at load with `pipestruct_revoked`, before anything decides. Revocation that arrives after the spend is revocation that arrived too late.
 - `saveTraveler` writes a temp file and renames it, so a crash mid-write leaves the previous document rather than a truncated one that would read as corrupt on the next start.
 
+Loading once is a label, not a control: a process that runs for an hour would keep the authority it read at the start. `watchTraveler({ traveler, path })` returns a guard that `run` passes to the frame, which calls it before every decision. The guard stats the document and parses it only when the file changed, so the cost is a stat per event and a read per edit.
+
+The guard fails closed in the direction that matters. A document that says `revoked` stops the run. A document that **takes a permission away** stops the run too, with `pipestruct_not_granted`, rather than being ignored: authority already handed to a handle cannot be taken back out of it, so continuing on a grant the file no longer carries would be the one dishonest option. A document that renames the traveler is refused as `pipestruct_revoked`, because a process cannot become a different tenant mid-run.
+
+The honest limit: the guard checks on an interval (one second by default), so a document edited just after a check holds for up to that interval. Revocation is bounded, not instant, and the bound is a number you can read.
+
 ## The layer caps the group
 
 A group can grant anything the vocabulary allows. A traveler can only hold what its layer may hold, and a group that grants beyond the layer is refused rather than trimmed, because trimming leaves the group author believing in a permission that does not exist.

@@ -35,6 +35,7 @@ export function runPipe({
   decider = null,
   mode = 'live',
   pace = null,
+  guard = null,
 }) {
   // Under a fabric, nothing runs without a traveler, and the traveler must be
   // allowed to decide on this pipe. Outside a fabric the frame runs unmanaged,
@@ -67,6 +68,9 @@ export function runPipe({
 
   try {
   for (const raw of events) {
+    // A guard is how a document takes authority back mid-run. It runs before
+    // the decision, so a revoked traveler cannot decide one more event.
+    if (guard) guard();
     const event = normalize(raw);
     runPackHooks(pack, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
     runHook(hooks, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
@@ -128,6 +132,7 @@ export function runPipe({
   // Flush the merges. Coalescing keeps the last write per key; squashing
   // folds the whole group into one operation with an identical effect.
   for (const [key, slot] of pending) {
+    if (guard) guard();
     const merged =
       slot.mode === 'squash'
         ? squash(slot.events).merged[0]

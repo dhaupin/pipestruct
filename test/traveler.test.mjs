@@ -7,8 +7,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createFabric } from '../src/fabric.mjs';
+import { decision } from '../src/contract.mjs';
+import { runPipe } from '../src/harness.mjs';
+import { createBudget } from '../src/levers.mjs';
+import { createRenderings, resolveRendering } from '../src/renderings.mjs';
 import { PipeRefusal } from '../src/refusals.mjs';
-import { initTraveler, loadTraveler, loadTravelerDocument, saveTraveler, travelerDocument } from '../src/traveler.mjs';
+import { initTraveler, loadTraveler, loadTravelerDocument, saveTraveler, travelerDocument, watchTraveler } from '../src/traveler.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const cli = join(root, 'bin', 'cli.mjs');
@@ -132,4 +136,68 @@ test('a traveler without the pipe in its reach is refused at run time', () => {
 test('the fabric refuses a traveler whose group is missing from the registry', () => {
   const fabric = createFabric().load({ document: registry });
   assert.throws(() => fabric.init({ id: 'tenant-b', layer: 'packs', groups: ['tenant-z'] }), code('unknown_group'));
+});
+
+const events = [
+  { id: 'e1', key: 'a', class: 'coalescible', seq: 0, payload: { v: 1 } },
+  { id: 'e2', key: 'b', class: 'coalescible', seq: 1, payload: { v: 2 } },
+];
+
+const runUnder = (path, mutateAfterFirst) => {
+  const { fabric, traveler } = loadTraveler(path);
+  let decisions = 0;
+  const pack = {
+    id: 'pipe-write-coalesce',
+    decide: () => {
+      decisions += 1;
+      if (decisions === 1) mutateAfterFirst();
+      return decision({ verdict: 'HELD', action: 'forward', reason: 'clean' });
+    },
+  };
+  const attempt = () => runPipe({
+    pack,
+    events,
+    rendering: resolveRendering(createRenderings(), 'virtual', {}),
+    budget: createBudget(10),
+    fabric,
+    traveler,
+    guard: watchTraveler({ traveler, path, intervalMs: 0 }),
+  });
+  return { attempt, decisions: () => decisions };
+};
+
+test('a document revoked mid-run stops the next decision, not the next restart', () => {
+  const { path } = scratch(document());
+  const run = runUnder(path, () => writeFileSync(path, JSON.stringify(document({ revoked: true }), null, 2)));
+  assert.throws(run.attempt, code('revoked'));
+  assert.equal(run.decisions(), 1, 'the second event must not reach the pack');
+});
+
+test('a document that takes a permission away stops the run instead of being ignored', () => {
+  const { path } = scratch(document());
+  const narrowed = document({
+    registry: {
+      objects: [{ kind: 'pipe', id: 'pipe-write-coalesce' }],
+      groups: [{ id: 'tenant-a', permissions: [], objects: ['pipe:pipe-write-coalesce'] }],
+    },
+  });
+  const run = runUnder(path, () => writeFileSync(path, JSON.stringify(narrowed, null, 2)));
+  assert.throws(run.attempt, code('not_granted'));
+  assert.equal(run.decisions(), 1);
+});
+
+test('a document that renames the traveler cannot be adopted mid-run', () => {
+  const { path } = scratch(document());
+  const run = runUnder(path, () => writeFileSync(path, JSON.stringify(document({ id: 'tenant-b' }), null, 2)));
+  assert.throws(run.attempt, code('revoked'));
+  assert.equal(run.decisions(), 1);
+});
+
+test('an unchanged document costs nothing and lets the run finish', () => {
+  const { path } = scratch(document());
+  const run = runUnder(path, () => {});
+  const result = run.attempt();
+  assert.equal(run.decisions(), 2);
+  assert.equal(result.receipts.length, 2);
+  assert.ok(result.receipts.every((item) => item.attribution.consumer === 'tenant-a'));
 });

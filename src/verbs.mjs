@@ -11,7 +11,7 @@ import { loadPack, loadPacks } from './packs.mjs';
 import { createRegistry } from './registry.mjs';
 import { createBudget } from './levers.mjs';
 import { createFileLedger, createLedgerBudget } from './ledger.mjs';
-import { loadTraveler } from './traveler.mjs';
+import { loadTraveler, watchTraveler } from './traveler.mjs';
 import { createRenderings, resolveRendering } from './renderings.mjs';
 import { runPipe } from './harness.mjs';
 import { CODES, PREFIX } from './refusals.mjs';
@@ -51,12 +51,14 @@ export const verbTable = {
     // A traveler document is how a receipt names a tenant across a restart.
     // Without one the pipe is the consumer, which is the CLI's own case.
     const { fabric, traveler } = travelerPath ? loadTraveler(travelerPath) : { fabric: null, traveler: null };
+    const guard = traveler ? watchTraveler({ traveler, path: travelerPath }) : null;
     const result = runPipe({
       pack,
       events,
       rendering: resolved,
       fabric,
       traveler,
+      guard,
       // A named ledger makes the quota outlive the process. Without one the
       // budget is this run's alone, which is the right default for a test.
       budget: ledger

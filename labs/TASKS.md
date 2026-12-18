@@ -287,5 +287,6 @@ Two gaps, both found by asking what a second process or a second implementation 
 - [x] The port: `ports/python/` runs every table case, and `test/port.test.mjs` holds it to receipt parity with this engine. The cases it cannot run name a JavaScript pack, and it reports those as skipped rather than passing them.
 - [x] `src/traveler.mjs`: a traveler document (`traveler: 1`) with the registry inside it, so a receipt names the same tenant in the next process. A revoked document refuses at load.
 - [x] `docs/reference/worked-example.md`: a real run of `pipe-write-coalesce`, so the worked example is not a markdown format.
-- [ ] Revocation that reaches a running process: `stop(id)` is local, so a long-lived process keeps a handle a document cannot take back.
+- [x] Revocation that reaches a running process: `watchTraveler` guards every decision against the document, so a revoked or narrowed document stops the run at the next event. Bounded by the guard's interval, which is stated rather than implied.
+- [ ] `stop(id)` that reaches other processes: a local stop does not edit the document, so a second process keeps its handle until the file says so.
 - [ ] The port's second half: mashes, hooks, the worker boundary and the fabric. The contract travels; the product does not yet.

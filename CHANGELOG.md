@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **Revocation that reaches a running process.** `watchTraveler({ traveler, path })` returns a guard that the frame calls before every decision. It re-reads the traveler document when the file changed and refuses `pipestruct_revoked` when it says revoked, `pipestruct_not_granted` when it takes a permission away, and `pipestruct_revoked` when it renames the traveler. The run stops at the next decision rather than at the next restart, and the interval is the honest bound.
 - `spec/SPEC.md`: the pipe profile contract, version 1. Every normative row cites the engine that holds it, so the spec tags what the code does rather than what it intends. It is the authoritative module-shape contract for the `pipe` profile that packstruct SPEC section 3 declares, which is what unblocks a pypi or a crates port.
 - `spec/trace.md`: the trace record, the three postures and the four tiers, with the rule that a tier never widens silently and the limit that an audit is evidence about decisions and not proof about effects.
 - `spec/conformance/cases/` and `test/conformance.test.mjs`: the spec as executable cases, run against this engine. The first run found a hole: a decider returning a raw object bypassed the vocabulary, so `unknown_verdict` was never thrown in process. It is now checked at the boundary every decider crosses.

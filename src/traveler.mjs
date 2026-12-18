@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 
 import { createFabric } from './fabric.mjs';
 import { refuse } from './refusals.mjs';
@@ -73,4 +73,53 @@ export function initTraveler(document) {
 
 export function loadTraveler(path) {
   return initTraveler(loadTravelerDocument(path));
+}
+
+// A document that is loaded once is a label, not a control: a process that
+// runs for an hour keeps the authority it read at the start, and revocation
+// waits for the next restart. A guard re-reads the document and refuses when
+// it stops agreeing with the handle in hand.
+//
+// The check is bounded rather than continuous, and it fails closed. Authority
+// that the document took away cannot be taken out of a handle already handed
+// out, so the run stops instead of continuing on a grant the file no longer
+// carries. That is the only direction that is honest.
+export function watchTraveler({ traveler, path, intervalMs = 1000, clock = () => Date.now() }) {
+  let checkedAt = 0;
+  let stamp = null;
+
+  return function revalidate() {
+    const now = clock();
+    if (now - checkedAt < intervalMs) return;
+    checkedAt = now;
+
+    let next;
+    try {
+      const stat = statSync(path);
+      next = `${stat.mtimeMs}:${stat.size}`;
+    } catch {
+      refuse('traveler_missing', path);
+    }
+    // The file is only parsed when it changed, so the cost of a guard is a
+    // stat per event and a read per edit.
+    if (next === stamp) return;
+    stamp = next;
+
+    const document = loadTravelerDocument(path);
+    if (document.id !== traveler.id || document.layer !== traveler.layer) {
+      refuse('revoked', `${path}: the document now names ${document.id} in ${document.layer}`);
+    }
+
+    const reloaded = initTraveler(document).traveler;
+    for (const permission of traveler.permissions) {
+      if (!reloaded.permissions.includes(permission)) {
+        refuse('not_granted', `${traveler.id} no longer holds ${permission}`);
+      }
+    }
+    for (const objectKey of traveler.objects) {
+      if (!reloaded.objects.includes(objectKey)) {
+        refuse('not_granted', `${traveler.id} no longer reaches ${objectKey}`);
+      }
+    }
+  };
 }
