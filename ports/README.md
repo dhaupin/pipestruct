@@ -17,7 +17,7 @@ The engine is written so that each module has one job, and the port follows the 
 | `src/renderings.mjs` | virtual, file, srv; http and forge refuse without a transport | `pipestruct/renderings.py` | `src/renderings.php` |
 | `src/trace.mjs` | `trace: 1`, plan before effect | `pipestruct/trace.py` | `src/trace.php` |
 | `src/harness.mjs` | the settle order | `pipestruct/harness.py` | `src/harness.php` |
-| `src/ledger.mjs` | the durable budget, in the same file format | `pipestruct/ledger.py` | not yet |
+| `src/ledger.mjs` | the durable budget, in the same file format | `pipestruct/ledger.py` | `src/ledger.php` (schema 2, keyed by subject) |
 
 Nothing in that table is a layer. It is a reading order.
 
@@ -28,7 +28,9 @@ Nothing in that table is a layer. It is a reading order.
 | `python.reference` | Python 3 | `python3 -m pipestruct conformance` | the reference port: the whole contract, a CLI, and a worker child (`pipestruct/worker.py`) |
 | `php.reference` | PHP 8 | `php bin/conformance.php` | the embedding port: `require_once()` and no autoloader, so a WordPress plugin on shared hosting can use it |
 
-The PHP port targets PHP 8 with no extensions beyond `json`, no autoloader, and no long-lived process, because the case it exists for is a request-scoped throttle inside somebody else's shared hosting. It does not port the ledger, the mash, the hooks, the worker boundary or the fabric yet, and its `dialect.json` says so.
+The PHP port targets PHP 8 with no extensions beyond `json`, no autoloader, and no long-lived process, because the case it exists for is a request-scoped throttle inside somebody else's shared hosting. It does not port the mash, the hooks, the worker boundary or the fabric yet, and its `dialect.json` says so.
+
+Its ledger is schema 2: the engine's is a single counter, this one is keyed by subject and claim, so each refuses the other's file rather than reinterpreting it. `ports/php/examples/throttle.php` is the working model of the request lifecycle built on it — `before` decides, `during` acts, `after` observes — and `labs/throttle.md` is why it has that shape.
 
 ## What a port must get right
 

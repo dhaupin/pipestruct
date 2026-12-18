@@ -8,7 +8,8 @@
 ## Where we are
 Read this before touching anything, then `labs/TASKS.md` for the full history.
 - **Done and gated:** the nine stages (`ci|publish|request` x `before|during|after`, `src/stages.mjs`), the durable budget (`--ledger`) and the durable traveler (`--traveler`) with a guard that revokes mid-run, the second implementation (`ports/python/`) held to receipt parity, the dialect manifest (`ports/python/dialect.json`), and the docs build (the docs workflow was red on `bigdecimal` and 25 dead nav links; it is green now).
-- **Next, in order:** the request lifecycle in the PHP port (the durable ledger, so a per-request throttle counts across requests), then a shipped foreign pack once packstruct settles whether `entry` is still required.
+- **Next, in order:** a shipped foreign pack once packstruct settles whether `entry` is still required, then a third port only if a need arrives.
+- **Also done:** the PHP request lifecycle: `ports/php/src/ledger.php` (schema 2, keyed by subject and claim, a separate lock file so the document can be renamed) and `ports/php/examples/throttle.php` (`before` decides, `during` acts, `after` observes). `labs/throttle.md` records why the shape is leading-edge, why `defer` is absent, and what the gate does not protect.
 - **Also done:** a second port in PHP (`ports/php/`, `php.reference`), held to the same seven cases, the same vocabulary and receipt parity by `test/dialect.test.mjs`. It is the embedding port: PHP 8, `require_once()`, no autoloader, no daemon, because the case behind it is a request-scoped throttle inside shared hosting.
 - **Also done:** the `worker: 1` wire (`spec/worker.md`) with `worker.json` in a pack directory, so `pipestruct run --pack <dir>` decides in another language and the receipts are identical; `ports/python/pipestruct/worker.py` is the second child.
 - **Not doing, with the reason recorded:** a `src/` to `lib/` rename (see Settled calls).
