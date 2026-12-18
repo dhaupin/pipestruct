@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { scanSurface } from './surface.mjs';
 
 const SEMVER = /^\d+\.\d+\.\d+/;
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -68,7 +69,14 @@ export function lintPacks(root) {
     if (problems.length) {
       refusals.push({ code: 'pipestruct_bad_manifest', detail: `${name}: ${problems.join('; ')}` });
     } else {
-      verdicts.push({ pack: manifest.name, verdict: 'HELD' });
+      // A manifest can be perfect and the module can still reach for the host.
+      // The surface is part of the manifest's promise, so lint reads it here
+      // rather than waiting for the first run to import something it should not.
+      const surface = scanSurface(join(dir, manifest.entry));
+      for (const finding of surface.findings) {
+        refusals.push({ code: `pipestruct_${finding.code}`, detail: `${name}: ${finding.detail}` });
+      }
+      if (surface.ok) verdicts.push({ pack: manifest.name, verdict: 'HELD' });
     }
   }
 

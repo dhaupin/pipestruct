@@ -8,6 +8,7 @@ import { PERMISSION } from './fabric.mjs';
 import { runPipe } from './harness.mjs';
 import { LAYER } from './layers.mjs';
 import { refuse } from './refusals.mjs';
+import { assertSurface } from './surface.mjs';
 
 const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
 
@@ -40,6 +41,13 @@ export function runWorker({
   const name = manifest.name;
   const entry = join(packDir, manifest.entry ?? 'index.js');
   if (!existsSync(entry)) refuse('missing_entry', `${name}: ${manifest.entry}`);
+
+  // The surface is read here, in the parent, before the child is spawned: the
+  // child's job is to import one pack and answer, so it is the parent that
+  // decides whether that import may happen at all. A foreign worker is not
+  // scanned, because a process that is not Node is bounded by the wire rather
+  // than by a rule about imports.
+  assertSurface(entry, { name });
 
   if (fabric) {
     if (!traveler) refuse('unknown_traveler', `pipe ${name} needs a traveler`);

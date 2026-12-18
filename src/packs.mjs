@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { refuse } from './refusals.mjs';
+import { assertSurface } from './surface.mjs';
 
 // Loading a pack is manifest first, entry second, and the entry must exist.
 // A pack that cannot be loaded is a refusal, never an empty result.
@@ -12,6 +13,11 @@ export async function loadPack(dir) {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   const entryPath = join(dir, manifest.entry ?? 'index.js');
   if (!existsSync(entryPath)) refuse('missing_entry', `${manifest.name}: ${manifest.entry}`);
+
+  // The surface is checked before the module is imported, because importing it
+  // is what runs it. A pack that reaches for the host or for the frame's
+  // authority is refused while it is still text.
+  assertSurface(entryPath, { name: manifest.name });
 
   const module = await import(pathToFileURL(entryPath).href);
   const pack = module.default;

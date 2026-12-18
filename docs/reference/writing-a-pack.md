@@ -42,7 +42,7 @@ The manifest is checked against a schema the operator loads, not one the pack br
 ## The pipe
 
 ```js
-import { ACTION, VERDICT, decision } from 'pipestruct';
+import { ACTION, VERDICT, decision } from 'pipestruct/contract';
 
 export default {
   id: 'pipe-your-idea',
@@ -58,6 +58,24 @@ export default {
 ```
 
 `decide` returns one of four verdicts and one of five actions. It is pure: no socket, no clock, no file, and the state it gets is the map the harness passes in.
+
+## What a pack may import
+
+Two modules, and the check is a gate rather than a convention:
+
+```js
+import { decision } from 'pipestruct/contract';   // the verdict and action vocabulary
+import { refuse } from 'pipestruct/refusals';      // the refusal vocabulary
+```
+
+Everything else is refused with `layer_capability`, before the module is imported, so a pack that reaches for the host never runs:
+
+- `node:*` builtins, and any dependency the frame did not audit,
+- any module in `src/` other than those two, including the package root, because the root entry is the frame and importing it makes every gate optional,
+- a computed `import(name)`, which cannot be read at all,
+- the globals that reach past the frame: `process`, `globalThis`, `eval`, `new Function`, `fetch`, `XMLHttpRequest`, `WebSocket`, `createRequire`.
+
+A dial goes through a rendering, never around one. A local helper is followed, so moving an import one file away does not hide it. `spec/pack-surface.md` is the contract, and `pipestruct lint` reports a pack that breaks it rather than waiting for the first run to import something it should not.
 
 ## Packs carry hooks
 
