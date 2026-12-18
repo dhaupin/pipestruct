@@ -273,5 +273,16 @@ Two claims, one mechanism. The core imports no layer, so it can be released on i
 - [x] `docs/reference/runtime.md`: the table of who owns each step, and the honest limit, being a capability boundary rather than a memory sandbox.
 - [ ] The same boundary for adapters, connectors and services, so every layer has an out-of-process mode rather than only packs.
 - [ ] A `pypi` and a `crates` port that share the refusal codes, with a conformance suite in `spec/` so "the same contract" is checkable rather than aspirational.
-  Unblocked by `spec/SPEC.md` and the conformance cases. Not started.
+  Unblocked by `spec/SPEC.md` and the conformance cases, and by `packFromTable` (below): a case can now name its pack as data, so a port does not have to reproduce this engine's JavaScript packs to run the same file. The port itself is not started.
 - [ ] A per-pack choice in the manifest, `isolation: inline | process`, so the operator's decision lives where the pack is declared.
+
+## P16 - a quota that survives the restart, and a case a port can run
+
+Two gaps, both found by asking what a second process or a second implementation would actually see.
+
+- [x] `src/ledger.mjs`: `createFileLedger` and `createLedgerBudget`. The budget was a closure over a number, so a restart refunded the whole quota and crashing was the cheapest way to buy calls. A ledger that cannot be read refuses as `ledger_corrupt` instead of starting at zero, a spend is written before it is counted (`ledger_unwritable`), and the write is a temp file and a rename so a crash mid-write leaves the previous count.
+- [x] `pipestruct run --ledger <file>`, and a test that spends the quota in one process and finds it gone in the next. The traveler label is still per-process; the spend is not, and the SPEC's gap table now says exactly that.
+- [x] `src/table.mjs`: `packFromTable`, so a conformance case can name its pack as data. A case that names a JavaScript module can only be run by an engine that imports JavaScript, which made the suite a test of this implementation rather than of the contract. Matching is equality on primitives, a rule carries exactly one of `then` or `refuse`, and an unmatched event answers `HELD`/`forward` with `no rule matched`.
+- [x] `spec/conformance/cases/table-pack-is-language-neutral.json` pins the merge flush order the other cases left implicit: four events, six receipts, and the two coalesced forwards arrive last.
+- [ ] The port itself, which is now the only thing between the cases and a second implementation.
+- [ ] A durable traveler: a label that outlives the process, so a receipt can name a tenant and not only a spend. That is the same open question as the registry document, asked a third time.
