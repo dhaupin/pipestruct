@@ -17,6 +17,8 @@ A pipe is extended through five layers. Three are required, because a frame with
 
 This is the security model of the extension surface. There is no sandbox and no capability token. The blast radius is the folder.
 
+The extension surface is a filesystem surface, not a network one. `srv/http` serves `/healthz` and `/pipe/<id>` and nothing else, so a pack reaches the outside world only through a connector the operator granted. A frame that also served the packs tree would be publishing the registry as a side effect of serving traffic, and the tier claim would stop meaning anything.
+
 ## The five layers
 
 | layer | required | dials | holds state | schedules | what it is |
