@@ -15,6 +15,10 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y php-cli
       - run: npm install --no-fund --no-audit
       - run: npm test
+      # A week of five-hour blocks against the gate. The soak is deterministic
+      # (seeded burst, virtual clock, no network), so a red run is reproducible
+      # from the seed it prints, and it costs a few seconds rather than a week.
+      - run: npm run soak
       - name: lint the repo's own conformance fixtures + shipped packs through the CLI
         run: |
           node bin/cli.mjs lint test/fixtures/good/packs

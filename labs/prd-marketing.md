@@ -81,3 +81,32 @@ Rule: a lane's copy may only point downstream. Nothing on the hobbyist surface m
 - "Clay with teeth" is the structural line and may only appear next to the file and the test that prove it.
 - Three lanes, three proofs, no shared hero copy. A single hero that serves all three serves none.
 - No lane claims a capability the tests do not exercise, including the enterprise lane: per-subject budgets are a plan, not a shipped feature, until the budget-subject increment lands.
+
+## 7. Choose your own adventure (the honest section)
+
+Pipestruct is dual-use and the PRD will not pretend otherwise. The same engine that keeps a fleet inside a forge's limits can be pointed at the limits instead of at the work: hold the budget at the ceiling, retry on the forge's own `retry-after`, spread across tokens, and a client can be a nuisance with unusually good manners. We cannot prevent that, and a README that claims to would be lying to the reader and to ourselves.
+
+What we can do is be specific about which side of the line the tool is on, and make the honest reading the easiest one to find.
+
+**Where we stand.** We are white hat. Our work introduces its own gates - the classifier, the budget, the deferral, the refusal - and puts them in front of the forge's gates rather than through them. "Bypass" in our vocabulary means an internal seam (an injector, a shim, a proxy hop), never a forge's limit or a customer's consent. A project that removes the forge's limits is not this project with different settings; it is a different project.
+
+**What the code does about it.** Three things, and they are testable rather than aspirational:
+
+1. `backoffFromHeaders` reads the forge's `retry-after` and defers for exactly that long. It never shortens the wait and never retries early. A `403` becomes time, not a workaround.
+2. A plan refuses to merge two writes without a named identity, so the engine's speed never comes from quietly dropping someone's work.
+3. The default when the classifier cannot decide is the safe one: serial, one call at a time. Speed is what you opt into after the rules prove the write is replaceable.
+
+**The choose-your-own-adventure framing.** Every lane page ends with the same short block, in the lane's own voice, naming the two paths plainly:
+
+> This engine makes a client *respect* a limit: it counts what it spends, waits when told, and refuses when a write would be lost. If what you want is to *evade* a limit, this is the wrong tool, and we would rather you knew that before installing it than after. If you are building an agent that writes a lot, quickly, and you want it to stay a good citizen of every API it touches - that is the whole product.
+
+**Copy rules that follow from this:**
+
+- No lane may say "ban-proof", "unlimited", "bypass limits", or "never rate-limited". The engine's honest promise is the opposite: you will be limited, and you will handle it well.
+- The hobbyist lane may say "your agent stops getting 403s and starts getting work done". It may not say "never get 403s again".
+- The enterprise lane sells the audit trail (every call, its class, its key, its supersession) and the refusal log, because compliance is the buyer's real question and the honest answer is also the strongest one.
+- Where the tool is genuinely useful to a grey-hat reader, we say so once, in this section, rather than hinting at it in the funnels. A document that names the risk is harder to misread than one that omits it.
+
+**One sentence for the site footer, because it is true and it is short:**
+
+> Pipestruct is a good-citizen layer for API clients. It makes your agent count, wait, and refuse. It does not remove anyone's limits, including the ones that protect the services you depend on.
