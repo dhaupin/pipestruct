@@ -32,6 +32,10 @@ const header = (operation, name) => {
 
 export const stripeRest = createClassifier({
   id: 'stripe-rest',
+  subject: {
+    kind: 'account',
+    why: 'Stripe counts per account, so a key from another account is another budget',
+  },
   reads: ['GET'],
   declaredKey: (operation) => operation?.idempotencyKey ?? header(operation, 'idempotency-key'),
   rules: [

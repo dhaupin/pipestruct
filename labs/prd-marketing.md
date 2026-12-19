@@ -80,7 +80,7 @@ Rule: a lane's copy may only point downstream. Nothing on the hobbyist surface m
 - The hook is "it knows which of your writes are the same write", not a feature list.
 - "Clay with teeth" is the structural line and may only appear next to the file and the test that prove it.
 - Three lanes, three proofs, no shared hero copy. A single hero that serves all three serves none.
-- No lane claims a capability the tests do not exercise, including the enterprise lane: per-subject budgets are a plan, not a shipped feature, until the budget-subject increment lands.
+- No lane claims a capability the tests do not exercise. Per-subject budgets landed (`createSubjectBudgets`, `classifier.subject`, `test/subject-budget.test.mjs`, and three tokens through the week soak), so the enterprise lane may claim them - by naming the test, not by asserting the adjective.
 
 ## 7. Choose your own adventure (the honest section)
 

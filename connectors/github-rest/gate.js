@@ -132,16 +132,32 @@ function call({ id, event, from, at, key = event.key }) {
  *
  * @param {{calls: Array<object>}} plan
  * @param {(call: object) => Promise<{status?: number, headers?: object}>|{status?: number, headers?: object}} transport
- * @param {{at?: number, maxAgeMs?: number, backoff?: Function}} [options]
+ * @param {{at?: number, maxAgeMs?: number, backoff?: Function, budgets?: object, subject?: object}} [options]
  * @returns {Promise<{sent: Array<object>, deferred: Array<object>}>}
  */
-export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000, backoff = backoffFromHeaders } = {}) {
+export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000, backoff = backoffFromHeaders, budgets = null, subject = null } = {}) {
   if (!plan || !Array.isArray(plan.calls)) refuse('bad_event', 'sendPlan needs a plan with calls');
   if (typeof transport !== 'function') refuse('bad_event', 'sendPlan needs a transport');
+  // A budget without a subject is a number with no owner. The classifier names
+  // the kind; the caller supplies the credential, because only the caller holds
+  // it and a gate that derived a token from a payload would be logging secrets.
+  if (budgets && !subject) {
+    refuse('bad_event', 'a budget needs a subject: pass the credential or channel you are spending from');
+  }
 
   const sent = [];
   const deferred = [];
   for (const entry of plan.calls) {
+    // A full budget is a deferral, not a drop: the call still happens, in the
+    // next window, and the wait is the window the limit is counted over.
+    if (budgets && !budgets.spend(subject, 1)) {
+      const wait = Math.max(1, Math.ceil(budgets.windowMs / 1000));
+      deferred.push(deferEvent(
+        { ...entry, retryAfterSeconds: wait, reason: 'budget' },
+        { at, maxAgeMs: Math.max(maxAgeMs, wait * 1000) },
+      ));
+      continue;
+    }
     const response = await transport(entry);
     const wait = backoff(response ?? {}, Math.floor(at / 1000));
     if (wait === null) {

@@ -82,3 +82,47 @@ write, supply `declaredKey` and the engine will make artifacts retry-safe
 without merging them. `test/classify-core.test.mjs` is the shape of the test
 that proves a provider: one artifact, one replace, one declared write, and a
 route the rules do not recognise.
+
+## What a write spends from: the subject
+
+Classification answers *what* a write is. It does not answer *whose limit it spends*, and those are different questions. GitHub counts the primary limit per token; Slack counts per channel; Stripe counts per account; a public site counts per address. A gate holding one number for all of them is either unfair to the quiet client or generous to the loud one.
+
+So a provider may declare a **subject**: the kind of thing its service counts.
+
+```js
+export const githubRest = createClassifier({
+  id: 'github-rest',
+  subject: { kind: 'token', why: 'GitHub counts the primary limit per token' },
+  rules: [ /* ... */ ],
+});
+```
+
+`classifier.subject(operation)` returns `{ kind, value, why }`. The vocabulary is closed (`token`, `channel`, `account`, `address`, `session`), because a kind nobody counts per is not a budget. A provider may also read a *value* off the route when the route carries it:
+
+```js
+subject: {
+  kind: 'channel',
+  from: (operation) => operation.path.match(/^\/channels\/([A-Z0-9]+)/)?.[1] ?? null,
+}
+```
+
+A provider that declares nothing gets the safe reading: `{ kind: 'token', value: null }`, meaning *a per-credential limit, and the credential is the caller's*. That is the common case, and the wrong default (no budget at all) is the one that lets a fleet exhaust a shared quota.
+
+**The engine never derives a credential.** `value: null` is the engine saying "this is yours to supply", not a gap. A gate that read a token out of a payload would be a gate that logs secrets.
+
+The spending side is `createSubjectBudgets`:
+
+```js
+const budgets = createSubjectBudgets({ limit: 5000, windowMs: 3_600_000, maxSubjects: 64 });
+budgets.spend({ kind: 'token', value: 'ghp_...' });   // false means the row is full
+budgets.peek({ kind: 'token', value: 'ghp_...' });    // { spent, remaining, exhausted }
+budgets.reset({ kind: 'token', value: null });        // a new window for every row
+```
+
+Three teeth, and each one is a defect it prevents:
+
+- **A full row defers, it never drops.** `sendPlan(plan, transport, { budgets, subject })` turns a full budget into a deferral that waits exactly one window. `sent + deferred` always equals the calls in the plan.
+- **The table is capped.** A subject is a caller-supplied string, and an uncapped map keyed by caller-supplied strings is a memory leak with a rate-limit costume. Past the cap the gate refuses (`budget_exhausted`) rather than evicting a row, because forgetting a subject's spend is how a limit stops being a limit.
+- **A row needs a value to exist.** Spending against `{ kind: 'token', value: null }` is refused: a budget with no owner is a number, not a limit.
+
+`test/subject-budget.test.mjs` is the proof: a loud token cannot spend a quiet one's limit, two tokens through the same plan each spend from their own row, a full budget defers rather than drops, and the cap refuses instead of forgetting. `scripts/soak.mjs` runs three tokens through a week of five-hour windows and asserts every row resets at its boundary and never overspends.

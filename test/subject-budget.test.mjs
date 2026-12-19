@@ -1,0 +1,146 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createClassifier } from '../src/classify.mjs';
+import { SUBJECT, SUBJECTS, subjectKey, createSubjectBudgets } from '../src/budget.mjs';
+import { githubRest } from '../classifiers/github-rest.mjs';
+import { stripeRest } from '../classifiers/stripe.mjs';
+import { planWrites, sendPlan } from '../connectors/github-rest/gate.js';
+import { isRefusal } from '../src/refusals.mjs';
+
+const token = (value) => ({ kind: SUBJECT.TOKEN, value });
+
+test('the subject vocabulary is closed, because a kind nobody counts per is not a budget', () => {
+  assert.deepEqual([...SUBJECTS].sort(), ['account', 'address', 'channel', 'session', 'token']);
+  assert.throws(() => subjectKey({ kind: 'vibe', value: 'x' }), (error) => isRefusal(error) && error.code === 'bad_event');
+  assert.throws(() => subjectKey({ kind: 'token', value: '' }), (error) => isRefusal(error));
+});
+
+test('a subject without a value is the caller\'s to supply, and a key only exists once it is', () => {
+  assert.equal(subjectKey({ kind: 'token', value: null }), null);
+  assert.equal(subjectKey({ kind: 'token', value: 'ghp_1' }), 'token:ghp_1');
+  assert.equal(subjectKey({ kind: 'channel', value: 'C123' }), 'channel:C123');
+});
+
+test('GitHub counts per token and Stripe per account; a provider that names neither gets the credential default', () => {
+  assert.equal(githubRest.subject({ method: 'POST', path: '/repos/o/r/issues' }).kind, 'token');
+  assert.equal(stripeRest.subject({ method: 'POST', path: '/v1/charges' }).kind, 'account');
+
+  const unnamed = createClassifier({ id: 'anonymous', rules: [] });
+  const subject = unnamed.subject({ method: 'POST', path: '/x' });
+  assert.equal(subject.kind, 'token');
+  assert.equal(subject.value, null);
+  assert.match(subject.why, /credential/);
+});
+
+test('a provider may read the value off the route, and a junk value is refused rather than used', () => {
+  const slackish = createClassifier({
+    id: 'slackish',
+    rules: [],
+    subject: {
+      kind: 'channel',
+      from: (operation) => operation?.path?.match(/^\/channels\/([A-Z0-9]+)/)?.[1] ?? null,
+    },
+  });
+  assert.deepEqual(
+    { ...slackish.subject({ method: 'POST', path: '/channels/C42/messages' }) },
+    { kind: 'channel', value: 'C42', why: 'counted per channel' },
+  );
+  assert.equal(slackish.subject({ method: 'POST', path: '/users' }).value, null);
+
+  const broken = createClassifier({
+    id: 'broken',
+    rules: [],
+    subject: { kind: 'channel', from: () => 42 },
+  });
+  assert.throws(() => broken.subject({ method: 'POST', path: '/x' }), (error) => isRefusal(error) && error.code === 'bad_event');
+});
+
+test('a manifest that counts per something unknown is refused at construction', () => {
+  assert.throws(
+    () => createClassifier({ id: 'odd', rules: [], subject: { kind: 'user' } }),
+    (error) => isRefusal(error) && error.code === 'bad_manifest',
+  );
+  assert.throws(
+    () => createClassifier({ id: 'odd', rules: [], subject: { kind: 'token', from: 'nope' } }),
+    (error) => isRefusal(error) && error.code === 'bad_manifest',
+  );
+});
+
+test('one budget per subject: a loud token cannot spend a quiet one\'s limit', () => {
+  const budgets = createSubjectBudgets({ limit: 2 });
+  assert.equal(budgets.spend(token('ghp_loud')), true);
+  assert.equal(budgets.spend(token('ghp_loud')), true);
+  assert.equal(budgets.spend(token('ghp_loud')), false);
+  assert.equal(budgets.spend(token('ghp_quiet')), true, 'a second subject has its own row');
+  assert.deepEqual({ ...budgets.peek(token('ghp_quiet')) }, { key: 'token:ghp_quiet', spent: 1, remaining: 1, exhausted: false });
+  assert.equal(budgets.peek(token('ghp_loud')).exhausted, true);
+  assert.equal(budgets.size, 2);
+});
+
+test('spending without a value is refused: a budget with no owner is a number, not a limit', () => {
+  const budgets = createSubjectBudgets({ limit: 5 });
+  assert.throws(() => budgets.spend({ kind: 'token', value: null }), (error) => isRefusal(error) && error.code === 'bad_event');
+});
+
+test('the subject table is capped, and the cap refuses instead of forgetting', () => {
+  const budgets = createSubjectBudgets({ limit: 1, maxSubjects: 2 });
+  assert.equal(budgets.spend(token('a')), true);
+  assert.equal(budgets.spend(token('b')), true);
+  assert.throws(() => budgets.spend(token('c')), (error) => isRefusal(error) && error.code === 'budget_exhausted');
+  assert.equal(budgets.size, 2, 'the refusal did not evict a row');
+  budgets.reset(token('a'));
+  assert.equal(budgets.spend(token('c')), true, 'a reset window makes room');
+});
+
+test('a full budget defers the call rather than dropping it', async () => {
+  const operations = Array.from({ length: 4 }, (_, index) => ({
+    id: `op-${index}`,
+    method: 'POST',
+    path: '/repos/o/r/check-runs',
+    payload: { name: `job ${index}` },
+  }));
+  const plan = planWrites(operations);
+  assert.equal(plan.calls.length, 4);
+
+  const budgets = createSubjectBudgets({ limit: 2, windowMs: 60_000 });
+  const sent = [];
+  const result = await sendPlan(plan, (call) => { sent.push(call.id); return { status: 201 }; }, {
+    at: 0,
+    budgets,
+    subject: token('ghp_1'),
+  });
+
+  assert.equal(sent.length, 2);
+  assert.equal(result.deferred.length, 2);
+  assert.equal(result.sent.length + result.deferred.length, plan.calls.length, 'no call vanished');
+  for (const event of result.deferred) {
+    assert.equal(event.reason, 'budget');
+    assert.equal(event.retryAfterSeconds, 60);
+    assert.ok(event.expiresAt - event.deferredAt >= 60_000, 'the deferral outlives the window it waits for');
+  }
+  assert.equal(budgets.peek(token('ghp_1')).spent, 2);
+});
+
+test('a budget with no subject is refused before anything is sent', async () => {
+  const plan = planWrites([{ id: 'a', method: 'POST', path: '/repos/o/r/check-runs' }]);
+  await assert.rejects(
+    sendPlan(plan, () => ({ status: 201 }), { budgets: createSubjectBudgets({ limit: 1 }) }),
+    (error) => isRefusal(error) && error.code === 'bad_event',
+  );
+});
+
+test('two tokens through the same plan each spend from their own row', async () => {
+  const plan = planWrites(Array.from({ length: 4 }, (_, index) => ({
+    id: `op-${index}`,
+    method: 'POST',
+    path: '/repos/o/r/check-runs',
+    payload: { name: `job ${index}` },
+  })));
+  const budgets = createSubjectBudgets({ limit: 2 });
+  const first = await sendPlan(plan, () => ({ status: 201 }), { budgets, subject: token('ghp_a') });
+  const second = await sendPlan(plan, () => ({ status: 201 }), { budgets, subject: token('ghp_b') });
+  assert.equal(first.sent.length, 2);
+  assert.equal(second.sent.length, 2, 'a different token has its own limit');
+  assert.equal(budgets.size, 2);
+});

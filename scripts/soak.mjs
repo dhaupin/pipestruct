@@ -18,12 +18,17 @@
 //   node scripts/soak.mjs --json          # machine-readable report
 
 import { planWrites, sendPlan } from '../connectors/github-rest/gate.js';
-import { createBudget } from '../src/levers.mjs';
+import { createSubjectBudgets } from '../src/budget.mjs';
 
 const BLOCK_MS = 5 * 60 * 60 * 1000;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 const RETRY_AFTER_SECONDS = 42;
 const CALLS_PER_HOUR = 5_000;
+// A per-window ceiling that the burst actually reaches, so the budget path is
+// exercised rather than admired. Twenty calls a block against a ~23-call burst
+// means every block defers something, every block, all week.
+const CALLS_PER_BLOCK = 20;
+const TOKENS = ['ghp-alpha', 'ghp-beta', 'ghp-gamma'];
 
 const flag = (name, fallback) => {
   const index = process.argv.indexOf(`--${name}`);
@@ -96,7 +101,9 @@ const findings = [];
 const fail = (block, name, detail) => findings.push({ block, name, detail });
 
 const report = { seed, blocks, blockMs: BLOCK_MS, burst: burstSize, perBlock: [], totals: {} };
-const totals = { operations: 0, calls: 0, reads: 0, superseded: 0, sent: 0, deferred: 0 };
+const totals = { operations: 0, calls: 0, reads: 0, superseded: 0, sent: 0, deferred: 0, budgetDeferrals: 0 };
+const byToken = new Map(TOKENS.map((value) => [value, 0]));
+const budgets = createSubjectBudgets({ limit: CALLS_PER_BLOCK, windowMs: BLOCK_MS, maxSubjects: TOKENS.length });
 const finalByKey = new Map();
 
 for (let block = 0; block < blocks; block += 1) {
@@ -123,12 +130,25 @@ for (let block = 0; block < blocks; block += 1) {
 
   // The forge's own ceiling, not ours: 5,000 calls an hour is the secondary
   // limit a token meets, so a five-hour block may not exceed five hours of it.
-  const budget = createBudget(CALLS_PER_HOUR * 5);
-  for (const call of plan.calls) {
-    if (!budget.spend(1)) fail(block, 'budget', `call ${call.id} spent past the hourly ceiling`);
+  if (plan.calls.length > CALLS_PER_HOUR * 5) {
+    fail(block, 'hourly-ceiling', `${plan.calls.length} calls in one block is past 5,000/hour`);
   }
 
-  const { sent, deferred } = await sendPlan(plan, transport, { at });
+  // A block is a window. Every row turns over at its boundary, because a budget
+  // that never resets is not a rate limit, it is a lifetime quota - and a gate
+  // that never resets spends its week deferring work it already paid for.
+  budgets.reset({ kind: 'token', value: null });
+  // Three tokens share the week, and each has its own row inside the window.
+  const subject = { kind: 'token', value: TOKENS[block % TOKENS.length] };
+  const { sent, deferred } = await sendPlan(plan, transport, {
+    at,
+    budgets,
+    subject,
+  });
+  const spent = budgets.peek(subject).spent;
+  if (spent > CALLS_PER_BLOCK) fail(block, 'budget-overspent', `${subject.value} spent ${spent} of ${CALLS_PER_BLOCK}`);
+  byToken.set(subject.value, byToken.get(subject.value) + spent);
+  totals.budgetDeferrals += deferred.filter((event) => event.reason === 'budget').length;
 
   if (sent.length + deferred.length !== plan.calls.length) {
     fail(block, 'call-conservation', `${sent.length} sent + ${deferred.length} deferred != ${plan.calls.length} calls`);
@@ -137,9 +157,15 @@ for (let block = 0; block < blocks; block += 1) {
     if (!(event.expiresAt - event.deferredAt >= RETRY_AFTER_SECONDS * 1000)) {
       fail(block, 'deferral-too-short', `${event.id} expires in ${event.expiresAt - event.deferredAt}ms`);
     }
-    // A deferral that outlives its block is a backlog, and a week of backlogs is
-    // how a queue becomes a memory leak with a retry policy.
-    if (event.expiresAt > at + BLOCK_MS) {
+    // A throttle deferral that outlives its block is a backlog, and a week of
+    // backlogs is how a queue becomes a memory leak with a retry policy. A
+    // budget deferral is different by design: it waits for the window, so it
+    // must land exactly on the next boundary and not drift past it.
+    if (event.reason === 'budget') {
+      if (event.expiresAt !== at + BLOCK_MS) {
+        fail(block, 'budget-deferral-drift', `${event.id} waits until ${event.expiresAt - at}ms, not one window`);
+      }
+    } else if (event.expiresAt > at + BLOCK_MS) {
       fail(block, 'deferral-carries-over', `${event.id} expires ${((event.expiresAt - at) / 60_000).toFixed(1)}min into the block`);
     }
   }
@@ -184,7 +210,8 @@ if (asJson) {
 } else {
   console.log(`soak: ${blocks} blocks of ${BLOCK_MS / 3_600_000}h = ${(blocks * BLOCK_MS / 3_600_000).toFixed(0)}h, seed ${seed}`);
   console.log(`  operations ${totals.operations}  calls ${totals.calls}  reads ${totals.reads}  superseded ${totals.superseded}`);
-  console.log(`  sent ${totals.sent}  deferred ${totals.deferred}  retained keys ${finalByKey.size}`);
+  console.log(`  sent ${totals.sent}  deferred ${totals.deferred} (${totals.budgetDeferrals} by budget)  retained keys ${finalByKey.size}`);
+  console.log(`  spent per token: ${[...byToken].map(([token, spent]) => `${token}=${spent}`).join(' ')}`);
   const worst = report.perBlock.reduce((a, b) => (b.calls > a.calls ? b : a));
   console.log(`  busiest block: ${worst.block} with ${worst.calls} calls (${worst.operations} operations)`);
   for (const finding of findings.slice(0, 10)) {

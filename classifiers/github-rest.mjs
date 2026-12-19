@@ -20,6 +20,10 @@ import { OP_CLASS } from '../src/contract.mjs';
 export const githubRest = createClassifier({
   id: 'github-rest',
   reads: ['GET', 'HEAD'],
+  subject: {
+    kind: 'token',
+    why: 'GitHub counts the primary limit per token, so two tokens are two budgets',
+  },
   rules: [
     {
       methods: ['PUT'],

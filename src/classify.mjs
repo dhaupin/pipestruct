@@ -1,4 +1,5 @@
 import { OP_CLASS, OP_CLASSES } from './contract.mjs';
+import { SUBJECT, SUBJECTS } from './budget.mjs';
 import { refuse } from './refusals.mjs';
 
 // A classifier answers one question about an operation: what is the identity
@@ -110,6 +111,20 @@ export function createClassifier(manifest = {}) {
   if (typeof manifest.backoff !== 'undefined' && typeof manifest.backoff !== 'function') {
     refuse('bad_manifest', `${id} has a backoff that is not a function`);
   }
+  // A subject is what the service counts: the credential, the channel, the
+  // account. The engine knows the vocabulary; the provider says which one it
+  // uses, and may read a value off the route when the route carries it. The
+  // credential itself is never derived here - that belongs to the caller.
+  const subjectSpec = manifest.subject ?? null;
+  if (subjectSpec !== null) {
+    if (typeof subjectSpec !== 'object') refuse('bad_manifest', `${id} declares a subject that is not an object`);
+    if (!SUBJECTS.includes(subjectSpec.kind)) {
+      refuse('bad_manifest', `${id} counts per ${String(subjectSpec.kind)}, which is not one of ${SUBJECTS.join(', ')}`);
+    }
+    if (subjectSpec.from !== undefined && typeof subjectSpec.from !== 'function') {
+      refuse('bad_manifest', `${id} declares a subject from that is not a function`);
+    }
+  }
 
   const compiled = rules.map((rule, index) => compileRule(id, rule, index));
   const readSet = new Set(reads.map((method) => String(method).toUpperCase()));
@@ -158,6 +173,29 @@ export function createClassifier(manifest = {}) {
     return verdict({ opClass: OP_CLASS.SERIAL, why: DEFAULT_SERIAL });
   }
 
+  // What this operation spends from. A provider that names no subject gets the
+  // safe reading: a per-credential limit, with the credential supplied by the
+  // caller. That is the common case, and the wrong default (no budget at all)
+  // is the one that lets a fleet exhaust a shared quota.
+  function subject(operation = {}) {
+    if (subjectSpec === null) {
+      return Object.freeze({
+        kind: SUBJECT.TOKEN,
+        value: null,
+        why: 'no subject declared, so the limit is counted against the credential',
+      });
+    }
+    const value = subjectSpec.from ? subjectSpec.from(operation) : null;
+    if (value !== null && value !== undefined && (typeof value !== 'string' || value.length === 0)) {
+      refuse('bad_event', `${id} read subject ${JSON.stringify(value)} off the operation, and a subject is a non-empty string`);
+    }
+    return Object.freeze({
+      kind: subjectSpec.kind,
+      value: value ?? null,
+      why: subjectSpec.why ?? `counted per ${subjectSpec.kind}`,
+    });
+  }
+
   function explain(operation = {}) {
     const result = classify(operation);
     const where = result.key === null ? 'no key' : `key ${result.key}`;
@@ -165,7 +203,7 @@ export function createClassifier(manifest = {}) {
     return `${String(operation.method ?? 'GET').toUpperCase()} ${String(operation.path ?? '/')} -> ${result.class} (${where}, ${repeat}): ${result.why}`;
   }
 
-  return Object.freeze({ id, classify, explain, backoff, rules: compiled.length });
+  return Object.freeze({ id, classify, subject, explain, backoff, rules: compiled.length });
 }
 
 /**
