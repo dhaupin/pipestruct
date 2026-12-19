@@ -7,7 +7,7 @@ date: 2026-10-23
 last_modified_at: 2026-10-23
 nav_order: 10
 layout: default
-version: 0.3.0
+version: 0.3.1
 permalink: /search
 ---
 

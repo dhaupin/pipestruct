@@ -37,6 +37,10 @@ const ALLOW = new Set([
   'parse_request', 'get_refreshed_fragments',
   // the WordPress function a reader greps for, not a code
   'add_action',
+  // the agent schema's own field and permission values (schemas/agent.json),
+  // named in docs/reference/agents.md. They are data a definition carries, not
+  // codes the engine throws.
+  'permission_mode', 'confirm_risky', 'always_ask', 'never_ask',
 ]);
 
 const walk = (dir, out = []) => {
