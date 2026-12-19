@@ -1,4 +1,4 @@
-# pipestruct 0.1.0
+# pipestruct 0.3.1
 
 An engine for extensions that need to do dangerous things safely.
 
@@ -32,6 +32,11 @@ It is a mitigation layer and a CI frame before it is anything else. The extensio
 - **One pluggable step.** A run owns exactly one thing it does not implement: `decide`. The core keeps the event, the trace, the budget, the levers and the settle loop, and it imports no layer, which is what lets the runtime be released on its own.
 - **A sandbox that is a capability boundary.** `runWorker` runs one pack in its own process, gated by the registry before that process exists and initialized with a role it may not declare for itself. The child gets events and nothing else: no state, no budget, no trace, no rendering, no credential.
 - **No first-party privilege.** A pack written anywhere is a manifest and a pipe; the same gate checks it and the same registry grants it. Location confers nothing, and being shipped here is not a grant.
+- **A classifier that is an engine, not a GitHub function.** What a write *is* is four classes - read, serial, coalescible, squashable - and everything the gate does follows from the answer. A service is a provider file, not a branch: `classifiers/github-rest.mjs`, `classifiers/stripe.mjs` and `classifiers/openai.mjs` ship, and the third is not a forge at all. An unrecognised write is always serial, and that default is not configurable.
+- **A budget with an owner.** Classification says what a write is; the subject says whose limit it spends. A provider declares the kind (token, channel, account, address, session) and the caller supplies the value, so the engine knows what a service counts and never derives a secret. A full row defers for exactly one window - it never drops the work - and the table refuses at its cap rather than evicting a row.
+- **A call costs its weight.** A forge charges a call; an agent API charges inputs. A rule may declare `weight`, a merge sums only the weights a provider declared, and `sendPlan` spends the call's weight from the subject's row. Forty embedding chunks cost forty units however they arrive; three merged labels cost one call.
+- **A loser can be cancelled.** A coalescible rule may declare `abort`, and then a superseded write is a cancellation the caller must perform - because a streamed generation that lost is still arriving and still billed. The plan names it either way, so nothing disappears silently.
+- **A boilerplate agent definition.** `agents/pipestruct-gatekeeper.md` is Markdown with the YAML front matter coreforge's agents already use, plus a `gate` block binding the agent to a provider, a subject, the nine stages and a budget window. The schema is closed, the tool vocabulary is data, `schemas/agent.json` serves hosts outside the loop, and `pipestruct agent <file.md>` / `pipestruct agents <dir>` validate. Every field is enforced: `budgetsFor`, `assertStageAllowed`, `assertProvider`.
 - **The five extension layers**, being `packs/`, `adapters/`, `connectors/`, `srv/` and `services/`. The layer a module lives in decides what it may do, and `pipestruct layers` refuses an extension that imports authority its layer does not grant. The source is read, never imported, so a hostile contribution cannot run during the check.
 - **The `services/` layer**, for anything that has to stay alive between forwards. The four levers are pure, so a refilling bucket or a half-open breaker needs somewhere to live, and a service that cannot stop is refused rather than leaked.
 
