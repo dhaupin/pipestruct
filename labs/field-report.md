@@ -49,3 +49,28 @@ Recorded here because it is the part an operator is most likely to over-expect:
 
 - **It does not help when the crowd is real.** A per-subject limit sheds a source. A thousand buyers arriving in one minute are a thousand well-behaved subjects. That needs a page cache or a proxy in front.
 - **It does not stop the request arriving.** It stops the request from costing a boot, a query and a render.
+
+## Two things a real site taught the gate, by running it
+
+Reading khf-wp changed what we shipped. Running it changed it again.
+
+**A limiter that is per-proxy is per-nobody.** Their `fm_rate_ip()` skips the
+forwarded hops our own infrastructure appended and reads the one before. The
+guard was `hops < count(chain)`, and a single reverse proxy appends exactly one
+entry, so `hops == count` fell through to the peer, which is the proxy. Every
+visitor shared one bucket: the eleventh write in a window was refused for the
+whole site. One character (`<=`) fixed it, and the lesson generalises to us:
+**an identity function is a security boundary, and it fails silently.** A rate
+limit keyed on the wrong subject looks healthy in every test that uses one
+client, which is every test written by the person who wrote the limiter.
+
+**A gate that cannot be turned on cannot be measured.** The first read gate
+design was one number, on by default. Counting a page view costs a write, so
+that design pays for its protection on every request whether or not anything is
+wrong. The shape that survived is three states: off, monitor (count and report,
+never refuse), enforce. Monitor is what makes the number a measurement instead
+of a guess, and it is what lets an operator turn the gate on before they know
+their peak.
+
+Both of those came from running the suite against a real WordPress, not from
+reading the code. Stubs prove logic; only a live request proves the wiring.
