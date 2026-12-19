@@ -41,6 +41,7 @@ jobs:
     outputs:
       version: ${{ steps.gate.outputs.version }}
       tag: ${{ steps.gate.outputs.tag }}
+      publish: ${{ steps.gate.outputs.publish }}
     steps:
       # fetch-depth: 0 - the verify ladder's git archive needs the release
       # commit reachable.
@@ -53,7 +54,7 @@ jobs:
       - name: npm floor for trusted publishing (11.5.1+)
         run: npm install -g npm@^11
       - id: gate
-        name: the gate - 0.x refused, tag == packaged version
+        name: the gate - 0.x is the manual lane, tag == packaged version
         env:
           TAG_REF: ${{ github.ref_name }}
           EVENT_NAME: ${{ github.event_name }}
@@ -61,18 +62,31 @@ jobs:
           set -e
           V="$(node -p "require('./package.json').version")"
           case "$V" in
-            0.*) echo "publish gate: refusing $V - the OIDC lane serves 1.0.0+ only (0.x is the manual ship lane)"; exit 1 ;;
+            0.*)
+              # 0.x is the manual ship lane: the registry step is skipped, and
+              # the tag still cuts a release with notes so the manual lane has
+              # an object to point at. Refusing with a red X on every legitimate
+              # 0.x tag trains people to ignore red Xs, which is how a gate
+              # stops being read.
+              echo "publish gate: $V is a 0.x manual ship lane - registry skipped, release still cut"
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              echo "version=$V" >> "$GITHUB_OUTPUT"
+              echo "tag=v$V" >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
           esac
           if [ "$EVENT_NAME" = "push" ] && [ "$TAG_REF" != "v$V" ]; then
             echo "publish gate: refusing - tag $TAG_REF does not equal the packaged version v$V (a tag that lies about its version never cuts)"; exit 1
           fi
-          echo "publish gate: v$V passes the 0.x refusal and the tag==version gate"
+          echo "publish gate: v$V passes the tag==version gate"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "tag=v$V" >> "$GITHUB_OUTPUT"
       - name: Install
         run: npm install --no-fund --no-audit
       - name: npm publish (OIDC - no token secret involved)
         # prepublishOnly rides this automatically: the adopter's test battery.
+        if: steps.gate.outputs.publish == 'true'
         run: npm publish --provenance --access public
 
   release:
@@ -119,6 +133,7 @@ jobs:
     needs: [publish, release]
     if: >-
       always() &&
+      (inputs.mode == 'verify-only' || needs.publish.outputs.publish == 'true') &&
       (needs.publish.result == 'success' ||
        (needs.publish.result == 'skipped' && inputs.mode == 'verify-only'))
     runs-on: ubuntu-latest

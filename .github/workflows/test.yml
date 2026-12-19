@@ -15,6 +15,10 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y php-cli
       - run: npm install --no-fund --no-audit
       - run: npm test
+      # A repeated number drifts: the version lives in package.json, the runtime
+      # VERSION, every doc's front matter and every shipped manifest, and this
+      # refuses a tree where any copy disagrees.
+      - run: npm run version:check
       # A week of five-hour blocks against the gate. The soak is deterministic
       # (seeded burst, virtual clock, no network), so a red run is reproducible
       # from the seed it prints, and it costs a few seconds rather than a week.

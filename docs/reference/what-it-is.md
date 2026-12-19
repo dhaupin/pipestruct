@@ -8,7 +8,7 @@ last_modified_at: 2026-12-17
 nav_order: 2
 permalink: /reference/what-it-is
 layout: default
-version: 0.1.0
+version: 0.2.0
 ---
 
 # What it is

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -69,7 +69,9 @@ test('the CLI exits 2 on an unknown verb', () => {
 test('the CLI reports its version and its refusal registry', () => {
   const version = run('version');
   assert.equal(version.status, 0);
-  assert.equal(JSON.parse(version.stdout).version, '0.1.0');
+  // The packaged version, not a literal: a release bump must not need a test edit.
+  const { version: packaged } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(JSON.parse(version.stdout).version, packaged);
 
   const refusals = run('refusals');
   assert.equal(refusals.status, 0);
