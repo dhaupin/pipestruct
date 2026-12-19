@@ -50,6 +50,7 @@ Read this before touching anything, then `labs/TASKS.md` for the full history.
 - The version is one number in 24 places. `npm run version:set <semver>` writes them all and dates the changelog; `npm run version:check` refuses a tree where any copy disagrees, and CI runs it. Never hand-edit a version, and never hardcode one in a test - read `package.json`.
 - CHANGELOG.md is Keep-a-Changelog. The `[Unreleased]` section is staged content: `version:set` flips it to a dated header and opens a fresh Unreleased above it. Never mint a patch version for a docs-only change.
 - **Promote with a merge commit, never a squash.** `staging-ff-sync` keeps `staging` a fast-forward mirror of `main`; a squash leaves `staging` un-FF-able and the branch rule refuses the repair push.
+- **`staging-ff-sync` moves `staging` under you.** After a promotion the workflow fast-forwards `staging` to `main`, so a local `staging` that still points at the pre-merge commit will be rejected on push. `git fetch origin staging && git rebase origin/staging` before pushing; the rebase is clean because the content is identical.
 
 ## The agent surface
 - `classifiers/` is a provider per service, and the engine never learns a secret: a provider declares `subject: { kind, why }`, the caller supplies the value. Adding a service is a data file, not a branch in `src/classify.mjs`.

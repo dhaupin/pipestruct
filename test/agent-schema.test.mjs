@@ -123,13 +123,20 @@ test('the CLI reads a directory of definitions and names the bad file', () => {
   assert.deepEqual(report.verdicts.map((verdict) => verdict.file), ['pipestruct-gatekeeper.md']);
 
   const dir = mkdtempSync(join(tmpdir(), 'pipestruct-agents-'));
-  writeFileSync(join(dir, 'good.md'), readFileSync(join(root, 'agents/pipestruct-gatekeeper.md')));
+  writeFileSync(join(dir, 'pipestruct-gatekeeper.md'), readFileSync(join(root, 'agents/pipestruct-gatekeeper.md')));
   writeFileSync(join(dir, 'bad.md'), '---\nname: bad\ntools:\n  - telepathy\n---\n# bad\n');
   const mixed = spawnSync(process.execPath, ['bin/cli.mjs', 'agents', dir], { cwd: root, encoding: 'utf8' });
   assert.equal(mixed.status, 1, 'a finding is exit 1, a refusal is exit 2');
   const verdicts = JSON.parse(mixed.stdout).verdicts;
   assert.equal(verdicts.find((verdict) => verdict.file === 'bad.md').ok, false);
-  assert.equal(verdicts.find((verdict) => verdict.file === 'good.md').ok, true, 'one bad file does not hide the good ones');
+  assert.equal(verdicts.find((verdict) => verdict.file === 'pipestruct-gatekeeper.md').ok, true, 'one bad file does not hide the good ones');
+});
+
+test('a file whose name disagrees with its name field is refused', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-name-'));
+  const path = join(dir, 'wrong-file-name.md');
+  writeFileSync(path, readFileSync(join(root, 'agents/pipestruct-gatekeeper.md')));
+  assert.throws(() => agentFromFile(path), (error) => code('bad_manifest')(error) && /wrong-file-name/.test(error.detail));
 });
 
 test('windowMs reads the four units and refuses anything else', () => {
