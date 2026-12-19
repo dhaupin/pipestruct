@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **A provider that is not a forge** (`classifiers/openai.mjs`): an agent API is the case that settles whether the classifier is GitHub-shaped. Embeddings for one model squash into one call with the union (a different model is a different vector space, so never merged across), thread appends squash, assistant settings coalesce, and completions and runs stay serial because each is a billable artifact. `labs/agent-surface.md` writes down the two extensions agents need that forges do not - `rule.weight` (a call's cost in the subject's units, since an agent API charges tokens and a forge charges calls) and `abort` (a newer generation supersedes an in-flight one and must cancel it, not just win) - and the three questions coreforge should answer before either is built. 7 cases in `test/agent-classifier.test.mjs`.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added

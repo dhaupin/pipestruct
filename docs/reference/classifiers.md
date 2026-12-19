@@ -126,3 +126,7 @@ Three teeth, and each one is a defect it prevents:
 - **A row needs a value to exist.** Spending against `{ kind: 'token', value: null }` is refused: a budget with no owner is a number, not a limit.
 
 `test/subject-budget.test.mjs` is the proof: a loud token cannot spend a quiet one's limit, two tokens through the same plan each spend from their own row, a full budget defers rather than drops, and the cap refuses instead of forgetting. `scripts/soak.mjs` runs three tokens through a week of five-hour windows and asserts every row resets at its boundary and never overspends.
+
+## A provider that is not a forge at all
+
+`classifiers/openai.mjs` is the third provider and the one that settles the "is this GitHub-shaped?" question: an agent API's writes are billable artifacts (`serial`), its message appends are unions (`squashable`), and its assistant settings are last-write-wins (`coalescible`). Forty embedding calls for one model become one call with the union; two completions stay two, because each is a charge. `labs/agent-surface.md` is the design note, including the two extensions agents need that forges do not (`rule.weight` for token-priced APIs and `abort` for a superseded generation) and the questions coreforge should answer before either is built.
