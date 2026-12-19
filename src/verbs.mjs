@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { LAYER_PERMISSIONS, OBJECT_KINDS, PERMISSIONS, createFabric } from './fabric.mjs';
-import { createStage } from './stages.mjs';
+import { STAGE_NAMES, createStage } from './stages.mjs';
 import { HOOKS, POINTS } from './hooks.mjs';
 import { lintCore, lintLayers } from './layers.mjs';
 import { lintPacks } from './lint.mjs';
@@ -17,13 +17,46 @@ import { runPipe } from './harness.mjs';
 import { readWorkerSpec, runForeignWorker } from './worker.mjs';
 import { CODES, PREFIX } from './refusals.mjs';
 import { TIERS } from './tiers.mjs';
+import { AGENT_TOOLS, PERMISSION_MODES, agentFromFile } from './agent.mjs';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 // One door. The CLI projects this table, and MCP and headless come later and
 // project the same table rather than growing a second one.
 export const verbTable = {
   version: () => ({ ok: true, verb: 'version', version: VERSION, schema: 'pipes: 1' }),
+
+  // An agent definition is the one artifact that says what an agent may do and
+  // what gate it runs behind, so it is checked before anything imports it: the
+  // same reason a pack is linted before it is loaded.
+  agent: ({ dir }) => {
+    if (!dir) refuse('bad_usage', 'pipestruct agent <file.md>');
+    const agent = agentFromFile(dir);
+    return {
+      ok: true,
+      verb: 'agent',
+      file: dir,
+      name: agent.name,
+      tools: agent.tools,
+      model: agent.model,
+      permissionMode: agent.permissionMode,
+      gate: agent.gate,
+    };
+  },
+
+  agentSchema: () => ({
+    ok: true,
+    verb: 'agentSchema',
+    schema: 'pipestruct agent 1',
+    fields: ['name', 'description', 'tools', 'model', 'permission_mode', 'color', 'gate'],
+    tools: AGENT_TOOLS,
+    permissionModes: PERMISSION_MODES,
+    gate: {
+      fields: ['provider', 'subject', 'stages', 'budget'],
+      subjects: ['token', 'channel', 'account', 'address', 'session'],
+      stages: STAGE_NAMES,
+    },
+  }),
 
   lint: ({ dir }) => {
     const result = lintPacks(dir);

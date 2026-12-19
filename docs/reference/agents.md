@@ -1,0 +1,80 @@
+---
+title: "Agents"
+description: "A boilerplate agent definition: the front matter coreforge's agents already use, plus the gate block that says which provider classifies the agent's writes, what its budget is counted against, and which of the nine stages it may run in."
+author: "Creadev.org"
+lang: "en"
+date: 2026-12-19
+last_modified_at: 2026-12-19
+nav_order: 12
+permalink: /reference/agents
+layout: default
+version: 0.3.0
+---
+
+# Agents
+
+An agent definition is the smallest artifact that says what an agent is allowed to do. The shape is Markdown with YAML front matter, the same one coreforge's `.agents/agents/*.md` uses, so an agent written for one project is legible to the other. Pipestruct adds one block to it: the **gate**.
+
+`agents/pipestruct-gatekeeper.md` is the shipped boilerplate, and `pipestruct agent <file.md>` validates any definition against the same schema. `pipestruct agentSchema` prints the schema as data.
+
+## The front matter
+
+```yaml
+---
+name: pipestruct-gatekeeper
+description: >
+  What the agent does, in a sentence or three. <example> tags are triggers.
+tools:
+  - file_editor
+  - terminal
+  - task_tracker
+model: inherit
+permission_mode: confirm_risky
+color: teal
+gate:
+  provider: github-rest
+  subject: token
+  stages:
+    - request/before
+    - request/during
+    - request/after
+  budget:
+    limit: 5000
+    window: 1h
+---
+```
+
+| field | required | rule |
+|---|---|---|
+| `name` | yes | a slug: `^[a-z0-9][a-z0-9-]{0,63}$` |
+| `description` | yes | non-empty; `<example>` tags must be balanced, because a half-open trigger is a prompt bug |
+| `tools` | yes | non-empty, unique, and every entry in `spec/agent-tools.json` |
+| `model` | no | default `inherit` |
+| `permission_mode` | no | `confirm_risky` (default), `always_ask`, `never_ask` |
+| `color` | no | any label |
+| `gate` | no | see below |
+
+The schema is **closed**: an unknown key is a refusal, not a comment. A field nobody reads is a promise nobody keeps, and the point of a boilerplate is that a copy of it is already correct.
+
+## The gate block
+
+The gate is the part pipestruct adds, and every field in it is read by something real:
+
+| field | read by | refusal if wrong |
+|---|---|---|
+| `provider` | the classifier: `github-rest`, `stripe-rest`, `openai-agents`, or yours | names no provider |
+| `subject` | `createSubjectBudgets`: what the limit is counted against (`token`, `channel`, `account`, `address`, `session`) | not in the vocabulary |
+| `stages` | `createStage` and `runPipe`: where the agent's calls may happen | not one of the nine |
+| `budget.limit` / `budget.window` | the subject's row: a positive integer over `30s`, `5m`, `1h`, `1d` | not a positive integer, or not a duration |
+
+A stage name in a definition is checked against the same nine the runtime enforces, so an agent cannot declare `request/later` and be believed. An agent with no `gate` is an agent with no budget, which is a legitimate (if trusting) way to run.
+
+## What the JSON Schema is for
+
+`schemas/agent.json` is the same schema as a JSON Schema document, for hosts that validate before pipestruct is in the loop - an editor, a CI job, another tool in the family. The two readers cannot drift: `test/agent-schema.test.mjs` asserts the schema's tool, stage, subject and permission vocabularies are exactly the ones the validator uses.
+
+## Why this is the fourth thing and not the first
+
+The engine classifies writes, plans calls, counts budgets, and enforces stages. An agent definition is what *binds* those four to a named agent: this agent, calling this provider, spending from this subject, in these stages. That is why it belongs beside the providers rather than in a separate product - it is the same four answers, written down once, in a file a person can read.
+
+`labs/agent-surface.md` is the design note; both extensions it proposed have shipped (`rule.weight` and `abort`), so the only part still open is the fan-out guidance, which is advice rather than code.

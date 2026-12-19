@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dhaupin/pipestruct/schemas/agent.json",
+  "title": "pipestruct agent definition (front matter)",
+  "description": "The front matter of an agent definition, the shape coreforge's .agents/agents/*.md uses, with the gate block pipestruct adds. The prose body is not validated.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "description", "tools"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+      "description": "A slug. The file name and the name should agree."
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What the agent does. <example> tags must be balanced and are read as triggers."
+    },
+    "tools": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "file_editor",
+          "terminal",
+          "task_tracker",
+          "invoke_skill",
+          "switch_llm",
+          "finish",
+          "browser_navigate",
+          "browser_click",
+          "browser_get_state",
+          "browser_get_content",
+          "browser_type",
+          "browser_scroll",
+          "browser_go_back",
+          "browser_list_tabs",
+          "browser_switch_tab",
+          "browser_close_tab",
+          "browser_get_storage",
+          "browser_set_storage",
+          "browser_start_recording",
+          "browser_stop_recording",
+          "tavily_tavily_search",
+          "tavily_tavily_extract",
+          "tavily_tavily_crawl",
+          "tavily_tavily_map",
+          "tavily_tavily_research",
+          "create_pr",
+          "create_mr",
+          "create_bitbucket_pr",
+          "create_bitbucket_data_center_pr",
+          "create_azure_devops_pr"
+        ]
+      }
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "default": "inherit"
+    },
+    "permission_mode": {
+      "type": "string",
+      "enum": ["confirm_risky", "always_ask", "never_ask"],
+      "default": "confirm_risky"
+    },
+    "color": {
+      "type": "string",
+      "minLength": 1
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "subject", "stages"],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Which classifier: github-rest, stripe-rest, openai-agents, or a provider of your own."
+        },
+        "subject": {
+          "enum": ["token", "channel", "account", "address", "session"]
+        },
+        "stages": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "ci/before",
+              "ci/during",
+              "ci/after",
+              "publish/before",
+              "publish/during",
+              "publish/after",
+              "request/before",
+              "request/during",
+              "request/after"
+            ]
+          }
+        },
+        "budget": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["limit", "window"],
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "window": {
+              "type": "string",
+              "pattern": "^\\d+[smhd]$"
+            }
+          }
+        }
+      }
+    }
+  }
+}

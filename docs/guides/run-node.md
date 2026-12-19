@@ -8,7 +8,7 @@ last_modified_at: 2026-12-17
 nav_order: 12
 permalink: /guides/run-node
 layout: default
-version: 0.2.0
+version: 0.3.0
 ---
 # Run it on Node
 

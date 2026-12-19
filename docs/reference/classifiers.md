@@ -8,7 +8,7 @@ last_modified_at: 2026-12-17
 nav_order: 11
 permalink: /reference/classifiers
 layout: default
-version: 0.2.0
+version: 0.3.0
 ---
 
 A classifier answers one question about an operation: **what is the identity
@@ -126,3 +126,50 @@ Three teeth, and each one is a defect it prevents:
 - **A row needs a value to exist.** Spending against `{ kind: 'token', value: null }` is refused: a budget with no owner is a number, not a limit.
 
 `test/subject-budget.test.mjs` is the proof: a loud token cannot spend a quiet one's limit, two tokens through the same plan each spend from their own row, a full budget defers rather than drops, and the cap refuses instead of forgetting. `scripts/soak.mjs` runs three tokens through a week of five-hour windows and asserts every row resets at its boundary and never overspends.
+
+## A provider that is not a forge at all
+
+`classifiers/openai.mjs` is the third provider and the one that settles the "is this GitHub-shaped?" question: an agent API's writes are billable artifacts (`serial`), its message appends are unions (`squashable`), and its assistant settings are last-write-wins (`coalescible`). Forty embedding calls for one model become one call with the union; two completions stay two, because each is a charge. `labs/agent-surface.md` is the design note, including the two extensions agents need that forges do not (`rule.weight` for token-priced APIs and `abort` for a superseded generation) and the questions coreforge should answer before either is built.
+
+## What a call costs: `weight`
+
+A class says *whether* a write may be merged. It does not say what the merge costs, and for a forge and an agent API those are different questions: a forge charges a call, an agent API charges tokens or inputs. A budget that counts calls lets one request spend a day's allowance.
+
+A rule may declare a `weight`: a positive integer, or a function of the operation.
+
+```js
+{
+  methods: ['POST'],
+  pattern: /^\/v1\/embeddings$/,
+  class: OP_CLASS.SQUASHABLE,
+  weight: (_m, _q, operation) => operation.payload.input.length,
+  key: (_m, _q, operation) => `embeddings:${operation.payload.model}`,
+  why: 'embeddings are independent, so N inputs are one call with the union',
+}
+```
+
+- The default is 1, so a provider that never mentions weight is unchanged.
+- A **squashable** merge costs the **sum** of its parts **only when a provider declared a weight**, because the sum is the provider's own statement that a call is billed per item. Forty chunks are forty units whether they arrive as forty calls or one; three labels on a forge are still one API call, so a merge of undeclared weights costs 1.
+- A **coalescible** merge costs only the **survivor**, because the superseded writes never happen.
+- `sendPlan` spends `call.weight` from the subject's row, and a spend that does not fit is refused **whole** - a partially-spent budget would charge for work that was never done.
+
+The honest limit: a pre-flight token estimate is a guess. Count the unit the caller already knows (inputs, items, rows) and leave token accounting to the receipt, which knows what actually happened.
+
+## When a loser must be stopped: `abort`
+
+Coalescing means the newer write wins and the older is named as superseded. For an agent generating a streamed answer, that is not enough: the older generation is still arriving and still being billed. A coalescible rule may therefore declare `abort: true`.
+
+```js
+{
+  methods: ['POST'],
+  pattern: /^\/turns$/,
+  class: OP_CLASS.COALESCIBLE,
+  abort: true,
+  key: (_m, _q, operation) => `turn:${operation.payload.conversation}`,
+  why: 'a newer turn supersedes the one still streaming',
+}
+```
+
+`planWrites` then returns `cancellations`: the superseded ids whose rule asked for abort. The caller's job is to make the cancellation real (an `AbortController`, a cancel endpoint); the engine's job is to name it, so nothing disappears silently - including a generation that was already paid for.
+
+`abort` is refused on any class without a loser. A `serial` write has no earlier version to stop, and a `squashable` merge has no loser at all: its parts all survive into the union. `test/abort.test.mjs` holds both refusals and the three lists (a call's `from`, `superseded`, `cancellations`) to the no-loss rule.
