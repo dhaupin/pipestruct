@@ -29,7 +29,9 @@ After both: regenerate the translation template so the stale fragments stop ship
 
 **Question 2:** who flips the gate from `monitor` to `enforce`, and is a week the right soak?
 
-## Phase 1: the budget subject
+## Phase 1: the budget subject - LANDED
+
+Built as decided: `classifier.subject()` names the kind, the caller supplies the credential, `createSubjectBudgets` keeps one row per subject, and a full row defers rather than drops. `src/budget.mjs`, 11 cases, and the soak runs three tokens through the week.
 
 The classifier answers "what is this write". It does not yet answer "what does it spend from", and that is the difference between a throttle that is careful and one that is correct. GitHub counts per token, Slack per channel, Stripe per account, WordPress per address.
 
@@ -49,7 +51,9 @@ Decision rule: spike it as an offline tool in `scripts/`, one day, no runtime de
 
 **Question 4:** does tresridge already have a JSON reader, or is the seam only proven for `.tres`? And is the OpenAPI case one you want it to serve, or would that distort its grammar?
 
-## Phase 3: the nine stages, enforced rather than declared
+## Phase 3: the nine stages, enforced rather than declared - LANDED
+
+A step is handed a narrowed traveler, `runPipe` takes a stage and refuses `ci/*`, `publish/*` and `request/after` by name, and the pipe acts through the stage's authority. Four cases in `test/stages.test.mjs`.
 
 `src/stages.mjs` already carries the matrix: `before` decides and refuses, `during` acts and dials, `after` only observes, across `ci`, `publish` and `request`. What it does not do is constrain a run. `runPipe` takes a fabric and a traveler, not a stage, so today the matrix is a permission table nobody consults at the point of action.
 
