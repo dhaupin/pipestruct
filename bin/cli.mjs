@@ -5,6 +5,8 @@ import { PipeRefusal } from '../src/refusals.mjs';
 const USAGE = `pipestruct - the pipe
 
   pipestruct version
+  pipestruct agent <file.md>            # validate an agent definition
+  pipestruct agentSchema                # the agent schema as data
   pipestruct lint <packs-dir>
   pipestruct packs <packs-dir>
   pipestruct run --pack <dir> --events <file.json> [--tier staging] [--budget 100] [--rendering virtual] [--ledger <file>] [--traveler <file>]

@@ -38,6 +38,13 @@ export const openaiAgents = createClassifier({
       // caller would have written by hand. A different model is a different
       // vector space, so it is a different key and never merged across.
       key: (_match, _query, operation) => `embeddings:${MODEL_OF(operation)}`,
+      // An embedding call is billed per input, not per request, so the weight is
+      // the number of inputs. Forty inputs are forty units however they arrive,
+      // which is what makes a merged call cost the same as the calls it replaced.
+      weight: (_match, _query, operation) => {
+        const input = Array.isArray(operation?.payload) ? operation.payload : operation?.payload?.input;
+        return Array.isArray(input) ? Math.max(1, input.length) : 1;
+      },
       why: 'embeddings are independent, so N inputs are one call with the union',
     },
     {

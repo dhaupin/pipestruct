@@ -43,6 +43,15 @@ const MERGING = new Set([OP_CLASS.COALESCIBLE, OP_CLASS.SQUASHABLE]);
 const WRITE_METHODS = Object.freeze(['POST', 'PATCH', 'PUT', 'DELETE']);
 const DEFAULT_SERIAL = 'unrecognised write, so it is never dropped';
 
+function weightOf(rule, match, query, operation) {
+  if (rule.weight === null) return 1;
+  const value = typeof rule.weight === 'function' ? rule.weight(match, query, operation) : rule.weight;
+  if (!Number.isInteger(value) || value < 1) {
+    refuse('bad_event', `weight for ${rule.why} is ${String(value)}, and a weight is a positive integer`);
+  }
+  return value;
+}
+
 function compileRule(id, rule, index) {
   const where = `${id} rule ${index}`;
   if (!rule || typeof rule !== 'object') refuse('bad_manifest', `${where} is not a rule`);
@@ -62,6 +71,16 @@ function compileRule(id, rule, index) {
   if (!OP_CLASSES.includes(rule.class)) refuse('bad_manifest', `${where} has class ${rule.class}`);
   if (typeof rule.why !== 'string' || rule.why.length === 0) refuse('bad_manifest', `${where} does not say why`);
 
+  // A weight is what one call costs in the subject's own units. A forge charges
+  // a call; an agent API charges tokens or inputs, and a budget that counts
+  // calls lets one request spend a day's allowance. The default is 1, so a
+  // provider that never mentions weight is unchanged.
+  if (rule.weight !== undefined && typeof rule.weight !== 'function') {
+    if (!Number.isInteger(rule.weight) || rule.weight < 1) {
+      refuse('bad_manifest', `${where} has weight ${String(rule.weight)}, and a weight is a positive integer or a function`);
+    }
+  }
+
   if (MERGING.has(rule.class)) {
     if (!IDENTITIES.includes(rule.identity)) {
       refuse('schema_violation', `${where} merges without naming where the identity comes from`);
@@ -77,15 +96,17 @@ function compileRule(id, rule, index) {
     class: rule.class,
     identity: rule.identity ?? null,
     key: rule.key ?? null,
+    weight: rule.weight ?? null,
     why: rule.why,
   });
 }
 
-function verdict({ opClass, why, key = null, identity = null }) {
+function verdict({ opClass, why, key = null, identity = null, weight = 1 }) {
   return Object.freeze({
     class: opClass,
     key,
     identity,
+    weight,
     // A merging write is safe to repeat because the repeat is the same write.
     // An artifact is not, unless the client named it, and a read always is.
     retrySafe: opClass === OP_CLASS.READ || MERGING.has(opClass) || identity === IDENTITY.DECLARED,
@@ -166,6 +187,7 @@ export function createClassifier(manifest = {}) {
         why: rule.why,
         key: rule.key ? rule.key(match, query, operation) : null,
         identity: rule.identity,
+        weight: weightOf(rule, match, query, operation),
       });
     }
 

@@ -38,6 +38,7 @@ export function planWrites(operations, { intervalMs = 1000, classifier = githubR
       why: classified.why,
       op: { method: String(operation.method).toUpperCase(), path: operation.path },
       payload: operation.payload ?? null,
+      weight: classified.weight ?? 1,
     });
   });
 
@@ -74,7 +75,10 @@ export function planWrites(operations, { intervalMs = 1000, classifier = githubR
   }
   for (const [key, members] of groups) {
     const { merged: [one], absorbed } = squash(members, { id: `call:${key}` });
-    squashed.push(call({ id: one.id, event: one, from: absorbed, at: null, key }));
+    // A merge does every part's work, so it costs the sum. A coalesced merge
+    // costs the last one, because the earlier ones never happen.
+    const weight = members.reduce((total, member) => total + (member.weight ?? 1), 0);
+    squashed.push(call({ id: one.id, event: one, from: absorbed, at: null, key, weight }));
   }
 
   // A serial write with a declared identity is the same write when it repeats
@@ -112,13 +116,14 @@ function samePayload(a, b) {
   return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }
 
-function call({ id, event, from, at, key = event.key }) {
+function call({ id, event, from, at, key = event.key, weight = event.weight ?? 1 }) {
   return {
     id,
     key: key ?? null,
     class: event.class,
     op: event.op,
     payload: event.payload,
+    weight,
     at,
     from,
     order: event.seq,
@@ -150,7 +155,7 @@ export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000, bac
   for (const entry of plan.calls) {
     // A full budget is a deferral, not a drop: the call still happens, in the
     // next window, and the wait is the window the limit is counted over.
-    if (budgets && !budgets.spend(subject, 1)) {
+    if (budgets && !budgets.spend(subject, entry.weight ?? 1)) {
       const wait = Math.max(1, Math.ceil(budgets.windowMs / 1000));
       deferred.push(deferEvent(
         { ...entry, retryAfterSeconds: wait, reason: 'budget' },
