@@ -37,6 +37,14 @@ export const STAGES = Object.freeze({
 
 export const STAGE_NAMES = Object.freeze(Object.keys(STAGES));
 
+// What a phase is FOR, in one clause, so a refusal reads like a rule rather
+// than like an index out of range.
+const DUTY = Object.freeze({
+  [PHASE.BEFORE]: 'decides and refuses, and does not act',
+  [PHASE.DURING]: 'acts and dials',
+  [PHASE.AFTER]: 'only observes',
+});
+
 export const stageName = (lifecycle, phase) => `${lifecycle}/${phase}`;
 
 export function assertStage(lifecycle, phase) {
@@ -69,6 +77,31 @@ export function createStage({ lifecycle, phase, fabric = null, traveler = null, 
     }
   }
 
+  // The matrix is the rule, so it has to bite where the acting happens. A step
+  // is handed a NARROWED traveler: one that holds what the stage allows and
+  // nothing else, so an `after` step cannot dial even when the traveler it was
+  // built with holds dial, and a `before` step cannot act on what it is still
+  // deciding. The narrowing is a refusal by name, not a silent trim, because a
+  // trimmed traveler looks like a granted one.
+  const narrow = (member) => Object.freeze({
+    id: member.id,
+    layer: member.layer,
+    groups: member.groups,
+    permissions: Object.freeze(member.permissions.filter((permission) => allowed.includes(permission))),
+    objects: member.objects,
+    may(permission, objectKey) {
+      if (!allowed.includes(permission)) return false;
+      return member.may(permission, objectKey);
+    },
+    assert(permission, objectKey) {
+      if (!allowed.includes(permission)) {
+        refuse('stage_refused', `${name} may not ${permission}: a ${phase} stage ${DUTY[phase]}`);
+      }
+      return member.assert(permission, objectKey);
+    },
+  });
+
+  const narrowed = cast.map(narrow);
   const receipts = [];
   const ran = new Set();
 
@@ -77,6 +110,9 @@ export function createStage({ lifecycle, phase, fabric = null, traveler = null, 
     lifecycle,
     phase,
     gate,
+    // What a pipe or a caller should act through while this stage is running.
+    traveler: narrowed[0] ?? null,
+    travelers: Object.freeze(narrowed),
 
     // A step returns nothing, the same rule as a hook and for the same reason:
     // a return value is how a rewrite starts. The step either completed or it
@@ -88,7 +124,7 @@ export function createStage({ lifecycle, phase, fabric = null, traveler = null, 
 
       let result;
       try {
-        result = fn({ stage, fabric, traveler, travelers: cast });
+        result = fn({ stage, fabric, traveler: narrowed[0] ?? null, travelers: narrowed });
       } catch (error) {
         if (isRefusal(error)) {
           receipts.push({ stage: name, step: id, ok: false, code: error.code, detail: error.detail });

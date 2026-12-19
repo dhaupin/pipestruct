@@ -9,6 +9,10 @@ import { lintLayers } from '../src/layers.mjs';
 import { lintPacks } from '../src/lint.mjs';
 import { LIFECYCLE, PHASE, STAGES, STAGE_NAMES, createStage } from '../src/stages.mjs';
 import { PipeRefusal, refuse } from '../src/refusals.mjs';
+import { runPipe } from '../src/harness.mjs';
+import { createRenderings, resolveRendering } from '../src/renderings.mjs';
+import { createBudget } from '../src/levers.mjs';
+import { decision } from '../src/contract.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const code = (expected) => (error) => error instanceof PipeRefusal && error.code === expected;
@@ -210,4 +214,69 @@ test('a before stage cannot dial even when its cast is allowed to', () => {
   assert.equal(connector.may(PERMISSION.DIAL, 'repo:acme/one'), true);
   const before = createStage({ lifecycle: LIFECYCLE.REQUEST, phase: PHASE.BEFORE, fabric, travelers: [pipe, connector] });
   assert.deepEqual(before.done().may, [PERMISSION.OBSERVE, PERMISSION.DECIDE]);
+});
+
+// --- the matrix bites where the acting happens -------------------------------
+//
+// The permission table was a declaration: a stage said what a phase may do, and
+// a step could still reach the traveler it was built with and dial from an
+// `after`. The narrowing is what makes the table a rule.
+
+const cast = (name = 'request/during') => {
+  const fabric = createFabric();
+  const target = `stage:${name}`;
+  fabric.object({ kind: 'stage', id: name });
+  fabric.group({ id: 'deciders', permissions: ['observe', 'decide'], objects: [target] });
+  fabric.group({ id: 'dialers', permissions: ['observe', 'dial'], objects: [target] });
+  const decider = fabric.init({ id: 'decider', layer: LAYER.PACKS, groups: ['deciders'] });
+  const dialer = fabric.init({ id: 'dialer', layer: LAYER.CONNECTORS, groups: ['dialers'] });
+  return { fabric, decider, dialer, target };
+};
+
+test('an after stage cannot dial even when its traveler holds dial', () => {
+  const { fabric, decider, dialer, target } = cast('request/after');
+  const stage = createStage({ lifecycle: LIFECYCLE.REQUEST, phase: PHASE.AFTER, fabric, travelers: [decider, dialer] });
+  assert.throws(() => stage.traveler.assert(PERMISSION.DIAL, target), code('stage_refused'));
+  assert.equal(stage.travelers[1].may(PERMISSION.DIAL, target), false, 'may() answers the matrix, not the grant');
+  assert.equal(stage.travelers[1].permissions.includes(PERMISSION.DIAL), false, 'the narrowed traveler does not claim dial');
+});
+
+test('a before stage decides and does not act; a during stage does both', () => {
+  const beforeCast = cast('request/before');
+  const before = createStage({ lifecycle: LIFECYCLE.REQUEST, phase: PHASE.BEFORE, fabric: beforeCast.fabric, travelers: [beforeCast.decider, beforeCast.dialer] });
+  assert.equal(before.travelers[0].assert(PERMISSION.DECIDE, beforeCast.target), true);
+  assert.throws(() => before.travelers[1].assert(PERMISSION.DIAL, beforeCast.target), code('stage_refused'));
+
+  const duringCast = cast('request/during');
+  const during = createStage({ lifecycle: LIFECYCLE.REQUEST, phase: PHASE.DURING, fabric: duringCast.fabric, travelers: [duringCast.decider, duringCast.dialer] });
+  assert.equal(during.travelers[0].assert(PERMISSION.DECIDE, duringCast.target), true);
+  assert.equal(during.travelers[1].assert(PERMISSION.DIAL, duringCast.target), true, 'during may act');
+});
+
+test('a step is handed the narrowed traveler, not the one it was built with', () => {
+  const { fabric, dialer } = cast('ci/after');
+  const stage = createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.AFTER, fabric, travelers: [dialer] });
+  let held = null;
+  stage.step({ id: 'look', fn: ({ traveler }) => { held = traveler.permissions; } });
+  assert.deepEqual(held, [PERMISSION.OBSERVE]);
+});
+
+test('a pipe runs in a request stage, and request/after is refused by name', () => {
+  const pack = {
+    id: 'stage-demo',
+    decide: () => decision({ verdict: 'BOUNDED', action: 'forward', reason: 'serial is paced' }),
+  };
+  const events = [{ id: 'e1', class: 'serial', seq: 0, payload: {} }];
+  const rendering = resolveRendering(createRenderings(), 'virtual', {});
+  const budget = () => createBudget(2);
+
+  const ciBefore = createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE });
+  assert.throws(() => runPipe({ pack, events, rendering, budget: budget(), stage: ciBefore }), code('unknown_stage'));
+
+  const after = createStage({ lifecycle: LIFECYCLE.REQUEST, phase: PHASE.AFTER });
+  assert.throws(() => runPipe({ pack, events, rendering, budget: budget(), stage: after }), code('stage_refused'));
+
+  const during = createStage({ lifecycle: LIFECYCLE.REQUEST, phase: PHASE.DURING });
+  const result = runPipe({ pack, events, rendering, budget: budget(), stage: during });
+  assert.equal(result.receipts.length, events.length);
 });

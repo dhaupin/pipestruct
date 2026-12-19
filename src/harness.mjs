@@ -4,6 +4,7 @@ import { refuse } from './refusals.mjs';
 import { createTrace } from './trace.mjs';
 import { HOOK, packHooks, runHook, runPackHooks } from './hooks.mjs';
 import { PERMISSION } from './fabric.mjs';
+import { LIFECYCLE, PHASE } from './stages.mjs';
 
 // One pipe over a list of events. The harness owns the order of operations:
 // plan the trace entry, apply the pack's decision, then settle. The trace is
@@ -36,7 +37,26 @@ export function runPipe({
   mode = 'live',
   pace = null,
   guard = null,
+  stage = null,
 }) {
+  // A pipe is a request, so it runs inside a request stage or it does not run.
+  // `request/after` is refused by name: an after stage only observes, and a
+  // pipe that decided would be a post-phase rewriting history.
+  if (stage) {
+    if (typeof stage.step !== 'function' || typeof stage.name !== 'string') {
+      refuse('unknown_stage', 'runPipe needs a stage from createStage');
+    }
+    if (stage.lifecycle !== LIFECYCLE.REQUEST) {
+      refuse('unknown_stage', `a pipe is a request, and ${stage.name} is a ${stage.lifecycle} stage`);
+    }
+    if (stage.phase === PHASE.AFTER) {
+      refuse('stage_refused', `${stage.name} only observes; a pipe decides, so run it in request/before or request/during`);
+    }
+    // The stage's narrowed traveler is the one that acts, so the pipe inherits
+    // the stage's authority rather than the caller's.
+    traveler = traveler ?? stage.traveler;
+  }
+
   // Under a fabric, nothing runs without a traveler, and the traveler must be
   // allowed to decide on this pipe. Outside a fabric the frame runs unmanaged,
   // which is what tests and a local run want and what a deployment must not do.

@@ -82,6 +82,25 @@ Each traveler must be granted `observe` on `stage:<lifecycle>/<phase>`, and a ga
 | `stage_incomplete` | a required step never ran |
 | `stage_rewrite` | a step returned a value |
 
+## The matrix bites where the acting happens
+
+The permission table is a declaration until something consults it at the point of action. A step is therefore handed a **narrowed traveler**, not the one the stage was built with:
+
+- `permissions` holds only what the stage allows, so an `after` step's traveler does not claim `dial`;
+- `may(permission)` answers the matrix first, so a probe gets the truth rather than the grant;
+- `assert(permission)` refuses with `stage_refused` and names the phase's duty ("an after stage only observes"), rather than passing the question to a traveler that would have said yes.
+
+The narrowing is a refusal, not a trim. A trimmed traveler looks like a granted one, and the defect it hides is exactly the one the nine stages exist to prevent: a post-phase that can still act.
+
+A pipe is a request, so it runs inside a request stage or it does not run:
+
+```js
+const stage = createStage({ lifecycle: LIFECYCLE.REQUEST, phase: PHASE.DURING, fabric, travelers: [decider, dialer] });
+const result = runPipe({ pack, events, rendering, stage });   // the stage's narrowed traveler acts
+```
+
+`runPipe` refuses a `ci` or `publish` stage by name (`unknown_stage`) and refuses `request/after` (`stage_refused`), because a pipe decides and an after stage only observes. `request/before` is legal: it is where a gate refuses before anything is sent.
+
 ## What a stage is not
 
 Not a scheduler. It does not run itself, it does not know when CI starts, and it does not poll. Something else decides that a lifecycle is beginning and calls the stage.
