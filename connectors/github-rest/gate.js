@@ -1,0 +1,134 @@
+import { OP_CLASS } from '../../src/contract.mjs';
+import { refuse } from '../../src/refusals.mjs';
+import { coalesce, deferEvent, pace, squash } from '../../src/levers.mjs';
+import { classifyOperation, retryAfterOf } from './classify.js';
+
+// The two halves of the gate. `planWrites` decides which logical operations
+// become which physical calls; `sendPlan` makes the calls and turns a throttle
+// into a deferral. Between them they are the whole reason this connector
+// exists: a brain may write per thought, and the forge only sees what its own
+// limits allow.
+
+/**
+ * Turn a burst of logical operations into the calls the forge will actually
+ * receive. Nothing is dropped: every input id is either in a call's `from`
+ * list or named in `superseded`.
+ *
+ * @param {Array<{id: string, method: string, path: string, payload?: *, seq?: number}>} operations
+ * @param {{intervalMs?: number}} [options]
+ * @returns {{calls: Array<object>, reads: Array<object>, superseded: string[]}}
+ */
+export function planWrites(operations, { intervalMs = 1000 } = {}) {
+  if (!Array.isArray(operations)) refuse('bad_event', 'planWrites needs a list of operations');
+  if (!Number.isInteger(intervalMs) || intervalMs < 0) {
+    refuse('bad_event', `intervalMs must be a non-negative integer, got ${intervalMs}`);
+  }
+
+  const events = operations.map((operation, index) => {
+    if (!operation || typeof operation.id !== 'string' || operation.id.length === 0) {
+      refuse('bad_event', 'every operation needs an id');
+    }
+    const classified = classifyOperation(operation);
+    return Object.freeze({
+      id: operation.id,
+      seq: Number.isInteger(operation.seq) ? operation.seq : index,
+      class: classified.class,
+      key: classified.key,
+      why: classified.why,
+      op: { method: String(operation.method).toUpperCase(), path: operation.path },
+      payload: operation.payload ?? null,
+    });
+  });
+
+  const firstSeq = new Map();
+  const seqOf = new Map();
+  for (const event of events) {
+    seqOf.set(event.id, event.seq);
+    const slot = event.key ?? event.id;
+    if (!firstSeq.has(slot)) firstSeq.set(slot, event.seq);
+  }
+
+  const reads = events
+    .filter((event) => event.class === OP_CLASS.READ)
+    .map((event) => call({ id: `read:${event.id}`, event, from: [event.id], at: null }));
+
+  const coalescible = events.filter((event) => event.class === OP_CLASS.COALESCIBLE);
+  const { merged, superseded } = coalescible.length > 0
+    ? coalesce(coalescible)
+    : { merged: [], superseded: [] };
+  const coalesced = merged.map((event) => call({
+    id: `call:${event.key}`,
+    event,
+    from: coalescible.filter((e) => e.key === event.key).map((e) => e.id),
+    at: null,
+  }));
+
+  const squashed = [];
+  const groups = new Map();
+  for (const event of events) {
+    if (event.class !== OP_CLASS.SQUASHABLE) continue;
+    const key = event.key ?? event.id;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(event);
+  }
+  for (const [key, members] of groups) {
+    const { merged: [one], absorbed } = squash(members, { id: `call:${key}` });
+    squashed.push(call({ id: one.id, event: one, from: absorbed, at: null, key }));
+  }
+
+  const paced = pace(
+    events.filter((event) => event.class === OP_CLASS.SERIAL),
+    { intervalMs },
+  );
+  const serial = paced.map((event) => call({ id: event.id, event, from: [event.id], at: event.at }));
+
+  const calls = [...coalesced, ...squashed, ...serial]
+    .sort((a, b) => (firstSeq.get(a.key ?? a.from[0]) ?? 0) - (firstSeq.get(b.key ?? b.from[0]) ?? 0) || a.order - b.order)
+    .map((entry, index) => Object.freeze({ ...entry, order: index }));
+
+  return { calls, reads, superseded };
+}
+
+function call({ id, event, from, at, key = event.key }) {
+  return {
+    id,
+    key: key ?? null,
+    class: event.class,
+    op: event.op,
+    payload: event.payload,
+    at,
+    from,
+    order: event.seq,
+  };
+}
+
+/**
+ * Make the calls in order, and turn a throttle into a deferral carrying the
+ * forge's own number. A deferral always outlives the wait it was given, so a
+ * queue cannot expire an event before the forge said to retry it.
+ *
+ * @param {{calls: Array<object>}} plan
+ * @param {(call: object) => Promise<{status?: number, headers?: object}>|{status?: number, headers?: object}} transport
+ * @param {{at?: number, maxAgeMs?: number}} [options]
+ * @returns {Promise<{sent: Array<object>, deferred: Array<object>}>}
+ */
+export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000 } = {}) {
+  if (!plan || !Array.isArray(plan.calls)) refuse('bad_event', 'sendPlan needs a plan with calls');
+  if (typeof transport !== 'function') refuse('bad_event', 'sendPlan needs a transport');
+
+  const sent = [];
+  const deferred = [];
+  for (const entry of plan.calls) {
+    const response = await transport(entry);
+    const wait = retryAfterOf(response ?? {}, Math.floor(at / 1000));
+    if (wait === null) {
+      sent.push(Object.freeze({ ...entry, response: response ?? null }));
+      continue;
+    }
+    deferred.push(deferEvent(
+      { ...entry, retryAfterSeconds: wait },
+      { at, maxAgeMs: Math.max(maxAgeMs, wait * 1000) },
+    ));
+  }
+  return { sent, deferred };
+}

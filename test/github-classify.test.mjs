@@ -32,15 +32,40 @@ test('every call that is an artifact is serial', () => {
 test('last-write-wins edits are coalescible', () => {
   assert.equal(cls('PATCH', '/repos/o/r/issues/1'), OP_CLASS.COALESCIBLE);
   assert.equal(cls('PATCH', '/repos/o/r/pulls/1'), OP_CLASS.COALESCIBLE);
-  assert.equal(cls('POST', '/repos/o/r/issues/1/labels'), OP_CLASS.COALESCIBLE);
+  assert.equal(cls('PUT', '/repos/o/r/issues/1/labels'), OP_CLASS.COALESCIBLE);
   assert.equal(cls('DELETE', '/repos/o/r/issues/1/labels/wip'), OP_CLASS.COALESCIBLE);
   assert.equal(cls('PUT', '/repos/o/r/contents/docs/x.md'), OP_CLASS.COALESCIBLE);
   assert.equal(cls('DELETE', '/repos/o/r/contents/docs/x.md'), OP_CLASS.COALESCIBLE);
   assert.equal(cls('PUT', '/repos/o/r/issues/1/lock'), OP_CLASS.COALESCIBLE);
 });
 
-test('a label set is squashable, because the call replaces the whole set', () => {
-  assert.equal(cls('PUT', '/repos/o/r/issues/1/labels'), OP_CLASS.SQUASHABLE);
+test('adding labels is squashable, because N adds are one call with the union', () => {
+  assert.equal(cls('POST', '/repos/o/r/issues/1/labels'), OP_CLASS.SQUASHABLE);
+});
+
+test('a review, a check run and a commit status are artifacts too', () => {
+  assert.equal(cls('POST', '/repos/o/r/pulls/1/reviews'), OP_CLASS.SERIAL);
+  assert.equal(cls('POST', '/repos/o/r/pulls/1/comments'), OP_CLASS.SERIAL);
+  assert.equal(cls('POST', '/repos/o/r/check-runs'), OP_CLASS.SERIAL);
+  assert.equal(cls('POST', '/repos/o/r/statuses/abc'), OP_CLASS.SERIAL);
+  assert.equal(cls('POST', '/repos/o/r/git/tags'), OP_CLASS.SERIAL);
+});
+
+test('the key names the write, not the endpoint family', () => {
+  const key = (method, path) => classifyOperation({ method, path }).key;
+  assert.equal(key('PATCH', '/repos/o/r/issues/7'), 'issue:o/r#7');
+  assert.equal(key('PATCH', '/repos/o/r/pulls/7'), 'pull:o/r#7');
+  assert.equal(key('PUT', '/repos/o/r/contents/docs/a.md?ref=main'), 'file:o/r:main:docs/a.md');
+  assert.equal(key('PUT', '/repos/o/r/contents/docs/a.md?ref=feature'), 'file:o/r:feature:docs/a.md');
+  assert.equal(key('PUT', '/repos/o/r/contents/docs/a.md'), 'file:o/r:HEAD:docs/a.md');
+  assert.equal(key('DELETE', '/repos/o/r/issues/7/labels/wip'), 'label:o/r#7:wip');
+  // Replacing a set and adding to it must not share a key, or one loses the other.
+  assert.equal(key('PUT', '/repos/o/r/issues/7/labels'), 'labels:o/r#7');
+  assert.equal(key('POST', '/repos/o/r/issues/7/labels'), 'labeladd:o/r#7');
+  // Nothing merges a read or a serial write, so neither has a key.
+  assert.equal(key('GET', '/repos/o/r/issues/7'), null);
+  assert.equal(key('POST', '/repos/o/r/issues/7/comments'), null);
+  assert.equal(key('POST', '/repos/o/r/something/new'), null);
 });
 
 test('a query string does not change the class', () => {
