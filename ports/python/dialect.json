@@ -1,0 +1,40 @@
+{
+  "dialect": 1,
+  "id": "python.reference",
+  "language": "python",
+  "prefix": "pipestruct_",
+  "codes": "spec/refusals.json",
+  "run": [
+    "python3",
+    "-m",
+    "pipestruct",
+    "conformance"
+  ],
+  "parity": [
+    "python3",
+    "-m",
+    "pipestruct",
+    "run"
+  ],
+  "implements": [
+    "refusals",
+    "contract",
+    "levers",
+    "table",
+    "renderings",
+    "trace",
+    "harness",
+    "ledger",
+    "worker"
+  ],
+  "skips": {
+    "when": "given.pack is a string",
+    "why": "the case names a JavaScript module, and this port imports no JavaScript; a case that named one could only be run by the engine that owns it"
+  },
+  "not_ported": [
+    "mash",
+    "hooks",
+    "fabric",
+    "services"
+  ]
+}

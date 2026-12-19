@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "name": "hooked-pipe",
+  "description": "A fixture pack that declares a hook by export name, used to prove the loader binds it from the module.",
+  "version": "1.0.0",
+  "entry": "index.js",
+  "hooks": {
+    "afterDecide": "countVerdicts"
+  }
+}

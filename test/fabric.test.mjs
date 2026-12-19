@@ -1,0 +1,296 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { ACTION, OP_CLASS, VERDICT, decision } from '../src/contract.mjs';
+import { LAYER, LAYERS } from '../src/layers.mjs';
+import { LAYER_PERMISSIONS, PERMISSION, createFabric } from '../src/fabric.mjs';
+import { runPipe } from '../src/harness.mjs';
+import { createBudget } from '../src/levers.mjs';
+import { PipeRefusal } from '../src/refusals.mjs';
+import { createRenderings, resolveRendering } from '../src/renderings.mjs';
+
+const code = (expected) => (error) => error instanceof PipeRefusal && error.code === expected;
+
+const pack = {
+  id: 'demo',
+  decide: ({ event }) => decision({ verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'plain', key: event.key }),
+};
+
+const event = () => ({ id: 'e1', key: 'k', class: OP_CLASS.SERIAL, seq: 0, payload: null });
+
+const run = (options = {}) =>
+  runPipe({
+    pack,
+    events: [event()],
+    rendering: resolveRendering(createRenderings(), 'virtual', { tier: 'private' }),
+    budget: createBudget(5),
+    tier: 'private',
+    ...options,
+  });
+
+function wired() {
+  const fabric = createFabric();
+  fabric.object({ kind: 'pipe', id: 'demo' });
+  fabric.object({ kind: 'repo', id: 'dhaupin/vant' });
+  return fabric;
+}
+
+test('an object is declared once, with a known kind', () => {
+  const fabric = wired();
+  assert.equal(fabric.object({ kind: 'secret', id: 'forge-token' }), 'secret:forge-token');
+  assert.throws(() => fabric.object({ kind: 'widget', id: 'x' }), code('unknown_object'));
+  assert.throws(() => fabric.object({ kind: 'pipe', id: 'demo' }), code('duplicate_object'));
+});
+
+test('a group cannot name a permission, an object or a wildcard that does not exist', () => {
+  const fabric = wired();
+  assert.throws(() => fabric.group({ id: 'g', permissions: ['write'] }), code('unknown_permission'));
+  assert.throws(() => fabric.group({ id: 'g', permissions: ['*'], objects: ['pipe:demo'] }), code('wildcard_grant'));
+  assert.throws(() => fabric.group({ id: 'g', objects: ['*'] }), code('wildcard_grant'));
+  assert.throws(() => fabric.group({ id: 'g', objects: ['repo:nope'] }), code('unknown_object'));
+  assert.throws(() => fabric.group({ id: 'g', includes: ['missing'] }), code('unknown_group'));
+});
+
+test('groups compose, and a cycle is unrepresentable rather than merely detected', () => {
+  const fabric = wired();
+  fabric.group({ id: 'reader', permissions: ['observe'], objects: ['pipe:demo'] });
+  fabric.group({ id: 'writer', permissions: ['decide'], objects: ['pipe:demo'], includes: ['reader'] });
+
+  const traveler = fabric.init({ id: 'p1', layer: LAYER.PACKS, groups: ['writer'] });
+  assert.deepEqual(traveler.permissions, ['decide', 'observe']);
+
+  // An include must already exist, so a group can never point forward to
+  // itself and a cycle cannot be built through this door.
+  assert.throws(() => fabric.group({ id: 'forward', includes: ['later'] }), code('unknown_group'));
+  assert.throws(() => fabric.group({ id: 'self', includes: ['self'] }), code('unknown_group'));
+});
+
+test('a group that grants beyond the layer is refused, not trimmed', () => {
+  const fabric = wired();
+  fabric.group({ id: 'ops', permissions: ['observe', 'dial'], objects: ['repo:dhaupin/vant'] });
+  assert.throws(
+    () => fabric.init({ id: 'p1', layer: LAYER.PACKS, groups: ['ops'] }),
+    code('layer_permission'),
+  );
+  const connector = fabric.init({ id: 'c1', layer: LAYER.CONNECTORS, groups: ['ops'] });
+  assert.deepEqual(connector.permissions, ['dial', 'observe']);
+});
+
+test('no layer can hold admin, so no traveler can grant itself anything', () => {
+  const fabric = wired();
+  fabric.group({ id: 'root', permissions: ['admin'], objects: ['pipe:demo'] });
+  for (const layer of LAYERS) {
+    assert.throws(
+      () => fabric.init({ id: `t-${layer}`, layer, groups: ['root'] }),
+      code('layer_permission'),
+      `${layer} accepted admin`,
+    );
+    assert.ok(!LAYER_PERMISSIONS[layer].includes(PERMISSION.ADMIN));
+  }
+});
+
+test('a traveler holds a permission and an object together, never either alone', () => {
+  const fabric = wired();
+  fabric.group({ id: 'pipe-only', permissions: ['observe'], objects: ['pipe:demo'] });
+  const traveler = fabric.init({ id: 'p1', layer: LAYER.PACKS, groups: ['pipe-only'] });
+
+  assert.equal(traveler.may('observe', 'pipe:demo'), true);
+  assert.equal(traveler.may('observe', 'repo:dhaupin/vant'), false, 'object not granted');
+  assert.equal(traveler.may('decide', 'pipe:demo'), false, 'permission not granted');
+  assert.throws(() => traveler.assert('observe', 'repo:dhaupin/vant'), code('not_granted'));
+  assert.throws(() => traveler.assert('decide', 'pipe:demo'), code('not_granted'));
+});
+
+test('a stopped traveler is revoked, and may returns false rather than throwing', () => {
+  const fabric = wired();
+  fabric.group({ id: 'g', permissions: ['decide'], objects: ['pipe:demo'] });
+  const traveler = fabric.init({ id: 'p1', layer: LAYER.PACKS, groups: ['g'] });
+
+  assert.equal(traveler.may('decide', 'pipe:demo'), true);
+  fabric.stop('p1');
+  assert.equal(traveler.may('decide', 'pipe:demo'), false);
+  assert.throws(() => traveler.assert('decide', 'pipe:demo'), code('revoked'));
+});
+
+test('the inspection is sorted, so two registries can be diffed', () => {
+  const fabric = wired();
+  fabric.group({ id: 'b', permissions: ['observe'], objects: ['pipe:demo'] });
+  fabric.group({ id: 'a', permissions: ['decide'], objects: ['pipe:demo'] });
+  fabric.init({ id: 'z', layer: LAYER.PACKS, groups: ['a'] });
+
+  const seen = fabric.inspect();
+  assert.deepEqual(seen.objects, ['pipe:demo', 'repo:dhaupin/vant']);
+  assert.deepEqual(seen.groups.map((g) => g.id), ['a', 'b']);
+  assert.deepEqual(seen.travelers.map((t) => t.id), ['z']);
+  assert.equal(seen.travelers[0].running, true);
+});
+
+test('under a fabric, a pipe with no traveler does not run', () => {
+  const fabric = wired();
+  assert.throws(() => run({ fabric }), code('unknown_traveler'));
+});
+
+test('under a fabric, a traveler without decide on the pipe does not run', () => {
+  const fabric = wired();
+  fabric.group({ id: 'watcher', permissions: ['observe'], objects: ['pipe:demo'] });
+  const traveler = fabric.init({ id: 'p1', layer: LAYER.PACKS, groups: ['watcher'] });
+  assert.throws(() => run({ fabric, traveler }), code('not_granted'));
+});
+
+test('a granted traveler runs the pipe and the receipts are unchanged', () => {
+  const fabric = wired();
+  fabric.group({ id: 'runner', permissions: ['observe', 'decide'], objects: ['pipe:demo'] });
+  const traveler = fabric.init({ id: 'p1', layer: LAYER.PACKS, groups: ['runner'] });
+
+  const managed = run({ fabric, traveler });
+  const unmanaged = run();
+
+  // Provenance is not a permission: the decision and the effect are the same
+  // either way. The only field that may differ is who the receipt names.
+  const withoutAttribution = (receipts) => receipts.map(({ attribution, ...rest }) => rest);
+  assert.deepEqual(withoutAttribution(managed.receipts), withoutAttribution(unmanaged.receipts));
+  assert.equal(managed.receipts[0].attribution.consumer, 'p1');
+  assert.equal(unmanaged.receipts[0].attribution.consumer, unmanaged.receipts[0].pipe);
+});
+
+test('the three sizes are the same mechanism: a gate observes, a firewall decides, a mesh scopes', () => {
+  const fabric = createFabric();
+  fabric.object({ kind: 'pipe', id: 'demo' });
+  fabric.object({ kind: 'pipe', id: 'other' });
+  fabric.object({ kind: 'repo', id: 'acme/one' });
+  fabric.object({ kind: 'repo', id: 'acme/two' });
+
+  // A gate: observe only, nothing may run.
+  fabric.group({ id: 'gate', permissions: ['observe'], objects: ['pipe:demo', 'pipe:other'] });
+  const gate = fabric.init({ id: 'gate-1', layer: LAYER.PACKS, groups: ['gate'] });
+  assert.throws(() => run({ fabric, traveler: gate }), code('not_granted'));
+
+  // A firewall: decide on one pipe, and one repo to dial.
+  fabric.group({ id: 'wall', permissions: ['observe', 'decide'], objects: ['pipe:demo'] });
+  fabric.group({ id: 'wall-egress', permissions: ['dial'], objects: ['repo:acme/one'] });
+  const wall = fabric.init({ id: 'wall-1', layer: LAYER.PACKS, groups: ['wall'] });
+  const wallEgress = fabric.init({ id: 'wall-egress', layer: LAYER.CONNECTORS, groups: ['wall-egress'] });
+
+  assert.equal(run({ fabric, traveler: wall }).receipts.length, 1);
+  assert.equal(wallEgress.may('dial', 'repo:acme/one'), true);
+  assert.equal(wallEgress.may('dial', 'repo:acme/two'), false);
+
+  // A mesh: a tenant is one group membership shared by the travelers that
+  // act for it, one per layer, and the two tenants cannot reach each other.
+  fabric.group({ id: 'tenant-a', permissions: ['observe', 'decide'], objects: ['pipe:demo'] });
+  fabric.group({ id: 'tenant-a-egress', permissions: ['dial'], objects: ['repo:acme/one'] });
+  fabric.group({ id: 'tenant-b-egress', permissions: ['dial'], objects: ['repo:acme/two'] });
+
+  const aPack = fabric.init({ id: 'a-pack', layer: LAYER.PACKS, groups: ['tenant-a'] });
+  const aDial = fabric.init({ id: 'a-dial', layer: LAYER.CONNECTORS, groups: ['tenant-a-egress'] });
+  const bDial = fabric.init({ id: 'b-dial', layer: LAYER.CONNECTORS, groups: ['tenant-b-egress'] });
+
+  assert.equal(run({ fabric, traveler: aPack }).receipts.length, 1);
+  assert.equal(aDial.may('dial', 'repo:acme/one'), true);
+  assert.equal(aDial.may('dial', 'repo:acme/two'), false, 'tenant a reached tenant b');
+  assert.equal(bDial.may('dial', 'repo:acme/one'), false, 'tenant b reached tenant a');
+  assert.equal(aPack.may('decide', 'pipe:other'), false, 'a pack decided outside its pipe');
+  // A layer cannot be talked into a permission it does not hold, which is why
+  // a server never decides and a pack never dials, at any tenant size.
+  assert.throws(
+    () => fabric.init({ id: 'a-srv', layer: LAYER.SRV, groups: ['tenant-a'] }),
+    code('layer_permission'),
+  );
+});
+
+test('a schema is loaded by the operator, and a contribution is checked against it', () => {
+  const fabric = wired();
+  const name = fabric.schema({
+    id: 'pack',
+    version: 1,
+    required: ['name', 'entry'],
+    fields: { name: 'string', entry: 'string', description: 'string', version: 'string' },
+  });
+  assert.equal(name, 'pack/1');
+
+  assert.equal(fabric.validate({ schema: 'pack/1', value: { name: 'p', entry: 'index.js' } }), true);
+
+  assert.throws(
+    () => fabric.validate({ schema: 'pack/1', value: { name: 'p' } }),
+    (error) => code('schema_violation')(error) && /missing entry/.test(error.message),
+  );
+  assert.throws(
+    () => fabric.validate({ schema: 'pack/1', value: { name: 7, entry: 'index.js' } }),
+    (error) => code('schema_violation')(error) && /name is not string/.test(error.message),
+  );
+  assert.throws(
+    () => fabric.validate({ schema: 'pack/1', value: [] }),
+    code('schema_violation'),
+  );
+});
+
+test('an unregistered schema is refused rather than skipped', () => {
+  const fabric = wired();
+  assert.throws(() => fabric.validate({ schema: 'pack/9', value: {} }), code('unknown_schema'));
+});
+
+test('a schema that contradicts itself or uses an unknown type is refused', () => {
+  const fabric = wired();
+  assert.throws(() => fabric.schema({ id: 'a', fields: { x: 'integer' } }), code('unknown_type'));
+  assert.throws(
+    () => fabric.schema({ id: 'b', required: ['x'], fields: {} }),
+    code('schema_violation'),
+  );
+  fabric.schema({ id: 'c', version: 1, fields: { x: 'string' } });
+  assert.throws(() => fabric.schema({ id: 'c', version: 1, fields: { x: 'string' } }), code('duplicate_schema'));
+});
+
+test('a registry is a document, and loading one goes through the same checks', () => {
+  const fabric = createFabric();
+  fabric.load({
+    document: {
+      schemas: [{ id: 'pack', version: 1, required: ['name'], fields: { name: 'string' } }],
+      objects: [{ kind: 'pipe', id: 'demo' }, { kind: 'repo', id: 'acme/one' }],
+      groups: [{ id: 'ops', permissions: ['observe', 'decide'], objects: ['pipe:demo'] }],
+    },
+  });
+
+  assert.deepEqual(fabric.inspect().schemas, ['pack/1']);
+  assert.deepEqual(fabric.inspect().objects, ['pipe:demo', 'repo:acme/one']);
+
+  const traveler = fabric.init({ id: 'p1', layer: LAYER.PACKS, groups: ['ops'] });
+  assert.equal(traveler.may('decide', 'pipe:demo'), true);
+
+  // A shipped registry cannot arrive with a grant the vocabulary forbids.
+  assert.throws(
+    () => createFabric().load({
+      document: { objects: [{ kind: 'pipe', id: 'demo' }], groups: [{ id: 'g', permissions: ['*'], objects: ['pipe:demo'] }] },
+    }),
+    code('wildcard_grant'),
+  );
+  assert.throws(
+    () => createFabric().load({
+      document: { objects: [{ kind: 'pipe', id: 'demo' }], groups: [{ id: 'g', permissions: ['observe'], objects: ['pipe:other'] }] },
+    }),
+    code('unknown_object'),
+  );
+});
+
+test('the shipped manifests satisfy the schema the gate loads', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const fabric = createFabric();
+  fabric.schema({
+    id: 'pack',
+    version: 1,
+    required: ['schemaVersion', 'name', 'entry'],
+    fields: { schemaVersion: 'number', name: 'string', entry: 'string', description: 'string', version: 'string' },
+  });
+
+  const packs = join(root, 'packs', 'public');
+  const names = readdirSync(packs);
+  assert.ok(names.length >= 6);
+
+  for (const name of names) {
+    const manifest = JSON.parse(readFileSync(join(packs, name, 'pack.json'), 'utf8'));
+    assert.equal(fabric.validate({ schema: 'pack/1', value: manifest }), true, name);
+    assert.equal(manifest.name, name, 'a pack directory and its manifest name must agree');
+  }
+});

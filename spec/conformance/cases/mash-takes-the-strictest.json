@@ -1,0 +1,33 @@
+{
+  "id": "mash-takes-the-strictest",
+  "spec": "SPEC v1 section 7",
+  "given": {
+    "pack": "mash:pipe-write-coalesce+pipe-header-policy",
+    "tier": "private",
+    "budget": 10
+  },
+  "events": [
+    {
+      "id": "e1",
+      "key": "k",
+      "class": "coalescible",
+      "seq": 0,
+      "payload": {
+        "v": 1
+      }
+    }
+  ],
+  "expect": {
+    "receipts": [
+      {
+        "event": "e1",
+        "action": "merge"
+      },
+      {
+        "event": "e1",
+        "action": "forward"
+      }
+    ],
+    "reasonIncludes": "pipe-write-coalesce:"
+  }
+}

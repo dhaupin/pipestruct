@@ -1,0 +1,253 @@
+import { ACTION, OP_CLASS, VERDICT, decision, isAction, isVerdict, receipt } from './contract.mjs';
+import { coalesce, createBudget, deferEvent, squash } from './levers.mjs';
+import { refuse } from './refusals.mjs';
+import { createTrace } from './trace.mjs';
+import { HOOK, packHooks, runHook, runPackHooks } from './hooks.mjs';
+import { PERMISSION } from './fabric.mjs';
+import { LIFECYCLE, PHASE } from './stages.mjs';
+
+// One pipe over a list of events. The harness owns the order of operations:
+// plan the trace entry, apply the pack's decision, then settle. The trace is
+// therefore never behind the effect.
+// Who is spending, on what, out of which line. The consumer is the traveler when
+// a fabric is in play and the pipe itself when the pipe is the caller, which is
+// the CLI case. A receipt that names neither is a receipt nobody can audit, so
+// the block is always present and `audit` refuses a forward that lacks one.
+function attributeFor({ traveler, pack, budget }) {
+  return {
+    consumer: traveler?.id ?? pack.id,
+    capability: `pipe:${pack.id}`,
+    budget: budget.limit,
+    remaining: budget.remaining,
+  };
+}
+
+export function runPipe({
+  pack,
+  events,
+  rendering,
+  budget = createBudget(100),
+  tier = 'private',
+  at = 0,
+  trace = null,
+  hooks = null,
+  fabric = null,
+  traveler = null,
+  decider = null,
+  mode = 'live',
+  pace = null,
+  guard = null,
+  stage = null,
+}) {
+  // A pipe is a request, so it runs inside a request stage or it does not run.
+  // `request/after` is refused by name: an after stage only observes, and a
+  // pipe that decided would be a post-phase rewriting history.
+  if (stage) {
+    if (typeof stage.step !== 'function' || typeof stage.name !== 'string') {
+      refuse('unknown_stage', 'runPipe needs a stage from createStage');
+    }
+    if (stage.lifecycle !== LIFECYCLE.REQUEST) {
+      refuse('unknown_stage', `a pipe is a request, and ${stage.name} is a ${stage.lifecycle} stage`);
+    }
+    if (stage.phase === PHASE.AFTER) {
+      refuse('stage_refused', `${stage.name} only observes; a pipe decides, so run it in request/before or request/during`);
+    }
+    // The stage's narrowed traveler is the one that acts, so the pipe inherits
+    // the stage's authority rather than the caller's.
+    traveler = traveler ?? stage.traveler;
+  }
+
+  // Under a fabric, nothing runs without a traveler, and the traveler must be
+  // allowed to decide on this pipe. Outside a fabric the frame runs unmanaged,
+  // which is what tests and a local run want and what a deployment must not do.
+  if (fabric) {
+    if (!traveler) refuse('unknown_traveler', `pipe ${pack.id} needs a traveler`);
+    // A mash is granted by its members, not by an id of its own: composition
+    // adds no authority, it can only narrow what the members already allow. So
+    // each member is asserted and a mash cannot smuggle a pack the registry
+    // never approved inside one it did.
+    if (pack.members) {
+      for (const member of pack.members) traveler.assert(PERMISSION.DECIDE, `pipe:${member.id}`);
+    } else {
+      traveler.assert(PERMISSION.DECIDE, `pipe:${pack.id}`);
+    }
+  }
+  // A pack's own hooks are validated before the first event, so a bad hook
+  // cannot fail halfway through a run.
+  packHooks(pack);
+  // decide() is the one pluggable step. In-process it is the pack's own
+  // method; out of process it is a pull from a sandboxed worker that never
+  // sees the state, the budget or the trace. Settling stays in the core.
+  const decide = decider ?? ((context) => pack.decide(context));
+  const t = trace ?? createTrace({ pipe: pack.id, tier, mode, budget: budget.limit });
+  const receipts = [];
+  const pending = new Map();
+  const queue = [];
+  const state = new Map();
+  let clock = at;
+
+  try {
+  for (const raw of events) {
+    // A guard is how a document takes authority back mid-run. It runs before
+    // the decision, so a revoked traveler cannot decide one more event.
+    if (guard) guard();
+    const event = normalize(raw);
+    runPackHooks(pack, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
+    runHook(hooks, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
+    const decided = decide({ event, state, budget, at: clock });
+    // A decider may hand back a raw object instead of going through decision(),
+    // so the vocabulary is checked here too. This is the one boundary every
+    // decider crosses: in process, in a mash, or in a sandbox.
+    if (!isVerdict(decided?.verdict)) refuse('unknown_verdict', String(decided?.verdict));
+    if (!isAction(decided?.action)) refuse('unknown_action', String(decided?.action));
+    runPackHooks(pack, HOOK.AFTER_DECIDE, { pipe: pack.id, event, decided, tier });
+    runHook(hooks, HOOK.AFTER_DECIDE, { pipe: pack.id, event, decided, tier });
+
+    t.plan({
+      event: event.id,
+      key: event.key,
+      class: event.class,
+      seq: event.seq,
+      action: decided.action,
+      verdict: decided.verdict,
+      reason: decided.reason,
+      attribution: attributeFor({ traveler, pack, budget }),
+    });
+
+    switch (decided.action) {
+      case ACTION.MERGE: {
+        const key = event.key ?? event.id;
+        const mode = decided.extra?.mergeMode ?? 'coalesce';
+        const slot = pending.get(key) ?? { mode, events: [] };
+        slot.events.push(event);
+        pending.set(key, slot);
+        receipts.push(receipt({ pipe: pack.id, event, decided, at: clock, attribution: attributeFor({ traveler, pack, budget }) }));
+        break;
+      }
+      case ACTION.DEFER: {
+        queue.push(deferEvent(event, { at: clock, maxAgeMs: decided.extra?.maxAgeMs }));
+        receipts.push(receipt({ pipe: pack.id, event, decided, at: clock, attribution: attributeFor({ traveler, pack, budget }) }));
+        break;
+      }
+      case ACTION.FORWARD:
+      case ACTION.DEGRADE: {
+        const outcome = settleForward({ pack, event, decided, rendering, budget, t, receipts, pipe: pack.id, at: clock, hooks, tier, pace, traveler });
+        if (outcome.deferred) {
+          queue.push(deferEvent(event, { at: clock, maxAgeMs: outcome.maxAgeMs }));
+        }
+        break;
+      }
+      case ACTION.DROP: {
+        t.settle(event.id, { dropped: true, reason: decided.reason });
+        receipts.push(receipt({ pipe: pack.id, event, decided, at: clock, attribution: attributeFor({ traveler, pack, budget }) }));
+        break;
+      }
+      default:
+        refuse('unknown_action', String(decided.action));
+    }
+
+    clock += 1;
+  }
+
+  // Flush the merges. Coalescing keeps the last write per key; squashing
+  // folds the whole group into one operation with an identical effect.
+  for (const [key, slot] of pending) {
+    if (guard) guard();
+    const merged =
+      slot.mode === 'squash'
+        ? squash(slot.events).merged[0]
+        : coalesce(slot.events).merged[0];
+    const decided = decision({
+      verdict: VERDICT.SHAPED,
+      action: ACTION.FORWARD,
+      reason: slot.mode === 'squash'
+        ? `squashed ${slot.events.length} writes of ${key}`
+        : `coalesced ${slot.events.length} writes of ${key}`,
+      key,
+    });
+    const outcome = settleForward({ pack, event: merged, decided, rendering, budget, t, receipts, pipe: pack.id, at: clock, hooks, tier, pace, traveler });
+    if (outcome.deferred) {
+      queue.push(deferEvent(merged, { at: clock, maxAgeMs: outcome.maxAgeMs }));
+    }
+    clock += 1;
+  }
+
+  return { receipts, trace: t.toJSON(), state, queue };
+  } catch (error) {
+    // A hook may record a refusal, and may not replace one. A failure inside
+    // the hook is swallowed here so the original refusal is what a caller sees.
+    if (hooks) {
+      try {
+        runHook(hooks, HOOK.ON_REFUSAL, { pipe: pack.id, error, tier });
+      } catch {
+        // deliberately empty: the original refusal outranks the observer
+      }
+    }
+    throw error;
+  }
+}
+
+function settleForward({ pack, event, decided, rendering, budget, t, receipts, pipe, at, hooks = null, tier = null, pace = null, traveler = null }) {
+  // Pacing is the outside world's limit and the budget is the frame's own, so
+  // pacing is asked first: a call that never happens must not spend a budget.
+  // The frame never sleeps and never retries. It defers, by name.
+  if (rendering.dials && pace && !pace.take(1)) {
+    const paced = decision({
+      verdict: VERDICT.BOUNDED,
+      action: ACTION.DEFER,
+      reason: 'paced, no token',
+      key: event.key ?? null,
+      extra: { maxAgeMs: 30_000 },
+    });
+    t.settle(event.id, { deferred: true, reason: paced.reason });
+    receipts.push(receipt({ pipe, event, decided: paced, at, attribution: attributeFor({ traveler, pack, budget }) }));
+    return { deferred: true, maxAgeMs: paced.extra.maxAgeMs };
+  }
+
+  if (!budget.spend(1)) {
+    // Budget exhaustion defers with a named reason. It never drops silently.
+    const bounded = decision({
+      verdict: VERDICT.BOUNDED,
+      action: ACTION.DEFER,
+      reason: 'budget exhausted, deferred',
+      key: event.key ?? null,
+      extra: { maxAgeMs: 60_000 },
+    });
+    t.settle(event.id, { deferred: true, reason: bounded.reason });
+    receipts.push(receipt({ pipe, event, decided: bounded, at, attribution: attributeFor({ traveler, pack, budget }) }));
+    return { deferred: true, maxAgeMs: bounded.extra.maxAgeMs };
+  }
+
+  const outcome = rendering.send(event);
+  runPackHooks(pack, HOOK.AFTER_FORWARD, { pipe, event, decided, outcome, tier });
+  runHook(hooks, HOOK.AFTER_FORWARD, { pipe, event, decided, outcome, tier });
+  t.settle(event.id, outcome);
+  receipts.push(
+    receipt({
+      attribution: attributeFor({ traveler, pack, budget }),
+      pipe,
+      event,
+      decided,
+      outcome: outcome.rendering,
+      at,
+    }),
+  );
+  return { deferred: false };
+}
+
+function normalize(raw) {
+  if (!raw || typeof raw !== 'object') refuse('bad_event', String(raw));
+  if (typeof raw.id !== 'string' || raw.id.length === 0) refuse('bad_event', 'event.id');
+  if (typeof raw.class !== 'string') refuse('bad_event', `${raw.id} has no class`);
+  if (!Object.values(OP_CLASS).includes(raw.class)) {
+    refuse('bad_event', `${raw.id} has unknown class ${raw.class}`);
+  }
+  return {
+    id: raw.id,
+    key: raw.key ?? null,
+    class: raw.class,
+    op: raw.op ?? null,
+    seq: Number.isInteger(raw.seq) ? raw.seq : 0,
+    payload: raw.payload ?? null,
+  };
+}

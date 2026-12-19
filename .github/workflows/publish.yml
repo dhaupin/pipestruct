@@ -1,0 +1,158 @@
+name: publish
+# The release ladder (the family shape, receipt dhaupin/eyestruct@4e2b552).
+# Three jobs drive a tag end to end: publish, cut the GH release, then verify
+# the cut against what the registry and GitHub actually serve. The gap the
+# shape closes: a publish step can go green while the registry result is
+# wrong, because nothing asserted the tarball in between.
+#
+# Publish rides npm Trusted Publishing (OIDC): NO publish token exists
+# anywhere. The `secrets.NPM_TOKEN` line this file used to carry was the
+# family-law violation ("no publish tokens anywhere") this adoption removes.
+# One-time setup per account: link the package to this repo under
+# npmjs.com -> package Settings -> Publishing access (the OIDC flow needs
+# that mapping to mint credentials). No secret is ever created.
+#
+# Scaffold: the adopter supplies package.json (the version truth) and its
+# test script. `npm publish` runs prepublishOnly automatically, so a red
+# battery cannot mint a tarball. The gate refuses 0.x (the family ladder:
+# 0.x is the manual ship lane) and, on a tag push, a tag that disagrees with
+# the packaged version. Every github context value reaches the script
+# through env, never inline interpolation.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'publish = registry cut | verify-only = re-run the trust ladder against what is already served'
+        required: false
+        default: 'publish'
+        type: choice
+        options: ['publish', 'verify-only']
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  publish:
+    if: github.event_name == 'push' || inputs.mode != 'verify-only'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.gate.outputs.version }}
+      tag: ${{ steps.gate.outputs.tag }}
+      publish: ${{ steps.gate.outputs.publish }}
+    steps:
+      # fetch-depth: 0 - the verify ladder's git archive needs the release
+      # commit reachable.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 20
+          registry-url: https://registry.npmjs.org
+      - name: npm floor for trusted publishing (11.5.1+)
+        run: npm install -g npm@^11
+      - id: gate
+        name: the gate - 0.x is the manual lane, tag == packaged version
+        env:
+          TAG_REF: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -e
+          V="$(node -p "require('./package.json').version")"
+          case "$V" in
+            0.*)
+              # 0.x is the manual ship lane: the registry step is skipped, and
+              # the tag still cuts a release with notes so the manual lane has
+              # an object to point at. Refusing with a red X on every legitimate
+              # 0.x tag trains people to ignore red Xs, which is how a gate
+              # stops being read.
+              echo "publish gate: $V is a 0.x manual ship lane - registry skipped, release still cut"
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              echo "version=$V" >> "$GITHUB_OUTPUT"
+              echo "tag=v$V" >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+          esac
+          if [ "$EVENT_NAME" = "push" ] && [ "$TAG_REF" != "v$V" ]; then
+            echo "publish gate: refusing - tag $TAG_REF does not equal the packaged version v$V (a tag that lies about its version never cuts)"; exit 1
+          fi
+          echo "publish gate: v$V passes the tag==version gate"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "tag=v$V" >> "$GITHUB_OUTPUT"
+      - name: Install
+        run: npm install --no-fund --no-audit
+      - name: npm publish (OIDC - no token secret involved)
+        # prepublishOnly rides this automatically: the adopter's test battery.
+        if: steps.gate.outputs.publish == 'true'
+        run: npm publish --provenance --access public
+
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # Notes are EXTRACTED from the CHANGELOG's own [version] section - a
+      # release body that disagrees with the changelog is drift, and an empty
+      # extraction refuses the cut. notes.md lives in RUNNER_TEMP: never a
+      # silent overwrite of a repo file that happens to carry the name.
+      - name: extract the release notes from the changelog (refuses empty)
+        env:
+          BLOCK_VERSION: ${{ needs.publish.outputs.version }}
+        run: |
+          set -e
+          NOTES="$(awk -v v="$BLOCK_VERSION" '
+            index($0, "## [" v "]") == 1 { grab=1; next }
+            grab && index($0, "## [") == 1 { exit }
+            grab { print }
+          ' CHANGELOG.md)"
+          if [ -z "$(printf '%s' "$NOTES" | tr -d '[:space:]')" ]; then
+            echo "release: no non-empty [${BLOCK_VERSION}] section in CHANGELOG.md - the tag and the changelog disagree"; exit 1
+          fi
+          printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
+      - name: cut the GH release from the tag (idempotent)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BLOCK_VERSION: ${{ needs.publish.outputs.version }}
+          BLOCK_TAG: ${{ needs.publish.outputs.tag }}
+        run: |
+          if gh release view "$BLOCK_TAG" > /dev/null 2>&1; then
+            echo "release $BLOCK_TAG already exists - not re-minting; the verify job judges its truth"
+          else
+            gh release create "$BLOCK_TAG" --title "pipestruct $BLOCK_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+
+  # The verify leg judges what the registry and GitHub actually serve, so it
+  # waits for release to cut the object and attach the tarball (a bare
+  # `needs: publish` let verify race release and red-flag a cut that landed).
+  # It ALSO stands alone in verify-only mode (publish skipped, release
+  # skipped, the ladder judged against what is already served and released).
+  verify:
+    needs: [publish, release]
+    if: >-
+      always() &&
+      (inputs.mode == 'verify-only' || needs.publish.outputs.publish == 'true') &&
+      (needs.publish.result == 'success' ||
+       (needs.publish.result == 'skipped' && inputs.mode == 'verify-only'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 20 }
+      - name: the post-publish trust ladder
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          V="$(node -p "require('./package.json').version")"
+          SERVED="$(npm view pipestruct@"$V" version)"
+          if [ "$SERVED" != "$V" ]; then
+            echo "verify: the registry serves pipestruct@$SERVED but this tree is $V"; exit 1
+          fi
+          echo "PASS registry serves pipestruct@$V"
+          gh release view "v$V" > /dev/null
+          echo "PASS GH release v$V exists"

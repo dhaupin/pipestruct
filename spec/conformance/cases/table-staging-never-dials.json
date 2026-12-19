@@ -1,0 +1,19 @@
+{
+  "id": "table-staging-never-dials",
+  "spec": "SPEC v1 section 4 and the tier rule, a staging run cannot dial whatever the pack decided",
+  "given": {
+    "tier": "staging",
+    "budget": 10,
+    "rendering": "http",
+    "pack": {
+      "id": "table-forwards",
+      "rules": [
+        { "when": { "class": "read" }, "then": { "verdict": "HELD", "action": "forward", "reason": "a plain read" } }
+      ]
+    }
+  },
+  "events": [
+    { "id": "e1", "key": "a", "class": "read", "seq": 0, "payload": { "v": 1 } }
+  ],
+  "expect": { "refuses": "staging_dials" }
+}

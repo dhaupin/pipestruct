@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 2,
+  "name": "Broken Pipe",
+  "description": "short",
+  "version": "one",
+  "entry": "missing.js"
+}

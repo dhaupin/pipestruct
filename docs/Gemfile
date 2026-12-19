@@ -1,0 +1,14 @@
+source 'https://rubygems.org'
+# No theme gem (docs use the custom layout, matching the fleet's docs) and
+# no sitemap/seo-tag plugins: freestruct generates sitemap.xml post-build
+# and owns all meta injection.
+gem 'jekyll', '~> 4.4'
+
+# Ruby 3.4 stopped shipping these as default gems, and jekyll's dependency
+# chain still requires them. Declaring them here keeps the lane on 3.4 instead
+# of pinning the whole build to an older ruby to work around one missing file.
+gem 'base64'
+gem 'bigdecimal'
+gem 'csv'
+gem 'logger'
+gem 'ostruct'

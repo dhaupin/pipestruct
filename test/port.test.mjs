@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { runPipe } from '../src/harness.mjs';
+import { createBudget } from '../src/levers.mjs';
+import { createRenderings, resolveRendering } from '../src/renderings.mjs';
+import { packFromTable } from '../src/table.mjs';
+
+// The port is the proof that the cases are a contract rather than a description
+// of this engine, so this test runs the Python implementation over the same
+// files and compares its report with what the files say. A skip is only honest
+// when the case names a JavaScript pack, and the counts are derived from the
+// case directory rather than pinned, so adding a case cannot quietly leave the
+// port behind.
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const caseDir = join(root, 'spec', 'conformance', 'cases');
+const portDir = join(root, 'ports', 'python');
+
+const cases = readdirSync(caseDir)
+  .filter((name) => name.endsWith('.json'))
+  .sort()
+  .map((name) => JSON.parse(readFileSync(join(caseDir, name), 'utf8')));
+
+const tableCases = cases.filter((item) => typeof item.given.pack === 'object');
+const moduleCases = cases.filter((item) => typeof item.given.pack === 'string');
+
+// A silent skip would be the vacuous green this repository refuses, so a
+// missing interpreter is a failure with the fix in the message.
+const port = (...args) => {
+  const result = spawnSync('python3', ['-m', 'pipestruct', ...args], { cwd: portDir, encoding: 'utf8' });
+  assert.equal(result.error, undefined, 'python3 is not on PATH, and the port test cannot be skipped honestly');
+  return result;
+};
+
+test('the port and this engine read the same case files', () => {
+  assert.ok(tableCases.length >= 5, `expected at least five table cases, found ${tableCases.length}`);
+  assert.ok(moduleCases.length > 0, 'expected at least one module-pack case for the skip report to name');
+});
+
+test('the Python port passes every table case and skips only the module packs', (t) => {
+  const result = port('conformance', caseDir);
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  const report = JSON.parse(result.stdout);
+
+  assert.deepEqual(report.failed, [], 'the port disagreed with a case');
+  assert.equal(report.passed, tableCases.length, 'the port should pass every table case');
+  assert.deepEqual(
+    report.skipped.map((item) => item.id).sort(),
+    moduleCases.map((item) => item.id).sort(),
+    'the skip report should name exactly the module-pack cases',
+  );
+  t.diagnostic(`port: ${report.passed} passed, ${report.skipped.length} skipped (module packs)`);
+});
+
+test('the port and this engine produce the same receipts, field for field', () => {
+  const spec = {
+    id: 'parity-demo',
+    rules: [
+      { when: { class: 'coalescible' }, then: { verdict: 'HELD', action: 'merge', reason: 'writes merge' } },
+      { when: { class: 'serial' }, then: { verdict: 'BOUNDED', action: 'forward', reason: 'serial is paced' } },
+    ],
+  };
+  const events = [
+    { id: 'e1', key: 'a', class: 'coalescible', seq: 0, payload: { v: 1 } },
+    { id: 'e2', key: 'a', class: 'coalescible', seq: 1, payload: { v: 2 } },
+    { id: 'e3', key: 'b', class: 'serial', seq: 2, payload: { v: 3 } },
+  ];
+
+  const here = runPipe({
+    pack: packFromTable(spec),
+    events,
+    rendering: resolveRendering(createRenderings(), 'virtual', {}),
+    budget: createBudget(2),
+  }).receipts;
+
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-port-'));
+  const packPath = join(dir, 'pack.json');
+  const eventsPath = join(dir, 'events.json');
+  writeFileSync(packPath, JSON.stringify(spec));
+  writeFileSync(eventsPath, JSON.stringify(events));
+  const result = port('run', '--pack', packPath, '--events', eventsPath, '--budget', '2');
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+
+  // The whole receipt, not a field list: attribution, clock and outcome are
+  // exactly the parts a port is most likely to get subtly wrong.
+  assert.deepEqual(JSON.parse(result.stdout).receipts, here);
+});

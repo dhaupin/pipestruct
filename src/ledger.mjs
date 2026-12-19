@@ -1,0 +1,102 @@
+import { closeSync, existsSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs';
+import { PipeRefusal, refuse } from './refusals.mjs';
+
+// A budget that survives a restart. The in-memory lever is the default and the
+// right choice for a single run; this is what an operator arms when a quota has
+// to mean something across processes, because a budget that resets on restart
+// is a budget that can be refunded by crashing.
+//
+// The file is a count, not a log. A log would be the better audit trail, but it
+// would also be a second receipt store with its own truncation and rotation
+// rules, and the receipts already carry who spent what. The count answers the
+// only question a restart asks: how much of the quota is already gone.
+
+const SCHEMA = 1;
+
+// A ledger that cannot be read is not a fresh ledger. Every failure mode here
+// refuses rather than starting at zero, because the zero case is the one an
+// attacker wants and the one a crash produces.
+export function createFileLedger(path) {
+  return {
+    read() {
+      if (!existsSync(path)) return 0;
+      let raw;
+      try {
+        raw = readFileSync(path, 'utf8');
+      } catch (error) {
+        refuse('ledger_corrupt', `${path}: ${error.code ?? error.message}`);
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        refuse('ledger_corrupt', `${path}: not JSON`);
+      }
+      if (parsed?.schemaVersion !== SCHEMA) {
+        refuse('ledger_corrupt', `${path}: schemaVersion ${parsed?.schemaVersion ?? 'missing'}, expected ${SCHEMA}`);
+      }
+      if (!Number.isInteger(parsed.spent) || parsed.spent < 0) {
+        refuse('ledger_corrupt', `${path}: spent ${parsed.spent}`);
+      }
+      return parsed.spent;
+    },
+
+    // Write then rename, so a crash mid-write leaves the previous count rather
+    // than a half-written file that would read as corrupt on the next start.
+    write(spent) {
+      const body = `${JSON.stringify({ schemaVersion: SCHEMA, spent })}\n`;
+      const temp = `${path}.tmp`;
+      try {
+        const fd = openSync(temp, 'w');
+        try {
+          writeSync(fd, body);
+        } finally {
+          closeSync(fd);
+        }
+        renameSync(temp, path);
+      } catch (error) {
+        refuse('ledger_unwritable', `${path}: ${error.code ?? error.message}`);
+      }
+    },
+  };
+}
+
+export function createLedgerBudget({ limit, ledger }) {
+  if (!Number.isInteger(limit) || limit < 0) {
+    refuse('bad_event', `budget limit must be a non-negative integer, got ${limit}`);
+  }
+  if (!ledger || typeof ledger.read !== 'function' || typeof ledger.write !== 'function') {
+    refuse('bad_event', 'a ledger budget needs a ledger with read() and write()');
+  }
+
+  let spent = ledger.read();
+
+  return {
+    limit,
+    get spent() {
+      return spent;
+    },
+    get remaining() {
+      return Math.max(0, limit - spent);
+    },
+    get exhausted() {
+      return spent >= limit;
+    },
+    spend(n = 1) {
+      if (spent + n > limit) return false;
+      // The write comes first. A spend that is counted in memory but not on
+      // disk is a spend the next process will repeat, so a ledger that cannot
+      // record it refuses instead of overspending. The wrapping lives here
+      // rather than in the file ledger so the promise holds for any ledger an
+      // operator supplies.
+      try {
+        ledger.write(spent + n);
+      } catch (error) {
+        if (error instanceof PipeRefusal) throw error;
+        refuse('ledger_unwritable', `${error.code ?? error.message}`);
+      }
+      spent += n;
+      return true;
+    },
+  };
+}

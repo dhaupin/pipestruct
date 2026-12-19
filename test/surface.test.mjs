@@ -1,0 +1,204 @@
+// The extension surface is the attack surface, so it gets a gate rather than a
+// paragraph. A pack decides; it does not dial, read the host, or import the
+// frame's authority. These tests are the gate's own, and the one that matters
+// most is the marker: a pack that reaches for the host must be refused while it
+// is still text, before the import that would run it.
+
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { lintPacks } from '../src/lint.mjs';
+import { loadPack } from '../src/packs.mjs';
+import { assertSurface, scanSurface } from '../src/surface.mjs';
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const pack = (body) => `export default {
+  id: 'pipe-probe',
+  title: 'probe',
+  properties: [1],
+  appliesTo() { return true; },
+  decide() { ${body} },
+};\n`;
+
+function tree(files) {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-surface-'));
+  mkdirSync(join(dir, 'pipe-probe'));
+  writeFileSync(join(dir, 'pipe-probe', 'pack.json'), JSON.stringify({
+    schemaVersion: 1,
+    name: 'pipe-probe',
+    description: 'A pack that exists only for this test.',
+    version: '0.1.0',
+    entry: 'index.js',
+  }));
+  for (const [name, body] of Object.entries(files)) {
+    writeFileSync(join(dir, 'pipe-probe', name), body);
+  }
+  return dir;
+}
+
+test('every shipped pack keeps to the decision vocabulary', () => {
+  const dirs = readdirSync(join(root, 'packs', 'public'));
+  assert.ok(dirs.length > 0, 'expected shipped packs to check');
+  for (const name of dirs) {
+    const report = scanSurface(join(root, 'packs', 'public', name, 'index.js'));
+    assert.deepEqual(report.findings, [], `${name} reaches outside the vocabulary`);
+    assert.ok(report.files.length >= 1, `${name} was not read`);
+  }
+});
+
+test('a host builtin is refused', () => {
+  const dir = tree({ 'index.js': `import { readFileSync } from 'node:fs';\n${pack('return null;')}` });
+  try {
+    const report = scanSurface(join(dir, 'pipe-probe', 'index.js'));
+    assert.equal(report.ok, false);
+    assert.equal(report.findings[0].code, 'layer_capability');
+    assert.match(report.findings[0].detail, /node:fs/);
+    assert.throws(() => assertSurface(join(dir, 'pipe-probe', 'index.js')), (error) => error.code === 'layer_capability');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the frame authority is refused', () => {
+  const dir = tree({ 'index.js': `import { createRenderings } from '../../../src/renderings.mjs';\n${pack('return null;')}` });
+  try {
+    const report = scanSurface(join(dir, 'pipe-probe', 'index.js'));
+    assert.equal(report.ok, false);
+    assert.match(report.findings[0].detail, /renderings\.mjs/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a dependency is refused', () => {
+  const dir = tree({ 'index.js': `import lodash from 'lodash';\n${pack('return null;')}` });
+  try {
+    const report = scanSurface(join(dir, 'pipe-probe', 'index.js'));
+    assert.equal(report.ok, false);
+    assert.match(report.findings[0].detail, /lodash/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a computed import is refused, because it cannot be read', () => {
+  const dir = tree({ 'index.js': pack("const name = 'node:fs'; return import(name);") });
+  try {
+    const report = scanSurface(join(dir, 'pipe-probe', 'index.js'));
+    assert.equal(report.ok, false);
+    assert.match(report.findings[0].detail, /computed import/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a helper is followed, so hiding an import one file away does not work', () => {
+  const dir = tree({
+    'index.js': `import { helper } from './helper.js';\n${pack('return helper();')}`,
+    'helper.js': `import { writeFileSync } from 'node:fs';\nexport const helper = () => null;\n`,
+  });
+  try {
+    const report = scanSurface(join(dir, 'pipe-probe', 'index.js'));
+    assert.equal(report.ok, false);
+    assert.match(report.findings[0].detail, /node:fs/);
+    assert.equal(report.files.length, 2, 'the helper was not read');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a dial around the rendering is refused', () => {
+  const dir = tree({ 'index.js': pack("return fetch('https://example.com');") });
+  try {
+    const report = scanSurface(join(dir, 'pipe-probe', 'index.js'));
+    assert.equal(report.ok, false);
+    assert.match(report.findings[0].detail, /fetch/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the host process is refused', () => {
+  const dir = tree({ 'index.js': pack("return process.env.HOME;") });
+  try {
+    const report = scanSurface(join(dir, 'pipe-probe', 'index.js'));
+    assert.equal(report.ok, false);
+    assert.match(report.findings[0].detail, /process/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a comment or a string that mentions fetch is not a finding', () => {
+  const dir = tree({
+    'index.js': `// this pack never calls fetch( and never imports node:fs\n/* import x from 'node:fs' */\n${pack("return { reason: 'we do not fetch anything' };")}`,
+  });
+  try {
+    const report = scanSurface(join(dir, 'pipe-probe', 'index.js'));
+    assert.deepEqual(report.findings, []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the decision vocabulary is allowed', () => {
+  const dir = tree({
+    'index.js': `import { decision } from '${join(root, 'src', 'contract.mjs')}';\nimport { refuse } from '${join(root, 'src', 'refusals.mjs')}';\n${pack("return decision({ verdict: 'HELD', action: 'forward', reason: 'probe' });")}`,
+  });
+  try {
+    assert.deepEqual(scanSurface(join(dir, 'pipe-probe', 'index.js')).findings, []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the package subpaths are the vocabulary, and the root is the frame', () => {
+  const allowed = tree({
+    'index.js': `import { decision } from 'pipestruct/contract';\nimport { refuse } from 'pipestruct/refusals';\n${pack("return decision({ verdict: 'HELD', action: 'forward', reason: 'probe' });")}`,
+  });
+  const refused = tree({ 'index.js': `import { createRenderings } from 'pipestruct';\n${pack('return null;')}` });
+  try {
+    assert.deepEqual(scanSurface(join(allowed, 'pipe-probe', 'index.js')).findings, []);
+    const report = scanSurface(join(refused, 'pipe-probe', 'index.js'));
+    assert.equal(report.ok, false);
+    assert.match(report.findings[0].detail, /pipestruct\/contract/);
+  } finally {
+    rmSync(allowed, { recursive: true, force: true });
+    rmSync(refused, { recursive: true, force: true });
+  }
+});
+
+test('loadPack refuses before the module runs', async () => {
+  const dir = tree({
+    'index.js': `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(join(tmpdir(), 'pipestruct-marker.txt'))}, 'ran');\n${pack('return null;')}`,
+  });
+  const marker = join(tmpdir(), 'pipestruct-marker.txt');
+  rmSync(marker, { force: true });
+  try {
+    await assert.rejects(
+      () => loadPack(join(dir, 'pipe-probe')),
+      (error) => error.code === 'layer_capability',
+    );
+    assert.equal(existsSync(marker), false, 'the module ran before the surface was read');
+  } finally {
+    rmSync(marker, { force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('lint reports the surface instead of throwing', () => {
+  const dir = tree({ 'index.js': `import { readFileSync } from 'node:fs';\n${pack('return null;')}` });
+  try {
+    const report = lintPacks(dir);
+    assert.equal(report.ok, false);
+    assert.equal(report.refusals[0].code, 'pipestruct_layer_capability');
+    assert.match(report.refusals[0].detail, /pipe-probe/);
+    assert.deepEqual(report.verdicts, [], 'a pack that reaches outside the vocabulary was reported held');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

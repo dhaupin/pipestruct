@@ -1,0 +1,8 @@
+# Freestruct post-render SEO layer for the baked docs.
+# Canonical math: site.url + basePath + relSlug => docs.creadev.org/pipestruct/<page>
+site:
+  name: pipestruct docs
+  url: https://docs.creadev.org
+  description: The shared /packs SPEC — manifest contract, entry profiles, lifecycle, and the lint CLI.
+basePath: /pipestruct
+breadcrumb: true

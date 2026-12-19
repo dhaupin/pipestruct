@@ -1,0 +1,118 @@
+import { refuse } from './refusals.mjs';
+
+// A limit is counted against something, and that something is the subject. A
+// token, a channel, an account, an address: the forge counts per credential and
+// the service counts per conversation, and a gate that keeps one number for all
+// of them is a gate that is either unfair to the quiet client or generous to the
+// loud one. So the budget is a table, keyed by subject, and every subject spends
+// from its own row.
+//
+// The classifier names the KIND (it knows what a service counts) and, when the
+// route says so, the VALUE. The caller supplies the credential, because only the
+// caller holds it: a gate that derived a token from a payload would be a gate
+// that logs secrets. So `subject()` may return `{ kind: 'token', value: null }`,
+// which means "this is a per-credential limit, and the credential is yours".
+
+export const SUBJECT = Object.freeze({
+  TOKEN: 'token',
+  CHANNEL: 'channel',
+  ACCOUNT: 'account',
+  ADDRESS: 'address',
+  SESSION: 'session',
+});
+
+export const SUBJECTS = Object.freeze(Object.values(SUBJECT));
+
+/**
+ * The table key for a subject, or null when the value is the caller's to supply.
+ *
+ * @param {{kind?: string, value?: string|null}} subject
+ * @returns {string|null}
+ */
+export function subjectKey(subject) {
+  if (!subject || typeof subject !== 'object') refuse('bad_event', 'a subject is an object');
+  const { kind, value = null } = subject;
+  if (!SUBJECTS.includes(kind)) {
+    refuse('bad_event', `subject kind must be one of ${SUBJECTS.join(', ')}, got ${String(kind)}`);
+  }
+  if (value === null) return null;
+  if (typeof value !== 'string' || value.length === 0) {
+    refuse('bad_event', 'a subject value must be a non-empty string, or null for the caller to supply');
+  }
+  return `${kind}:${value}`;
+}
+
+/**
+ * One budget per subject, created on demand.
+ *
+ * The table is capped, because a subject is a caller-supplied string and an
+ * uncapped map keyed by caller-supplied strings is a memory leak with a
+ * rate-limit costume. The cap is a refusal, not an eviction: silently forgetting
+ * a subject's spend is how a limit stops being a limit.
+ *
+ * @param {{limit: number, windowMs?: number, maxSubjects?: number}} options
+ */
+export function createSubjectBudgets({ limit, windowMs = 60_000, maxSubjects = 64 } = {}) {
+  if (!Number.isInteger(limit) || limit < 0) {
+    refuse('bad_event', `budget limit must be a non-negative integer, got ${limit}`);
+  }
+  if (!Number.isInteger(windowMs) || windowMs <= 0) {
+    refuse('bad_event', `windowMs must be a positive integer, got ${windowMs}`);
+  }
+  if (!Number.isInteger(maxSubjects) || maxSubjects < 1) {
+    refuse('bad_event', `maxSubjects must be a positive integer, got ${maxSubjects}`);
+  }
+
+  const rows = new Map();
+  const row = (subject) => {
+    const key = subjectKey(subject);
+    if (key === null) {
+      refuse('bad_event', 'a budget needs the subject value: pass the credential or channel you are spending from');
+    }
+    let entry = rows.get(key);
+    if (!entry) {
+      if (rows.size >= maxSubjects) {
+        refuse('budget_exhausted', `the subject table holds ${maxSubjects} rows; ${key} would grow it without bound`);
+      }
+      entry = { key, kind: subject.kind, spent: 0 };
+      rows.set(key, entry);
+    }
+    return entry;
+  };
+
+  return Object.freeze({
+    limit,
+    windowMs,
+    maxSubjects,
+    get size() {
+      return rows.size;
+    },
+    /** Spend `n` from this subject's row. False means the row is full, not broken. */
+    spend(subject, n = 1) {
+      if (!Number.isInteger(n) || n < 1) refuse('bad_event', `spend needs a positive integer, got ${n}`);
+      const entry = row(subject);
+      if (entry.spent + n > limit) return false;
+      entry.spent += n;
+      return true;
+    },
+    /** What a subject has spent, without creating a row for it. */
+    peek(subject) {
+      const key = subjectKey(subject);
+      const entry = key === null ? null : rows.get(key);
+      const spent = entry ? entry.spent : 0;
+      return { key, spent, remaining: limit - spent, exhausted: spent >= limit };
+    },
+    /** A new window. The caller owns the clock; the table only holds the counts. */
+    reset(subject) {
+      const key = subjectKey(subject);
+      if (key === null) {
+        rows.clear();
+        return;
+      }
+      rows.delete(key);
+    },
+    subjects() {
+      return [...rows.values()].map((entry) => Object.freeze({ ...entry }));
+    },
+  });
+}

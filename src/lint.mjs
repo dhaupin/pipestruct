@@ -1,0 +1,104 @@
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { scanSurface } from './surface.mjs';
+
+const SEMVER = /^\d+\.\d+\.\d+/;
+const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+
+// The SPEC v1 manifest shape, checked natively so the gate works with zero
+// dependencies and no network. It is a subset of packstruct's lint, and it
+// is deliberately the subset this host relies on.
+export function lintPacks(root) {
+  const verdicts = [];
+  const refusals = [];
+  const seen = new Map();
+  const dirs = findPackDirs(root);
+
+  if (dirs.length === 0) {
+    refusals.push({ code: 'pipestruct_bad_manifest', detail: `no packs tree at ${root}` });
+    return { ok: false, verdicts, refusals };
+  }
+
+  for (const dir of dirs.sort()) {
+    const name = basename(dir);
+    const manifestPath = join(dir, 'pack.json');
+
+    let manifest;
+    try {
+      manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    } catch (error) {
+      refusals.push({ code: 'pipestruct_bad_manifest', detail: `${name}: ${error.message}` });
+      continue;
+    }
+
+    const problems = [];
+    if (manifest.schemaVersion !== 1) problems.push('schemaVersion must be 1');
+    if (typeof manifest.name !== 'string' || !KEBAB.test(manifest.name)) {
+      problems.push('name must be kebab-case');
+    } else if (manifest.name !== name) {
+      problems.push(`name ${manifest.name} does not match the directory`);
+    }
+    if (typeof manifest.description !== 'string' || manifest.description.length < 20) {
+      problems.push('description must be a sentence');
+    }
+    if (typeof manifest.version !== 'string' || !SEMVER.test(manifest.version)) {
+      problems.push('version must be semver');
+    }
+    if (typeof manifest.entry !== 'string' || !existsSync(join(dir, manifest.entry))) {
+      problems.push('entry must name an existing file');
+    }
+    if (manifest.hooks !== undefined) {
+      const points = ['beforeDecide', 'afterDecide', 'afterForward', 'onRefusal'];
+      if (manifest.hooks === null || typeof manifest.hooks !== 'object' || Array.isArray(manifest.hooks)) {
+        problems.push('hooks must be an object of point to export name');
+      } else {
+        for (const [point, exportName] of Object.entries(manifest.hooks)) {
+          if (!points.includes(point)) problems.push(`hooks.${point} is not a frame point`);
+          else if (typeof exportName !== 'string' || exportName.length === 0) {
+            problems.push(`hooks.${point} must name an export`);
+          }
+        }
+      }
+    }
+    if (seen.has(manifest.name)) {
+      problems.push(`duplicate id, also at ${seen.get(manifest.name)}`);
+    } else {
+      seen.set(manifest.name, name);
+    }
+
+    if (problems.length) {
+      refusals.push({ code: 'pipestruct_bad_manifest', detail: `${name}: ${problems.join('; ')}` });
+    } else {
+      // A manifest can be perfect and the module can still reach for the host.
+      // The surface is part of the manifest's promise, so lint reads it here
+      // rather than waiting for the first run to import something it should not.
+      const surface = scanSurface(join(dir, manifest.entry));
+      for (const finding of surface.findings) {
+        refusals.push({ code: `pipestruct_${finding.code}`, detail: `${name}: ${finding.detail}` });
+      }
+      if (surface.ok) verdicts.push({ pack: manifest.name, verdict: 'HELD' });
+    }
+  }
+
+  return { ok: refusals.length === 0, verdicts, refusals };
+}
+
+// A packs tree groups packs by disclosure tier, so the walk descends until it
+// finds a directory that holds a manifest. That directory is the pack.
+function findPackDirs(root, found = [], depth = 0) {
+  if (depth > 4) return found;
+  let entries;
+  try {
+    entries = readdirSync(root, { withFileTypes: true });
+  } catch {
+    return found;
+  }
+  if (entries.some((entry) => entry.isFile() && entry.name === 'pack.json')) {
+    found.push(root);
+    return found;
+  }
+  for (const entry of entries) {
+    if (entry.isDirectory()) findPackDirs(join(root, entry.name), found, depth + 1);
+  }
+  return found;
+}

@@ -1,0 +1,18 @@
+{
+  "id": "table-refusal-rule-keeps-its-code",
+  "spec": "SPEC v1 section 5, a refusal carries the registered code and not a paraphrase of it",
+  "given": {
+    "tier": "private",
+    "budget": 10,
+    "pack": {
+      "id": "table-refuses",
+      "rules": [
+        { "when": { "id": "leak" }, "refuse": "secret_in_payload", "reason": "the payload carries a token" }
+      ]
+    }
+  },
+  "events": [
+    { "id": "leak", "key": "a", "class": "read", "seq": 0, "payload": { "token": "x" } }
+  ],
+  "expect": { "refuses": "secret_in_payload" }
+}

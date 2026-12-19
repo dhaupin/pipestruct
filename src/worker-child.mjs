@@ -1,0 +1,102 @@
+// The sandboxed half. This process imports one pack and answers decisions.
+// It gets events and nothing else: no state, no budget, no trace, no rendering,
+// no credential, no fabric. Everything that makes a decision consequential
+// stays in the parent, so a pack that goes wrong here can only go wrong about
+// what it decided, never about what was recorded or what was sent.
+import { pathToFileURL } from 'node:url';
+
+const LAYER = 'packs';
+const NEEDED = ['decide'];
+
+const emit = (message) => {
+  process.stdout.write(`${JSON.stringify(message)}\n`);
+};
+
+const die = (code, detail) => {
+  emit({ kind: 'refused', code, detail });
+  process.exit(2);
+};
+
+const readStdin = async () => {
+  const chunks = [];
+  for await (const chunk of process.stdin) chunks.push(chunk);
+  return Buffer.concat(chunks).toString('utf8');
+};
+
+const main = async () => {
+  const [fromArgv] = process.argv.slice(2);
+
+  const raw = await readStdin();
+  const lines = raw.split('\n').filter((line) => line.trim().length > 0);
+
+  let init;
+  try {
+    init = JSON.parse(lines.shift());
+  } catch {
+    die('worker_protocol', 'the first message was not JSON');
+  }
+  if (init?.kind !== 'init') die('worker_protocol', 'the first message was not init');
+  if (init.worker !== 1) die('worker_protocol', `worker ${init.worker} is not 1`);
+  // The label travels in the init message, so a child is spawned with no
+  // positional contract of its own. argv stays as the fallback this file had.
+  const packPath = init.pack ?? fromArgv;
+  if (!packPath) die('worker_role', 'no pack path was given');
+
+  // Rules and role are declared by the parent, checked here. A worker that was
+  // not initialized for this role does not run, which is what makes the init
+  // message a gate rather than a formality.
+  if (init.role !== LAYER) die('worker_role', `role ${init.role} is not ${LAYER}`);
+  for (const permission of NEEDED) {
+    if (!Array.isArray(init.permissions) || !init.permissions.includes(permission)) {
+      die('worker_role', `the init grants no ${permission}`);
+    }
+  }
+
+  let module;
+  try {
+    module = await import(pathToFileURL(packPath).href);
+  } catch (error) {
+    die('bad_manifest', `${packPath}: ${error?.message ?? error}`);
+  }
+
+  const pack = module.default;
+  if (!pack || typeof pack.decide !== 'function') die('bad_manifest', `${packPath} has no decide()`);
+
+  emit({ kind: 'ready', worker: 1, id: pack.id ?? null });
+
+  for (const line of lines) {
+    let message;
+    try {
+      message = JSON.parse(line);
+    } catch {
+      die('worker_protocol', 'an event was not JSON');
+    }
+    if (message?.kind !== 'event') die('worker_protocol', `unknown message ${message?.kind}`);
+
+    const event = message.event;
+    if (pack.appliesTo && !pack.appliesTo(event)) {
+      emit({ kind: 'decided', decision: { verdict: 'HELD', action: 'forward', reason: 'not applicable' } });
+      continue;
+    }
+
+    let decided;
+    try {
+      decided = pack.decide({ event });
+    } catch (error) {
+      // A refusal is a decision the frame understands. Anything else is a
+      // fault, and a fault is reported rather than guessed at.
+      if (error?.code) {
+        emit({ kind: 'refused', code: error.code, detail: error.detail ?? error.message });
+        continue;
+      }
+      emit({ kind: 'refused', code: 'worker_failed', detail: `${pack.id}: ${error?.message ?? error}` });
+      continue;
+    }
+
+    emit({ kind: 'decided', decision: decided });
+  }
+
+  emit({ kind: 'done' });
+};
+
+await main();

@@ -1,0 +1,235 @@
+import { audit, fromJSON } from './trace.mjs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { LAYER_PERMISSIONS, OBJECT_KINDS, PERMISSIONS, createFabric } from './fabric.mjs';
+import { createStage } from './stages.mjs';
+import { HOOKS, POINTS } from './hooks.mjs';
+import { lintCore, lintLayers } from './layers.mjs';
+import { lintPacks } from './lint.mjs';
+import { loadPack, loadPacks } from './packs.mjs';
+import { createRegistry } from './registry.mjs';
+import { createBudget } from './levers.mjs';
+import { createFileLedger, createLedgerBudget } from './ledger.mjs';
+import { loadTraveler, watchTraveler } from './traveler.mjs';
+import { createRenderings, resolveRendering } from './renderings.mjs';
+import { runPipe } from './harness.mjs';
+import { readWorkerSpec, runForeignWorker } from './worker.mjs';
+import { CODES, PREFIX } from './refusals.mjs';
+import { TIERS } from './tiers.mjs';
+
+export const VERSION = '0.2.0';
+
+// One door. The CLI projects this table, and MCP and headless come later and
+// project the same table rather than growing a second one.
+export const verbTable = {
+  version: () => ({ ok: true, verb: 'version', version: VERSION, schema: 'pipes: 1' }),
+
+  lint: ({ dir }) => {
+    const result = lintPacks(dir);
+    return { ok: result.ok, verb: 'lint', dir, verdicts: result.verdicts, refusals: result.refusals };
+  },
+
+  packs: async ({ dir }) => {
+    const packs = await loadPacks(dir);
+    return {
+      ok: true,
+      verb: 'packs',
+      dir,
+      packs: [...packs.values()].map((pack) => ({
+        id: pack.id,
+        title: pack.title ?? null,
+        properties: pack.properties ?? [],
+      })),
+    };
+  },
+
+  run: async ({ packDir, eventsPath, tier = 'staging', budget = 100, rendering = 'virtual', ledger = null, traveler: travelerPath = null }) => {
+    const manifestPath = join(packDir, 'pack.json');
+    if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
+    // A pack may be decided elsewhere (`spec/worker.md`). The manifest still
+    // names the pipe, so the registry gate and the id check are unchanged.
+    const foreign = existsSync(join(packDir, 'worker.json')) ? readWorkerSpec(packDir) : null;
+    const pack = foreign ? null : await loadPack(packDir);
+    const events = JSON.parse(readFileSync(eventsPath, 'utf8'));
+    const renderings = createRenderings();
+    const resolved = resolveRendering(renderings, rendering, { tier, armedKey: null });
+    // A traveler document is how a receipt names a tenant across a restart.
+    // Without one the pipe is the consumer, which is the CLI's own case.
+    const { fabric, traveler } = travelerPath ? loadTraveler(travelerPath) : { fabric: null, traveler: null };
+    const guard = traveler ? watchTraveler({ traveler, path: travelerPath }) : null;
+    const spend = ledger
+      ? createLedgerBudget({ limit: budget, ledger: createFileLedger(ledger) })
+      : createBudget(budget);
+    const result = foreign
+      ? runForeignWorker({
+        id: JSON.parse(readFileSync(manifestPath, 'utf8')).name,
+        command: foreign.command,
+        label: foreign.label,
+        events,
+        rendering: resolved,
+        fabric,
+        traveler,
+        guard,
+        budget: spend,
+        tier,
+      })
+      : runPipe({
+        pack,
+        events,
+        rendering: resolved,
+        fabric,
+        traveler,
+        guard,
+        // A named ledger makes the quota outlive the process. Without one the
+        // budget is this run's alone, which is the right default for a test.
+        budget: spend,
+        tier,
+      });
+    return { ok: true, verb: 'run', tier, rendering, ...result };
+  },
+
+  replay: async ({ tracePath, packDir }) => {
+    const trace = fromJSON(JSON.parse(readFileSync(tracePath, 'utf8')));
+    // A pack decided elsewhere replays the same way it runs: the child answers
+    // the recorded events and this engine settles them, so the determinism
+    // claim covers the wire rather than only the in-process path.
+    const foreign = existsSync(join(packDir, 'worker.json')) ? readWorkerSpec(packDir) : null;
+    const pack = foreign ? null : await loadPack(packDir);
+    const renderings = createRenderings();
+    const events = trace.entries
+      .filter((entry) => entry.phase === 'plan')
+      .map((entry, index) => ({
+        id: entry.event,
+        key: entry.key,
+        class: entry.class,
+        seq: entry.seq ?? index,
+        payload: null,
+      }));
+    const rendering = resolveRendering(renderings, 'virtual', { tier: trace.tier });
+    const budget = createBudget(trace.budget ?? 100);
+    const result = foreign
+      ? runForeignWorker({
+        id: JSON.parse(readFileSync(join(packDir, 'pack.json'), 'utf8')).name,
+        command: foreign.command,
+        label: foreign.label,
+        events,
+        rendering,
+        budget,
+        tier: trace.tier,
+        mode: 'simulate',
+      })
+      : runPipe({
+        pack,
+        events,
+        rendering,
+        budget,
+        tier: trace.tier,
+        // A replay is not a live run, and the record says which it was.
+        mode: 'simulate',
+      });
+    const replayed = result.trace.entries.filter((entry) => entry.phase === 'plan');
+    const original = trace.entries.filter((entry) => entry.phase === 'plan');
+    const same = replayed.length === original.length &&
+      replayed.every((entry, index) => entry.action === original[index].action);
+    return { ok: same, verb: 'replay', decisions: replayed.length, deterministic: same };
+  },
+
+  audit: ({ tracePath }) => {
+    const trace = JSON.parse(readFileSync(tracePath, 'utf8'));
+    const result = audit(trace);
+    return { ...result, verb: 'audit', tracePath };
+  },
+
+  provision: ({ id, tier = 'staging', budget = 100 }) => {
+    const registry = createRegistry();
+    return registry.provision({ id, tier, budget });
+  },
+
+  revoke: ({ id }) => {
+    const registry = createRegistry();
+    registry.provision({ id });
+    return registry.revoke(id);
+  },
+
+  core: ({ dir = '.' }) => {
+    const report = lintCore(dir);
+    return { ok: report.ok, verb: 'core', dir, findings: report.findings };
+  },
+
+  layers: ({ dir = '.' }) => {
+    const report = lintLayers(dir);
+    return { ok: report.ok, verb: 'layers', dir, layers: report.layers, findings: report.findings };
+  },
+
+  // The publish gate, run by the repo on itself. A project adds its own steps;
+  // this one ships the two gates that need nothing but the tree.
+  stage: ({ positional = [] } = {}) => {
+    const [lifecycle, phase] = positional;
+    const root = process.cwd();
+    const stage = createStage({ lifecycle, phase, require: ['layers', 'packs', 'schema'] });
+
+    // The shape is loaded here, by the operator, before any manifest is read.
+    // A contribution does not get to describe itself into validity.
+    const registry = createFabric();
+    registry.schema({
+      id: 'pack',
+      version: 1,
+      required: ['schemaVersion', 'name', 'entry'],
+      fields: {
+        schemaVersion: 'number',
+        name: 'string',
+        entry: 'string',
+        description: 'string',
+        version: 'string',
+      },
+    });
+
+    stage.step({
+      id: 'layers',
+      fn: () => {
+        const result = lintLayers(root);
+        if (!result.ok) refuse('layer_capability', JSON.stringify(result.findings));
+      },
+    });
+    stage.step({
+      id: 'packs',
+      fn: () => {
+        const result = lintPacks(join(root, 'packs'));
+        if (!result.ok) refuse('bad_pack', JSON.stringify(result.refusals));
+      },
+    });
+
+    stage.step({
+      id: 'schema',
+      fn: () => {
+        const packs = join(root, 'packs', 'public');
+        for (const name of readdirSync(packs)) {
+          const manifest = join(packs, name, 'pack.json');
+          if (!existsSync(manifest)) continue;
+          registry.validate({ schema: 'pack/1', value: JSON.parse(readFileSync(manifest, 'utf8')) });
+        }
+      },
+    });
+
+    return stage.done();
+  },
+
+  registry: () => ({
+    ok: true,
+    verb: 'registry',
+    objects: OBJECT_KINDS,
+    permissions: PERMISSIONS,
+    layers: LAYER_PERMISSIONS,
+  }),
+
+  hooks: () => ({
+    ok: true,
+    verb: 'hooks',
+    points: HOOKS.map((point) => ({ point, may: POINTS[point] })),
+  }),
+
+  tiers: () => ({ ok: true, verb: 'tiers', tiers: TIERS }),
+
+  refusals: () => ({ ok: true, verb: 'refusals', prefix: PREFIX, codes: CODES }),
+};

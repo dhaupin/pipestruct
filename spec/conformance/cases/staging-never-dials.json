@@ -1,0 +1,9 @@
+{
+  "id": "staging-never-dials",
+  "spec": "trace.md section 4, staging publishes and never dials",
+  "given": { "pack": "pipe-header-policy", "tier": "staging", "budget": 10, "rendering": "forge" },
+  "events": [
+    { "id": "e1", "key": "k", "class": "serial", "seq": 0, "payload": null }
+  ],
+  "expect": { "refuses": "staging_dials" }
+}

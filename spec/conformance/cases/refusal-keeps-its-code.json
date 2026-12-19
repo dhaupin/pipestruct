@@ -1,0 +1,9 @@
+{
+  "id": "refusal-keeps-its-code",
+  "spec": "SPEC v1 section 5, the code is the vocabulary's",
+  "given": { "pack": "pipe-secret-scan", "tier": "private", "budget": 10 },
+  "events": [
+    { "id": "e1", "key": "k", "class": "serial", "seq": 0, "payload": { "token": "ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" } }
+  ],
+  "expect": { "refuses": "secret_in_payload" }
+}

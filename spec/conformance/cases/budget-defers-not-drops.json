@@ -1,0 +1,14 @@
+{
+  "id": "budget-defers-not-drops",
+  "spec": "SPEC v1 section 4, a budget never drops silently",
+  "given": { "pack": "pipe-write-coalesce", "tier": "private", "budget": 0 },
+  "events": [
+    { "id": "e1", "key": "a", "class": "coalescible", "seq": 0, "payload": { "v": 1 } }
+  ],
+  "expect": {
+    "receipts": [
+      { "event": "e1", "action": "merge" },
+      { "event": "e1", "action": "defer", "verdict": "BOUNDED", "reason": "budget exhausted, deferred" }
+    ]
+  }
+}

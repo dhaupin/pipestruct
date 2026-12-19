@@ -1,0 +1,62 @@
+---
+title: "Run it in Python"
+description: "The reference port: a table pack is data, the conformance suite is the proof, and a pack can be decided in Python behind the worker wire."
+author: "Creadev.org"
+lang: "en"
+date: 2026-12-17
+last_modified_at: 2026-12-17
+nav_order: 13
+permalink: /guides/run-python
+layout: default
+version: 0.2.0
+---
+# Run it in Python
+
+`ports/python/` is a second implementation of the same contract. It runs the shared case files, so it is held to the receipts the engine produces rather than to a reading of them.
+
+```bash
+cd ports/python
+python3 -m pipestruct conformance
+```
+
+The report counts what ran, what passed, and what it skipped. A case that names a JavaScript module is reported as skipped, never as passed: a port that counted those as green would be claiming a test it did not run.
+
+## A pack as data
+
+The port runs table packs, which are rules rather than code. That is what makes a case file portable between languages.
+
+```json
+{
+  "id": "pipe-demo",
+  "rules": [
+    { "when": { "class": "coalescible" }, "then": { "verdict": "HELD", "action": "merge", "reason": "writes merge" } },
+    { "when": { "class": "serial" }, "then": { "verdict": "BOUNDED", "action": "forward", "reason": "serial is paced" } }
+  ]
+}
+```
+
+```bash
+python3 -m pipestruct run --pack ./rules.json --events ./events.json --budget 100
+```
+
+Matching is equality on primitives and nothing else. A richer predicate would be a language, and a language is what a port gets wrong.
+
+## A pack decided in Python
+
+A pack can also be decided by real Python code. Put `worker.json` beside `pack.json` and the engine will run the child:
+
+```json
+{ "command": ["python3", "worker.py"], "label": "rules.json" }
+```
+
+`spec/worker.md` is the wire: one JSON object per line, an init gate, then one event at a time. The child answers with a decision and never sees the frame's state, budget, trace or rendering, because none of those are in its process or in the protocol. `test/worker-wire.test.mjs` runs the Python child and compares its receipts with an in-process run, field for field.
+
+## What this port claims
+
+`ports/python/dialect.json` states the language, the prefix, the run command, the parity command, the modules it implements, and the rule by which it skips a case. `test/dialect.test.mjs` checks the claim against reality: the skip set, the vocabulary count, the files, and the receipts.
+
+A port that hardcodes a subset of the vocabulary reports a shorter count, and the manifest test says so. That is the point of reading `spec/refusals.json` at runtime instead of copying it.
+
+## Next
+
+`guides/run-php` is the same contract for a request-scoped host, and `reference/pipe-contract` is what a decision may say in any language.

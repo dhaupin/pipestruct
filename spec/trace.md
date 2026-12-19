@@ -1,0 +1,70 @@
+# The trace record, the postures and the tiers
+
+Normative companion to `spec/SPEC.md` section 6. Every row carries an engine receipt, a file and line where the engine holds it, so this page cannot drift ahead of the code.
+
+## 1. The marker
+
+```json
+{ "schema": "trace: 1", "pipe": "...", "tier": "...", "mode": "...", "budget": 100, "entries": [] }
+```
+
+`schema` is the marker and it is checked on the way in: a document without it is refused as `trace_missing` (`src/trace.mjs:4`, `:30-34`).
+
+The marker exists because **a replay that disagrees with its record is the failure mode worth naming.** A trace without a version cannot be told apart from a trace of a different shape, and the reader would then be comparing two different questions and calling it a bug.
+
+## 2. The entries
+
+Two phases, and they are written in the order they happened:
+
+| phase | when | fields |
+|---|---|---|
+| `plan` | before the effect, for every event | `event`, `key`, `class`, `seq`, `action`, `verdict`, `reason`, `attribution` |
+| `settle` | after the effect, once per sent or dropped event | `event`, `outcome` |
+
+Receipts: `src/harness.mjs:63-71` plans, `src/harness.mjs:76-102` settles. The order is the invariant: a `settle` never appears before the `plan` of the same event, because the plan is written before the effect and never assembled afterwards (`src/trace.mjs:5-8`).
+
+The `attribution` block is what makes an offline audit possible: consumer, capability, budget line and what remained. A forward without one is a LEAKED finding, so a port that omits the block cannot pass `audit` even if every decision it recorded was correct.
+
+A `plan` entry exists even for an event that is dropped or deferred. A trace with fewer plans than events is a trace that lost one, and that is a `LEAKED` finding rather than a gap.
+
+## 3. The three postures
+
+| posture | what it does | what it may touch | engine |
+|---|---|---|---|
+| `live` | decide and settle for real | the rendering it is armed for | `mode` defaults to `live` (`src/harness.mjs:23`) |
+| `simulate` | decide and settle against the virtual rendering, so the decisions are real and the effect is recorded | nothing that dials | `pipestruct replay` writes `simulate` (`src/verbs.mjs`) |
+| `audit` | read a record offline and ask whether the decisions were legal | the file, never a rendering | `src/trace.mjs:39` |
+
+The posture is carried in the record, so a reader never has to guess which of the three produced it. Before v1.0.0 a replay wrote `live` into its own trace, which was a small lie in the one field whose job is to prevent one; it writes `simulate` now.
+
+**A posture never widens.** `audit` does not dial, `simulate` does not dial, and neither becomes `live` by being asked twice. The refusal is a refusal, not a downgrade (`src/renderings.mjs:10`).
+
+## 4. The four tiers
+
+| tier | publishes | may dial | rank |
+|---|---|---|---|
+| `local` | no | yes | 0 |
+| `private` | no | yes | 1 |
+| `staging` | yes | **no** | 2 |
+| `public` | yes | yes | 2 |
+
+Receipts: `src/tiers.mjs:3-10` for the set, `:14` for the rank, `:35-40` for the staging rule.
+
+`staging` is the tier where the transparency promise and the safety invariant are the same fact: its receipts are publishable by construction, and nothing in it dials. A local write is fine there; a call to a forge is not, and it refuses as `staging_dials`.
+
+## 5. A tier never widens silently
+
+```js
+widen('local', 'public')                 // refuse('tier_widened')
+widen('local', 'public', { granted: true }) // allowed
+```
+
+`src/tiers.mjs:23-31`. Widening is a reviewed act, the same way a mount moves between tiers, and the refusal names both ends so the reviewer can see what was asked for.
+
+Narrowing is always allowed, because narrowing cannot leak.
+
+## 6. What an audit is allowed to conclude
+
+`audit` reads a record and answers one question: were the decisions legal? It checks the marker, and it checks each planned decision against the vocabulary. It does not check whether the run was honest, because a record cannot prove its own provenance.
+
+That limit is the reason the frame writes the plan before the effect instead of summarising at the end. The record is evidence about the decisions, not proof about the effects, and a spec that claimed otherwise would be selling a receipt it cannot issue.

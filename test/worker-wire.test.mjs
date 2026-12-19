@@ -1,0 +1,203 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { runPipe } from '../src/harness.mjs';
+import { createBudget } from '../src/levers.mjs';
+import { createRenderings, resolveRendering } from '../src/renderings.mjs';
+import { packFromTable } from '../src/table.mjs';
+import { runForeignWorker } from '../src/worker.mjs';
+
+// `spec/worker.md` claims a pack's decider may live in another language without
+// the receipts noticing. The only way to know is to run one: the Python child
+// decides, this engine settles, and the receipts are compared field for field.
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const child = join(root, 'ports', 'python', 'pipestruct', 'worker.py');
+
+const spec = {
+  id: 'wire-demo',
+  rules: [
+    { when: { class: 'coalescible' }, then: { verdict: 'HELD', action: 'merge', reason: 'writes merge' } },
+    { when: { class: 'serial' }, then: { verdict: 'BOUNDED', action: 'forward', reason: 'serial is paced' } },
+  ],
+};
+
+const events = [
+  { id: 'e1', key: 'a', class: 'coalescible', seq: 0, payload: { v: 1 } },
+  { id: 'e2', key: 'a', class: 'coalescible', seq: 1, payload: { v: 2 } },
+  { id: 'e3', key: 'b', class: 'serial', seq: 2, payload: { v: 3 } },
+];
+
+const rendering = () => resolveRendering(createRenderings(), 'virtual', {});
+const scratch = (body) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-wire-'));
+  const path = join(dir, 'pack.json');
+  writeFileSync(path, JSON.stringify(body));
+  return path;
+};
+
+// A child written to break one rule at a time, so the boundary is tested rather
+// than assumed. `node -e` keeps it to one line and out of the fixture tree.
+const fake = (ready, decision) => ['node', '-e', `
+const lines = require('node:fs').readFileSync(0, 'utf8').split('\\n').filter((line) => line.trim());
+process.stdout.write(JSON.stringify(${JSON.stringify(ready)}) + '\\n');
+for (const _ of lines.slice(1)) process.stdout.write(JSON.stringify({ kind: 'decided', decision: ${JSON.stringify(decision)} }) + '\\n');
+`];
+
+test('a Python decider produces the receipts this engine would produce', () => {
+  const here = runPipe({
+    pack: packFromTable(spec),
+    events,
+    rendering: rendering(),
+    budget: createBudget(2),
+  }).receipts;
+
+  const there = runForeignWorker({
+    id: 'wire-demo',
+    command: ['python3', child],
+    label: scratch(spec),
+    events,
+    rendering: rendering(),
+    budget: createBudget(2),
+  }).receipts;
+
+  assert.deepEqual(there, here);
+});
+
+test('a decision outside the vocabulary is refused at the boundary, not settled', () => {
+  assert.throws(
+    () => runForeignWorker({
+      id: 'wire-demo',
+      command: fake({ kind: 'ready', worker: 1, id: 'wire-demo' }, { verdict: 'MAYBE', action: 'forward' }),
+      events: [events[0]],
+      rendering: rendering(),
+      budget: createBudget(2),
+    }),
+    (error) => error.code === 'worker_protocol',
+  );
+});
+
+test('a child that speaks another wire is refused rather than guessed at', () => {
+  assert.throws(
+    () => runForeignWorker({
+      id: 'wire-demo',
+      command: fake({ kind: 'ready', worker: 2, id: 'wire-demo' }, { verdict: 'HELD', action: 'forward' }),
+      events: [events[0]],
+      rendering: rendering(),
+      budget: createBudget(2),
+    }),
+    (error) => error.code === 'worker_protocol',
+  );
+});
+
+test('a child that answers to another name is not the pack the registry allowed', () => {
+  assert.throws(
+    () => runForeignWorker({
+      id: 'wire-demo',
+      command: fake({ kind: 'ready', worker: 1, id: 'some-other-pipe' }, { verdict: 'HELD', action: 'forward' }),
+      events: [events[0]],
+      rendering: rendering(),
+      budget: createBudget(2),
+    }),
+    (error) => error.code === 'worker_mismatch',
+  );
+});
+
+test('the Python child refuses a role it was not initialized for', () => {
+  const packPath = scratch(spec);
+  const result = spawnSync('python3', [child], {
+    input: `${JSON.stringify({ kind: 'init', worker: 1, role: 'srv', permissions: ['decide'], pack: packPath })}\n`,
+    encoding: 'utf8',
+  });
+  assert.match(result.stdout, /worker_role/);
+  assert.notEqual(result.status, 0);
+});
+
+test('the Python child refuses a pack that is not a table', () => {
+  const packPath = scratch({ id: 'no-rules' });
+  const result = spawnSync('python3', [child], {
+    input: `${JSON.stringify({ kind: 'init', worker: 1, role: 'packs', permissions: ['decide'], pack: packPath })}\n`,
+    encoding: 'utf8',
+  });
+  assert.match(result.stdout, /bad_manifest/);
+});
+
+test('a pack directory that names a foreign decider runs through the CLI', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-foreign-'));
+  writeFileSync(join(dir, 'pack.json'), JSON.stringify({ name: 'wire-demo', title: 'wire demo' }));
+  writeFileSync(join(dir, 'rules.json'), JSON.stringify(spec));
+  writeFileSync(join(dir, 'worker.json'), JSON.stringify({ command: ['python3', child], label: 'rules.json' }));
+  const eventsPath = join(dir, 'events.json');
+  writeFileSync(eventsPath, JSON.stringify(events));
+
+  const result = spawnSync(process.execPath, [join(root, 'bin', 'cli.mjs'), 'run', '--pack', dir, '--events', eventsPath, '--budget', '2'], {
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+
+  const here = runPipe({
+    pack: packFromTable(spec),
+    events,
+    rendering: rendering(),
+    budget: createBudget(2),
+  }).receipts;
+  assert.deepEqual(JSON.parse(result.stdout).receipts, here);
+});
+
+test('a worker.json that names a missing executable refuses rather than skipping the pack', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-foreign-'));
+  writeFileSync(join(dir, 'pack.json'), JSON.stringify({ name: 'wire-demo' }));
+  writeFileSync(join(dir, 'worker.json'), JSON.stringify({ command: ['pipestruct-no-such-binary-xyz'] }));
+  const eventsPath = join(dir, 'events.json');
+  writeFileSync(eventsPath, JSON.stringify([events[0]]));
+
+  const result = spawnSync(process.execPath, [join(root, 'bin', 'cli.mjs'), 'run', '--pack', dir, '--events', eventsPath], {
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /worker_failed/);
+});
+
+test('a worker.json that is not a command refuses as bad_manifest', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-foreign-'));
+  writeFileSync(join(dir, 'pack.json'), JSON.stringify({ name: 'wire-demo' }));
+  writeFileSync(join(dir, 'worker.json'), JSON.stringify({ command: 'python3 worker.py' }));
+  const eventsPath = join(dir, 'events.json');
+  writeFileSync(eventsPath, JSON.stringify([events[0]]));
+
+  const result = spawnSync(process.execPath, [join(root, 'bin', 'cli.mjs'), 'run', '--pack', dir, '--events', eventsPath], {
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /bad_manifest/);
+});
+
+test('a foreign pack replays a trace with the same decisions', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-foreign-'));
+  writeFileSync(join(dir, 'pack.json'), JSON.stringify({ name: 'wire-demo' }));
+  writeFileSync(join(dir, 'rules.json'), JSON.stringify(spec));
+  writeFileSync(join(dir, 'worker.json'), JSON.stringify({ command: ['python3', child], label: 'rules.json' }));
+
+  // The trace comes from an in-process run of the same pack, so a replay that
+  // agrees is a replay of the wire rather than of the file it just wrote.
+  const live = runPipe({
+    pack: packFromTable(spec),
+    events,
+    rendering: rendering(),
+    budget: createBudget(2),
+  });
+  const tracePath = join(dir, 'trace.json');
+  writeFileSync(tracePath, JSON.stringify(live.trace));
+
+  const result = spawnSync(process.execPath, [join(root, 'bin', 'cli.mjs'), 'replay', '--trace', tracePath, '--pack', dir], {
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.deterministic, true);
+  assert.equal(report.decisions, events.length);
+});

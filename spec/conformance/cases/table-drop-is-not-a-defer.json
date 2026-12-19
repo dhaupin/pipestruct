@@ -1,0 +1,22 @@
+{
+  "id": "table-drop-is-not-a-defer",
+  "spec": "SPEC v1 section 3, a drop sends nothing and does not queue",
+  "given": {
+    "tier": "private",
+    "budget": 10,
+    "pack": {
+      "id": "table-drops",
+      "rules": [
+        { "when": { "class": "read" }, "then": { "verdict": "BOUNDED", "action": "drop", "reason": "hard: the read is stale" } }
+      ]
+    }
+  },
+  "events": [
+    { "id": "e1", "key": "a", "class": "read", "seq": 0, "payload": { "v": 1 } }
+  ],
+  "expect": {
+    "receipts": [
+      { "event": "e1", "action": "drop", "verdict": "BOUNDED", "reason": "hard: the read is stale", "outcome": null }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "this-record",
+  "description": "A .this record becomes one pipe event. The four states map onto the four tiers, and a kind that records an event stays serial while a kind that holds a value may be squashed.",
+  "version": "0.2.0",
+  "entry": "index.js"
+}

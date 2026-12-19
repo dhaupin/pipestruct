@@ -1,0 +1,156 @@
+---
+title: "The pipe contract"
+description: "What a pipe is, what a pack declares, and what a receipt has to say. The normative shape for SPEC v1 pipes."
+author: "Creadev.org"
+lang: "en"
+date: 2026-12-17
+last_modified_at: 2026-12-17
+nav_order: 3
+permalink: /reference/pipe-contract
+layout: default
+version: 0.2.0
+---
+
+# The pipe contract
+
+A pipe is a declared channel between point A and point B. The channel carries the policy, so a caller states intent once and the pipe decides how the call reaches the wire.
+
+This page is the normative shape. The harness in `src/` implements it, and the four shipped packs are worked examples.
+
+## The four roles
+
+| Role | What it means | What it is not |
+| --- | --- | --- |
+| proxy | A call-level intermediary that decides per call | A wire interceptor or a TLS terminator |
+| tunnel | Identity delegation, so the caller's key stays home | An encrypted overlay |
+| routing | Path selection across adapters and renderings | Load balancing by latency |
+| firewall | Outbound policy over destination and class | An inbound edge filter |
+
+The roles compose in a fixed order. Custodian first, because identity is decided before anything else. Then router, then firewall, then gate. A decision made before the custodian is a decision made about the wrong caller.
+
+## The pack manifest
+
+Every pack directory holds a `pack.json` that satisfies SPEC v1.
+
+```json
+{
+  "schemaVersion": 1,
+  "name": "pipe-write-coalesce",
+  "description": "One sentence that says what the pipe does and why it exists.",
+  "version": "0.1.0",
+  "entry": "index.js"
+}
+```
+
+The name must be kebab case and must match the directory. The entry must exist. Two packs may not claim one id. `pipestruct lint <tree>` enforces all four rules, walks a tiered tree, and exits non-zero on any refusal.
+
+## The pack module
+
+A pack default-exports a `decide` function and a list of the properties it asserts.
+
+```js
+export default {
+  id: 'pipe-write-coalesce',
+  title: 'write coalesce',
+  properties: [1, 2, 5],
+  appliesTo(event) {
+    return event.class === 'coalescible';
+  },
+  decide({ event, state, budget, at }) {
+    return decision({
+      verdict: VERDICT.SHAPED,
+      action: ACTION.MERGE,
+      reason: 'queued for last write wins on the key',
+      key: event.key,
+      extra: { mergeMode: 'coalesce' },
+    });
+  },
+};
+```
+
+`decide` receives the event, the instance state, the live budget and the clock. It returns a decision. It never dials, and it never sleeps. Sleeping and sending are the harness's job, which is what makes the pack testable against a fixed list of events.
+
+## The operation classes
+
+The class belongs to the operation, not to the pipe. A pipe that receives a class it cannot honor refuses rather than guesses.
+
+| Class | Meaning | Legal actions |
+| --- | --- | --- |
+| read | Safe to repeat, safe to cache | forward, merge |
+| squashable | Many operations become one with an identical effect | forward, merge |
+| coalescible | Last write wins for the key | forward, merge, defer |
+| serial | Every operation must happen, in order | forward, defer |
+
+A serial operation offered to a squash is a refusal with the code `pipestruct_squash_refused`. Two comments cannot become one without lying.
+
+## The verdicts
+
+Four verdicts, and two honest non-verdicts that report without colouring a ledger.
+
+| Verdict | Meaning |
+| --- | --- |
+| HELD | The pipe absorbed the pressure and the call reached the wire once |
+| SHAPED | The call reached the wire in a different form than it arrived |
+| LEAKED | Something escaped the policy, or the receipt disagrees with the effect |
+| BOUNDED | The budget stopped the call, and it is deferred with a named reason |
+| skipped | The pipe does not apply here, and says so |
+| unreadable | The pipe could not decide, and says so |
+
+## The receipt
+
+Every decision emits a receipt. A receipt names the pipe, the event, the key, the class, who spent it, the verdict, the action, the reason and the outcome.
+
+The attribution block answers three questions at once: which consumer, which capability, and which budget line. The consumer is the traveler when a fabric is in play and the pipe itself when the pipe is the caller. It is always present, and `audit` treats a forward without one as a LEAKED finding, because a forward nobody can attribute is a forward nobody can bill or bound. A reason is mandatory, and the harness refuses a decision without one, so an unexplained decision cannot be logged.
+
+## The five properties
+
+These are the contract. Every pipe asserts some subset, and `audit` reads a recorded trace and checks all six.
+
+1. Conservation. Every accepted event is forwarded, merged, deferred or dropped with a named reason. Nothing vanishes silently.
+2. Last write wins. The effect that survives for a key is the final write for that key. An earlier forward is legal only as a named exemption.
+3. Idempotence. One effect per delivery identity, so a retry cannot double a mutation.
+4. Budget boundedness. Forwards never exceed the declared budget, and exhaustion defers with a named reason.
+5. Attribution. A forward names its consumer, its capability and its budget line. A record that cannot answer that is LEAKED.
+6. Ordering per key. The effect order matches the arrival order.
+
+## The trace
+
+The trace is written before the forward, never assembled after the run. A record reconstructed at the end is a summary, and a summary is what you get when you could not afford a record.
+
+```bash
+pipestruct audit --trace labs/trace.json
+pipestruct replay --trace labs/trace.json --pack packs/public/pipe-write-coalesce
+```
+
+`audit` reads offline and never dials. `replay` re-runs the recorded decisions against the virtual rendering, so a run can be reproduced without spending a single call.
+
+## The tiers
+
+| Tier | Publishes | May dial |
+| --- | --- | --- |
+| local | no | yes, with an armed key |
+| private | no | yes, with an armed key |
+| staging | yes | no |
+| public | yes | yes, with an armed key |
+
+`staging` is the tier where the transparency promise and the safety invariant are the same fact. Its receipts are publishable, and nothing in it dials. A tier never widens without a grant, and the refusal is `pipestruct_tier_widened`.
+
+## Renderings
+
+| Rendering | Dials | Notes |
+| --- | --- | --- |
+| virtual | no | Records the effect. The default for every test and every replay |
+| file | no | A local write, keyed by the event key |
+| srv | no | A stdio frame for an out-of-process worker |
+| http | yes | Needs an armed key and an injected transport |
+| forge | yes | Needs an armed key and an injected transport |
+
+A rendering that dials refuses while unarmed with `pipestruct_unarmed_rendering`. Armed and given no transport, it refuses with `pipestruct_unimplemented_transport` rather than opening a socket of its own. The transport is always injected by the caller, so a test cannot accidentally reach the network.
+
+## Pacing
+
+A dialing rendering takes an optional `pace` lever, and `services/token-bucket` is the one that ships. The frame asks the bucket before it spends the budget, because a call that never happens must not cost a call. An empty bucket defers the event with the reason `paced, no token` and a `BOUNDED` verdict, and the deferral carries a `maxAgeMs` like any other.
+
+The frame never sleeps and never retries. A sleeping frame is a blocked process with no receipt, and a retrying frame is a hidden policy. Retry, timeout and circuit breaking belong to the transport, which is the caller's code. What the frame guarantees is narrower and more useful: it decides once, it records why, and it never sends more than the pace allows.
+
+`examples/github-forge` is the whole path in one file: the `github-rest` connector shapes the request, the bucket paces it, a pipe decides, and `flush` is the only part that touches a socket.

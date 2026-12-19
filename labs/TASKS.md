@@ -1,0 +1,322 @@
+# labs/TASKS.md - pipestruct
+
+Last updated: 2026-12-17 (harness built and green: four packs, five properties, doctor PASS)
+
+The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
+
+## Landing queue
+
+### P0 - claim the ground (no code, one sitting)
+
+- [x] `npx govstruct names pipestruct --network` and record the answer. The verb probes npm, GitHub, and the roster. `pipestruct` is not in `names.reserved` today, so this is the first fact to establish and the one that can still change the name. Receipt: the verb's output pasted into the work log.
+
+  Two of the three probes are answered, and the third is blocked by the environment rather than by the name:
+
+  ```console
+  $ npx --yes govstruct@latest names pipestruct --network
+  REFUSED [E_CONFIG_MISSING]: no govstruct.config.json at /workspace/project/pipestruct/govstruct.config.json
+  ```
+
+  `govstruct names` reads its roster from a config that lives beside the family, not beside the host, and railyard is not cloned in this workspace, so the verb cannot run here. The probes it would have made were made directly:
+
+  ```console
+  $ curl -s -o /dev/null -w "%{http_code}" https://registry.npmjs.org/pipestruct
+  404
+  $ curl -s -o /dev/null -w "%{http_code}" https://api.github.com/repos/dhaupin/pipestruct
+  200
+  ```
+
+  The npm name is unclaimed, and the GitHub repository exists under `dhaupin`. Nothing blocks the name. The roster half stays open until railyard is checked out, which is the same checkout T2 needs.
+- [ ] Reserve the name in railyard's `packs/public/family/family.json` `names.reserved`, and retire the ghost `flowforge` in the same commit, since it was renamed `coreforge` and a reserved name for a member that no longer exists is drift of exactly the kind the family refuses.
+- [x] Stamp the tree: `monoforge new ./pipestruct`, then fill every factory placeholder. The doctor refuses an unfilled one, so this is done when `monoforge doctor ./pipestruct` is green, not when the files exist. The README pitch and the record blurb both come from PRD section 1.1, so the positioning is written once and copied nowhere by hand. Done: `npx monoforge doctor .` reports 0 fail(s), 2 warn(s), the second being the git-dirty warning before the first commit.
+- [ ] Record the deferral instead of a membership: no member record, and the reason written where the roster would be read (PRD section 7.1). A member is governed by the roster, and a layer that may sit above the family and carry vant's and railyard's traffic cannot be its subordinate. The name reservation is the claim; an `adopters` row is the answer once a consumer actually binds to the surface. Gate: none, because there is nothing to gate yet, and inventing one here would be the vacuous green the family refuses.
+- [ ] Fix the stale arm count in railyard's PRD (says five, roster has carried six since tresridge). Same commit as the reservation, because prose and roster disagreeing is the drift the frame's doctor exists to refuse. pipestruct is deliberately not in that count, so the correction is six and stays six.
+
+### P1 - the spec surface (no harness needed)
+
+- [ ] `packstruct/profiles/pipe.md` plus the section 3 row. Write it the way `scenario.md` is written: declare the module shape here, link to the authoritative contract in this repo, never copy it. Gate: `npx packstruct lint packs/` over this repo's own packs.
+- [x] `docs/reference/pipe-contract.md`, the host-owned authority: what `ctx` carries, the five normative properties from PRD section 6, the verdict vocabulary, the ledger shape, and the two honest non-verdicts. Done: the page ships, and `npm run lint:docs` is green over it.
+- [x] `spec/refusals.json` with namespaced `pipestruct_*` codes, and a `src/refusals.mjs` that refuses to emit an unregistered code. Copy monoforge's shape: a typo cannot become a logged refusal. Exit codes 0/1/2. Done: 23 codes registered, and an unregistered code raises `unregistered_code` rather than logging.
+- [x] `spec/trace.md`: the trace record, the three postures (live, simulate, audit), and the four disclosure tiers, with the rule that a tier never widens silently. The trace shape is a marker (`trace: 1`), because a replay that disagrees with its record is the failure mode worth naming.
+  Receipt: `spec/trace.md`, every row citing the engine, and the replay posture bug it found (a replay wrote `live` into its own record).
+- [x] `spec/SPEC.md` for the pipe grammar itself: pipe, policy, rendering, key. Keep it to what v0.1 ships, so the spec cannot describe a pipe the harness cannot run. It also carries the two taxonomies from PRD section 4.8, because a pack author cannot classify an operation without them: the operation classes (`squashable`, `coalescible`, `serial`) and the four drop outcomes (`hard`, `soft`, `slow`, `degrade`), with the rule that a mutation is never dropped.
+  Receipt: `spec/SPEC.md`, the `pipe` profile contract with engine receipts per row, plus `spec/conformance/cases/` run by `test/conformance.test.mjs`. It found one real hole on the first run: a raw decision object bypassed the vocabulary, so `unknown_verdict` was never thrown in process. Fixed at the decider boundary.
+
+### P2 - the harness (first running code)
+
+- [x] `lib/harness.mjs`: config load, pack load through packstruct's rules (manifest first, entry must exist, id collision refuses), and the virtual rendering. Zero dependencies, zero sockets. Done as `src/harness.mjs` with `src/packs.mjs`; the manifest rules are enforced by `src/lint.mjs` natively, so the gate needs no install step.
+- [x] The five properties as the battery, one test each, each with a fixture that breaks it. A property with no failing fixture is a wish. Done: `test/properties.test.mjs`, one test per property, each asserting the failure it forbids.
+- [ ] The ledger: `labs/pipeledger.json` write, verify, and the gate rule (fail on new LEAKED or HELD-to-LEAKED regression, never on an accepted risk). Copy `crashledger.json`'s semantics, not its code.
+- [ ] The differential guard: a pack whose control defers or drops returns a vacuous result and never HELD. Negative test required, because this is the rule the lazy implementation defeats.
+- [x] `bin/pipestruct.mjs` dispatcher plus `lib/verbs.js` as the one door, CLI first. MCP and headless come later and project the same table. Done as `bin/cli.mjs` projecting `src/verbs.mjs`, with exit codes 0 held, 1 finding, 2 refusal.
+- [x] `lib/registry.mjs`: provisioned pipe instances in their smallest honest form, `provision` and `revoke` over a local single-tenant registry. Design the isolation boundary now (own budget, own queue, own state, own receipt chain) and mark it designed rather than proven, because a tenancy test with one tenant proves nothing. Done as `src/registry.mjs` with `assertIsolated` as a real check. Isolation is still designed for one tenant, and it says so.
+- [x] Attribution in every forward: the consumer, the capability, and the budget line it drew on. Identity delegation is what makes custody real and it is also what erases per-consumer attribution at the forge, so the receipt chain is the only place that record can exist. A forward without attribution is a LEAKED finding.
+  Receipt: `attribution` on every receipt and every trace plan, and `audit` property 5: a forward without attribution is a LEAKED finding. `test/attribution.test.mjs`.
+- [x] A maximum age on every deferral, enforced, with an aged-out event reported as LEAKED rather than deleted. The negative test is a slow drop whose age expires, because that is the case a queue with no age turns into a silent loss. Done: `deferEvent` refuses without a maximum age, and `expire` names what aged out.
+- [x] The trace writer, write-ahead: the record lands before the forward, so a crash cannot leave a forward with no record. Replay is the same harness with a trace as its input, and `pipestruct audit` reads a trace offline against the five properties. Done: `src/trace.mjs`, write-ahead, with `audit` and `replay` as the other two postures.
+- [x] Tier enforcement on the instance, with `staging` bound to the virtual rendering so a `staging` pipe cannot dial by construction. Widening a tier is a reviewed verb with a receipt, never a config edit. Done: `staging` refuses any rendering that dials, which is the sharper reading of the rule, and `widen` refuses without a grant.
+
+### P3 - the four packs (v0.1 scope)
+
+- [x] `pipe-conditional-cache`: authenticated conditional requests, ETag and `If-None-Match` stored per endpoint, 304 counted as free and reported as SHAPED. This is the biggest single win for a user treating the forge as a database, so it goes first.
+- [x] `pipe-write-coalesce`: per-key trailing debounce, `maxWaitMs` ceiling so continuous load cannot starve the merge, force-push exempt, conservation checked. Properties 1, 2, and 5 are the test set.
+- [x] `pipe-mutative-pace`: serialized queue instead of concurrent requests, one second between mutative calls, `retry-after` obedience, `x-poll-interval` honored. Properties 3 and 4 are the test set.
+- [x] `pipe-tree-squash`: the semantic squash, and the single biggest win available. A vant brain is a directory of markdown and a sync is usually many writes of one tree, so N file writes become one commit with an identical result. This is the pack the whole project was originally argued for, and it is a different mechanism from `pipe-write-coalesce`: that one merges by time, this one merges by meaning. Only operations classified `squashable` may enter it, and a `serial` operation that reaches it is a refusal, not a merge.
+- [ ] Migrate `burst-wall` and `cost-amplification` out of crashtest into pipestruct packs, with crashtest's catalog updated in the same wave so no finding is double-owned. Receipt: both repos' suites green, and the crashledger shows the two findings retired rather than lost.
+
+### P4 - the integrations (needs P2 green)
+
+- [ ] Implement `railyard/lib/connectors/CONTRACT.md` and register as a third factory in `railyard/lib/connectors/index.js`. The record shape, namespaced refusals, never throw, a missing tool reported. Gate: `connector.list` reports it and railyard's suite stays green.
+- [ ] The srv adapter contract: an out-of-process worker over NDJSON stdio, modelled on crashtest's WordPress spike and vant's `*-srv` connectors. One worker in a second language is the proof that flexibility did not cost the zero-socket invariant.
+- [ ] One fam adapter, against a sibling contract and never a sibling package: a govstruct render or a railyard verb. If it needs an import, the adapter is wrong and the contract is missing a field.
+- [ ] Write the relay receipt before touching either relay: render vant's `web/relay` and the r/2 webhook route, plus gistory's `sync-relay-shapes`, as pipes in one table. This is the describe half of describe-then-converge, and it is the deliverable that stops a fourth relay.
+- [ ] Point vant's `remote.js` at the `forge` rendering for one provider behind a config flag, and publish the before-and-after: requests per hour and how many answered 304. One provider, measured, is worth more than five providers claimed.
+- [ ] Add pipestruct to vant and railyard's own records, from their side only. The dependency is declared by the consumer and never claimed by the layer, so the arrow points down and the thing above stays a spec to the family rather than a member of it. If nothing in the family names pipestruct, the integration is prose.
+- [ ] The isolation test that matters: two provisioned pipes in one registry, proving that neither can read the other's payload, spend the other's budget, or append to the other's receipt chain. Write it before a second tenant exists, because after it exists the test tends to get written to pass.
+
+### P5 - the CI slot (v0.2 headline)
+
+- [ ] Slot A: `pipestruct admit --ref` as a pre-push face. A defer means batch now and push once. No server, no App, ships whenever P3 is green.
+- [ ] Slot B: the dispatcher. Webhook in, durable record, decide, `workflow_dispatch` the winner. Acknowledge in under ten seconds or events are lost, because GitHub does not redeliver a failed webhook. The heavy matrix moves behind `workflow_dispatch` in the same change.
+- [ ] Slot C: job zero. `pipestruct admit --sha` exits 0 with a receipt on defer, and fails by name on an exceeded budget. This is the budget-as-a-check path, and it is the one that turns a 403 in the middle of a run into a named failure at a known point.
+- [ ] A CI recipe page under `docs/` with all three slots, the trigger-surface change they assume, and the one thing railyard's ci-runners page already settled (do not point a public repo at a self-hosted runner).
+
+## Blocked on
+
+- **P4's vant leg** is blocked on a decision about where coalescing state lives (open question 2). A local journal is a weekend. A ref is a week and the family's usual substrate. The App is neither.
+- **P5's slot B** is blocked on a host and a GitHub App registration. Both are the owner's, and neither is code.
+- **P4's relay receipt** is blocked on nothing, which is why it is the best next thing after P3 regardless of what else slips.
+
+## Decisions needed from the owner
+
+1. **The budget tenant.** Repo, org, or agent. Repo is the GitHub-shaped answer a user can reason about; agent is the vant-shaped one that stops a single loop starving a fleet. Recommendation: repo authoritative, agent advisory.
+2. **Declarative-only for v1.** A pipe definition cannot exfiltrate. A pack that hooks behavior can. Recommendation: ship declarative-only in v0.1 and let hooks wait for a real need, because the first hostile pipe pack will arrive eventually and the arming ceremony should already be proven by then.
+3. **Does SHAPED alarm?** Recommendation: no. It is the pipe doing its job, reported and never gating.
+4. **The first published number.** The PRD claims a budget saving and owes a measurement. Recommendation: vant sync, one provider, requests per hour before and after, with the 304 count named.
+5. **Does pipestruct ever join the roster?** Recommendation: no, and write the answer down once so it stops being reopened. If it later needs a member for a mechanical reason, such as a govstruct render or a compliance row, the honest move is an `adopters` entry plus a spec, not a role change. The only thing that would force membership is pipestruct becoming something the family governs, which is the opposite of sitting above it.
+6. **The default tier for a new pipe.** Recommendation: `staging`. It is the only tier where the transparency promise and the safety invariant are the same fact, so a consumer can prove behavior before delegating a credential to it.
+
+## Work log
+
+Newest last, the coreforge convention.
+
+### 2026-12-17 - the PRD, and the three findings that came out of writing it
+
+**The project started as a runner and that was the wrong word.** railyard's `docs/ci-runners.md` already answers the runner question end to end, from concurrency groups through an ephemeral self-hosted runner with a systemd unit and a billing backstop, and it closes by naming the cheapest posture for a tree shaped like this one. So the runner leg is settled practice, not a product. What is not settled is the transport: the pacing, the coalescing, the conditional cache, and the receipt. That is the product, and it is a fraction of the runner that was originally sketched.
+
+**Three findings from reading the trees, each recorded because each is drift rather than taste.** First, `pipestruct` is absent from `names.reserved`, which is the one fact that can still change the name, so `govstruct names` is the first item in the queue rather than a formality. Second, railyard's PRD says "the five arms" and lists five while the roster has carried six since tresridge, which is a hand-copied number on a truth surface and therefore the exact class the family refuses. Third, `family.json` still reserves `flowforge`, which was renamed `coreforge`, so reserving `pipestruct` is the moment to retire a ghost name in the same commit.
+
+**The shape came from crashtest, not from the relay.** `packs/public/egress-guard-shapes` is a pipe test living in the attack arm: it fires a hostile corpus at the target's own guard route, reads the decision dialect, and refuses to count a blanket-deny guard as a pass. Its manifest says "zero sockets: the guard answers in-process, the pack never dials." Two of its rulings transfer whole, and they are now pipestruct law: a throttle that stops everything proves nothing, so every pipe pack carries a control that must pass; and `skipped` and `unreadable` are honest non-verdicts that never color a ledger. The crashtest arm also already ships `guards/burst-wall` and `volume/cost-amplification`, which are transport assertions in a defense catalog, so pipestruct starts with a corpus instead of a blank page.
+
+**Nothing was measured about pipestruct, because nothing exists.** The receipts in PRD section 12 are measurements of the family as it stands today: roster counts, line counts across vant's six transport files, the packstruct extension-point text, and the published limits the design targets. The first receipt this repo owes is a before-and-after on vant's own sync.
+
+### 2026-12-17 (later) - the role changes: rogue, and above
+
+**The first draft made pipestruct an arm, and that was the wrong side of the dependency.** An arm is governed by the roster and rendered by govstruct. This layer may carry vant's and railyard's traffic and may be depended on by consumers who are not in the family at all, so membership would have the roster describing a dependency it does not control. The member record came out and a deferral went in, with the reason written where the roster would be read. `family.json` already carries an `adopters` list for declared integrators that are not members, so the vocabulary for this shape exists, and its honest state is `UNCHECKED` rather than a silent pass.
+
+**The rule that makes "above the family" work is specs yes, packages no.** A conforming pack host shares a file convention, not an implementation, and packstruct's README says so in as many words: crashtest and poststruct host v1 and "share only this file convention". So pipestruct can cite `implements: packstruct@1`, take a receipt row, and import nothing. The dependency inverts for a text file, which is cheap and correct. It never inverts for a package, which would be a cycle. That also corrected the first draft's claim that pipestruct "composes crashtest's harness primitives", which was a package dependency in disguise; the posture is implemented against the contract, and crashtest is at most a dev dependency for the seed corpus.
+
+**The product shape sharpened into a VPS of pipes.** The unit is not a pipe in general but a provisioned pipe instance that does not otherwise exist for a consumer, with its own budget, queue, state, keys, and receipt chain: allocated, armed, audited, and revocable. That promoted the threat model from "the transport is privileged" to "the transport is a custodian", so tenant isolation and revocation are the product rather than hygiene. It also added the second half of the product, a versioned surface contract with markers, because a consumer that provisions a pipe is betting on behavior it cannot see, and a promise that is not checked is a comment.
+
+**v0.1 stays single tenant and says so.** The isolation boundary is designed now and proven when a second consumer exists. That is written as a named state rather than a green check, because a tenancy test with one tenant proves nothing.
+
+### 2026-12-17 (later still) - the layer model, and the word that needed correcting
+
+**The network framing holds, with two corrections.** Proxy, tunnel, routing and firewall all describe something real here, and none of them is a socket, which matters because each metaphor imports an assumption that does not survive contact with an in-process harness. The proxy is call-level, so it can never be bypass-proof: a library that calls the forge directly is invisible, and no policy changes that. Enforcement is therefore "the credential lives here" rather than "the traffic must pass here", which moves the load onto the tunnel.
+
+**The tunnel is identity delegation and it is the strongest part of the model.** You cannot throttle someone else's token, only your own, so pipestruct holds the credential (a GitHub App installation, not a personal token) and the consumer holds a capability. That is what makes budget custody real rather than advisory. It also has a cost worth designing rather than discovering: centralizing identity erases per-consumer attribution at the forge, because the forge's log will say pipestruct did everything. The receipt chain is the only place that record can be rebuilt, so attribution became a task with a LEAKED finding behind it.
+
+**"Completely flexible" needed a division, not a compromise.** A layer with no invariant is a man in the middle, so flexibility moved into the pack and invariants stayed in the host: the five properties, the arming ceremony, a named reason on every drop, and an owner on every accepted risk. A pack that needs one of those relaxed is a host change under review.
+
+**Two taxonomies fell out of the two examples.** Squashing needs an operation class, because meaning rather than volume decides: `squashable` (N file writes into one commit), `coalescible` (last wins), `serial` (a comment, a review, a release). Two comments cannot become one without lying. And slow dropping needs four named outcomes with legality per class, because a deferral that never expires is a black hole: every slow drop carries a maximum age, and an aged-out event is a LEAKED finding rather than a quiet deletion. The rule that cuts across all of it is that a mutation is never dropped, only merged, deferred, or refused by name.
+
+**The semantic squash got its own pack.** `pipe-write-coalesce` merges by time and `pipe-tree-squash` merges by meaning, and the second one is the case the project was originally argued for: a vant brain is a directory of markdown and a sync is usually many writes of one tree, so many writes become one commit with an identical result.
+
+### 2026-12-17 (closing) - five requirements, one artifact chain
+
+**The five requirements are not five features, they are one chain.** A pack defines a pipe, the pipe makes a decision, the decision emits a trace, the trace feeds a receipt and a ledger, and the same trace replays in simulation or reads in audit. The disclosure tier decides who may see the trace. Once it is written that way, simulation is not a mode bolted on for testing, it is the second posture of the artifact that a live run already produces.
+
+**Flexibility is the adapter, and srv is the adapter that preserves the invariant.** Three kinds: fam (a sibling contract, in process), connector (a host connector contract, dialing only if the connector does), and srv (an out-of-process worker over NDJSON stdio). The srv kind is the important one, because it means the zero-socket invariant was never a limit on languages or processes, only on dialing. Both precedents already exist in the family: crashtest's `wordpress: { wpRoot }` spike and vant's `*-srv` connectors. Nothing needed inventing, which is the best sign the boundary is in the right place.
+
+**The transparency axis was already in the family twice.** The mounts registry runs `public` / `private` / `local`, and the branch slate runs integration / promotion / free-bird. pipestruct runs the same axis as disclosure tiers, and `staging` is the one that earns its place: a `staging` pipe runs against the virtual rendering and cannot dial, so its receipts are publishable by construction. That is the only tier where the transparency promise and the safety invariant are the same fact, which is why it is the recommended default and the right tier for a CI gate.
+
+**The trace is the compensating control for the tunnel, not a logging feature.** Section 4.6 already recorded that identity delegation erases per-consumer attribution at the forge. The trace is therefore the only artifact that can answer who did what, under which capability, against which budget, after the fact. Writing it before the forward rather than assembling it after the run is the difference between a record and a summary, and a summary is what you get when you could not afford a record.
+
+**packstruct supplies the extension frame and needed no new grammar.** The fifth profile is sanctioned by section 3, `requires` and `provides` carry the rendering set, `armedByKey` carries the arming ceremony, and `armedCoverage` carries the armed end-to-end row. All four already exist and are already proven by two hosts. The extension frame was the one part of this design that required no design.
+
+
+### 2026-12-17 (built) - the harness, and three rules that changed on contact
+
+**The doctor stamped the tree, and the stamp already knew the shape.** `monoforge new` refused a directory that held prose, then filled sixteen files and a manifest, and its `test.yml` was written for a CLI with a `lint` verb over a tiered `packs/` tree. So the shape was not a decision, it was a fact to satisfy, which is the useful kind of constraint. `npx monoforge doctor .` is now green.
+
+**A pack that decided correctly was blamed for a harness bug.** The conditional cache returned SHAPED and the test read HELD, because the harness pushed a receipt in the loop and again from the settle path, so every forward appeared twice and the first event answered for the second. One decision is one receipt, and only the branch that owns the action may write it. That is now in `AGENTS.md`, because a record written twice is worse than no record.
+
+**The audit was stricter than the policy.** The first last-write-wins check demanded one forward per key, which contradicts the force push exemption. The rule was wrong, not the pack: last write wins means the effect that survives is the final write, and an earlier forward is legal when it is a named exemption. An audit that forbids legal policy is an audit that gets switched off.
+
+**`staging` had to be re-read.** The first rule was "staging must be virtual", which refused a local file write. The actual invariant is "staging never dials", and a file write does not dial. One rule, read precisely, and the refusal code was renamed to `staging_dials` so the name cannot drift from the meaning.
+
+**The first consumer exists, and it is a real binding rather than a sketch.** `examples/dotthis-consumer/` reads a `.this` tree and emits the events a pipe would carry. The four states map onto the four tiers as the identity function, because a state and a tier are the same claim about who may read the thing. Kinds are split into values (`brain`, `origin`, `recipe`) which may be squashed and events (`receipt`, `snapshot`, `tombstone`, `claim`, `grant`, `approval`, `escalation`) which may not, with an explicit allowlist so an unclassified kind defaults to serial. Two refusals come straight out of the other spec: `this_ref_staging` for rule 7, and `undeclared_kind` for a record the manifest cannot explain. Against the real `dhaupin/.this` tree it reports zero events, which is the honest answer because that tree holds no records yet.
+
+**Still open, and named rather than skipped:** the ledger (`labs/pipeledger.json`), the differential guard, per-forward attribution, `spec/trace.md`, `spec/SPEC.md`, and the `burst-wall` and `cost-amplification` migration out of crashtest. None of them are blocked; all of them are next.
+
+## P6 - the security posture across the family
+
+The working set is `.this`, coreforge, vant, memstruct, govstruct and eyestruct. The reading, the probes and the four findings live in [`labs/security-posture.md`](./security-posture.md).
+
+- [x] Read the trust boundary of each repo and probe the surfaces that cross it: secrets in tree, exec, egress, path handling, supply chain, fail-closed discipline.
+- [x] SEC-01, coreforge: a markdown link carried a script-capable scheme, which is stored XSS on every stamped site. Fixed in both renderer copies with six tests, green at 589 tests / 0 fail on a tree with dependencies installed. Local only, not pushed.
+- [ ] SEC-02, vant: one egress filter, twelve outbound modules. The fix is a chokepoint in pipestruct, not twelve call sites. This is the strongest argument for the project so far.
+- [ ] SEC-03, `.this`: a password in an artifact filename is permanent once a snapshot holds it. Producer change in vant, then a spec refusal so the next producer inherits the rule.
+- [ ] SEC-04, dotthis: two floating action pins against a family that pins SHAs.
+
+## P7 - the extension surface, and the mitigation packs
+
+The frame is extended by strangers, so the extension surface is the attack surface. The normative page is [`docs/reference/extension-layers.md`](../docs/reference/extension-layers.md).
+
+- [x] Five layers, three required: `adapters/`, `connectors/`, `srv/` must exist, and `packs/` plus `services/` are how the rest arrives.
+- [x] The capability matrix as the contract. The layer decides what a module may do, so the blast radius is the path rather than a promise in a README.
+- [x] `src/layers.mjs` and `pipestruct layers <root>`: the source is read and never imported, so a hostile contribution cannot execute during the gate.
+- [x] `services/` for anything that must stay alive. The four levers are pure, so a clock had nowhere to live, and a service that cannot stop is now a refusal instead of a leak.
+- [x] One reference module per required layer, and `srv/http` writes the baseline header set on every response.
+- [x] `packs/public/pipe-header-policy`: CSP, CORS and the baseline headers as a pipe a consumer installs rather than a paragraph it remembers.
+- [x] `packs/public/pipe-secret-scan`: a credential shape is refused before it reaches the network or a history, and the refusal names the pattern and the path and never the value. A payload too deep or too large to scan is refused rather than passed, because a control that reports clean on a payload shaped to avoid it is worse than no control.
+- [ ] The rest of the mitigation class: cookie scope, redirect bounds, destructive-operation grants, token scope bounds, content sniffing. One small pack each, each with a test that asserts the refusal.
+
+## P8 - the answer to "what is this"
+
+Nobody knows yet, and that is fine, but the raw material has to exist before the answer does. [`labs/why.md`](./why.md) is that raw material: what hurt (a memory-first agent pointed at a git repo), why the fix did not belong in the tool that hurt, why portable and top-of-stack, and the coverage matrix that turns "this prevents a user from wrecking their forge" into a table with a receipt per row.
+
+- [x] The origin, the four punishment gradients (primary limit, secondary limits, abuse detection, CI minutes), and the reason a control inside the tool it protects gets bypassed.
+- [x] The coverage matrix: failure mode, what happens without a chokepoint, what covers it, what the receipt says.
+- [x] The gaps named as the path, and the adopter ladder with rung three marked as the honest unknown.
+- [x] The roles, named: router, firewall, classifier, proxy, and a policy that is extensible over a frame that is not. See [what-it-is](../docs/reference/what-it-is.md). Two of the five are marked as not yet earned, and the closed frame is now a test rather than a claim.
+- [ ] Rewrite `why.md` when rung three has an answer. It is raw material, not positioning.
+
+## P9 - internally extensible, gated by a registry
+
+The reframe: the frame is not closed, it is extensible at four named points and closed everywhere else. The distinction that survives is between extending and forking, because an extension is called by the frame and a fork replaces it.
+
+- [x] `src/hooks.mjs`: four points (`beforeDecide`, `afterDecide`, `afterForward`, `onRefusal`), a declared capability each, and a registry that is the gate. Unknown point, unearned capability, duplicate id and an over-full point are all refusals.
+- [x] The invariant, as a rule rather than a convention: a hook returns nothing. Any return value is `hook_rewrite`, because a return value is how a rewrite starts.
+- [x] `onRefusal` may only observe, so a hook cannot replace the reason a call was stopped.
+- [x] A hook that throws something that is not a refusal fails closed with `hook_failed`. The one exception is `onRefusal`, where a failing observer is swallowed so the original refusal is what the caller sees.
+- [x] A pipe with no hooks is unchanged: `hooks` defaults to null and the receipts are identical, which is tested rather than assumed.
+- [x] `pipestruct hooks` lists the points and their capabilities.
+- [ ] A trace exporter and a metrics hook as the first two real citizens, once there is a transport to observe.
+
+## P10 - the global registry, at three sizes
+
+The claim to support: a stranger builds something cool on this, at the size of a single gate or a whole mesh, and the registry stops the nefarious part from running or touching. One mechanism, not three.
+
+- [x] `src/fabric.mjs`: objects with a kind, groups that compose, six permissions, travelers that are initialized rather than assumed.
+- [x] A traveler's authority is its groups intersected with what its layer may ever hold. A group that grants beyond the layer is refused rather than trimmed, because trimming leaves the author believing in a permission that does not exist.
+- [x] `admin` is in no layer, so no traveler can hold it and no traveler can grant itself anything.
+- [x] No wildcards. A grant on an undeclared object is refused, so a typo cannot grant nothing quietly.
+- [x] `runPipe` takes a fabric and a traveler together: under a registry a pipe with no traveler does not run, and a traveler without decide on its pipe does not run. Unmanaged runs are unchanged, which is tested.
+- [x] The three sizes are one test: a gate that observes and cannot run, a firewall that decides on one pipe and dials one repo, a mesh where two tenants cannot reach each other.
+- [ ] Travelers that persist and travel between processes. Today a registry is built in memory by whoever starts the process, so a traveler is a label rather than a principal. That is the open question, and it is the one that decides whether the mesh rung is real.
+- [ ] Sidecars. A `srv` with an adjacent process needs a way to say so, and today it would be a `services` entry with a lifecycle rather than a sibling process.
+
+## P11 - before, during and after
+
+The frame wraps an event. A stage wraps a lifecycle, because CI, a publish and a request all have a before that must be able to stop them and an after that must not be able to change them.
+
+- [x] `src/stages.mjs`: nine stages. `before` decides, `during` decides and dials, `after` observes and nothing else.
+- [x] A required step that never ran is `stage_incomplete`, because the usual way a gate dies is that someone deletes a check and the stage still reports success.
+- [x] A step returns nothing, the same rule as a hook, and a step that refuses names itself in the stage refusal.
+- [x] A stage is an object, so the registry decides who may run one. A stage that both decides and dials is run by a cast of travelers, one per layer, because no layer holds both.
+- [x] `pipestruct stage publish before` is in `prepublishOnly`, so the repo publishes through the gate it ships.
+- [ ] A `during ci` stage that observes a real run, once there is a transport.
+- [ ] Stage receipts written to a durable trace, and a `pipestruct stage audit` that reads them back.
+
+## P12 - an engine, not a family tool
+
+The correction: the family is a working model, not the product. The shipped surface should describe an engine anyone can build on, and the origin belongs in the lab notebook rather than in the README.
+
+- [x] The shipped docs no longer name a consumer. `README`, `docs/index.md`, `what-it-is`, `extension-layers` and `stages` all speak about extensions and levels, and the worked example is labelled as one example.
+- [x] The framing: a broker of levels. An extension does not get privilege, it gets access to a level of the frame over a named object, and the registry decides which.
+- [x] Registry loaded schema. The shape lives in the registry, the operator loads it before any manifest is read, and an unregistered schema is a refusal rather than a skip.
+- [x] A registry is a document, and `load` goes through the same checks as declaring by hand, so a shipped registry cannot arrive with a wildcard grant or a grant on an object that does not exist.
+- [x] The publish gate validates every shipped manifest against `pack/1`.
+- [ ] A registry document format with a version and a signature, so a registry can travel between machines. That is the same open question as the traveler, and it is now asked twice, which usually means it is the next thing.
+- [x] A second worked example that is not a markdown format, so the docs cannot drift back into describing one consumer. Done: `docs/reference/worked-example.md`, four events and the receipts a run actually printed.
+
+## P13 - packs are the on-ramp, and packs are a hooks beast
+
+The correction to P12: decoupling from the family does not mean hiding the extension format. Packs are the format, `packs/public` is the community surface, packstruct is the manifest spec, and `.this` arrives as a pack input. Most people will never write a connector, and that is the design.
+
+- [x] `docs/reference/writing-a-pack.md`: three files, the manifest, the pipe, and the table of what a pack has to ask another layer for.
+- [x] A pack may carry hooks: declared in `pack.json` by export name, bound by `loadPack`, run by the harness at the four points.
+- [x] Pack hooks are scoped to their own runs. A pack already sees its own pipe's events through `decide`, so a hook on its own pipe is not an escalation and a hook that reached another pipe would be.
+- [x] A declared hook the module does not export is refused at load rather than silently skipped, and the manifest gate refuses an unknown point.
+- [ ] `.this` as a pack input: a record is a payload, and the frame should not need to know what one is. That is the next format to land, and it lands as a pack rather than as a change to the engine.
+- [ ] A pack that demonstrates every hook point, so the on-ramp has a worked example rather than a table.
+
+## P14 - a custom pack and a shipped pack are the same pack
+
+The claim: provenance is not a permission. A firewall pack someone wrote at home and a ruleset we ship are the same object to the frame. Both are allowed only if the registry allows them, and the other layers work the same way.
+
+- [x] `test/provenance.test.mjs`: a pack written outside the repository runs identically, is refused with the same code, is checked by the same manifest gate wherever it sits, and mashes as an equal with a shipped pack.
+- [x] `src/mash.mjs`: composition. Strictest decision wins, so a mash can tighten a policy and never relax it. Order of members cannot change the answer.
+- [x] A mash is granted by its members, each asserted, so composition adds no authority and cannot smuggle an ungranted pack.
+- [x] A refusal inside a member stops the mash and keeps the member's own code, and the receipt names the member that decided.
+- [ ] The same provenance test for adapters, connectors, services and hooks, so "the other modifiers, similar" is checked rather than asserted.
+- [ ] A shipped mash, being a named ruleset that is a composition, so "supported wild rulesets" has a form rather than being a folder of packs.
+
+## P15 - separate the runtime, and the rest follows
+
+Two claims, one mechanism. The core imports no layer, so it can be released on its own. Customizations run behind a boundary, so the core is not slowed or shaped by them.
+
+- [x] `lintCore` and `pipestruct core`: the core imports no layer, checked in both directions and tested for non-vacuity.
+- [x] `runPipe({ decider })`: `decide` is the one pluggable step; trace, budget, levers and settle stay in the core.
+- [x] `runWorker`: registry-gated process init, role and rules declared by the parent and checked by the child, events only, contract enforced at the boundary, timeout and kill.
+- [x] `docs/reference/runtime.md`: the table of who owns each step, and the honest limit, being a capability boundary rather than a memory sandbox.
+- [ ] The same boundary for adapters, connectors and services, so every layer has an out-of-process mode rather than only packs.
+- [x] A `pypi` port that shares the refusal codes, with a conformance suite in `spec/` so "the same contract" is checkable rather than aspirational.
+  Done: `ports/python/` runs 7 cases and skips 6 (the module packs) with the skip list derived from the case directory, and `test/port.test.mjs` compares receipts field for field. The port found two facts that only existed in JavaScript: the frame's own reason strings and the merge-flush order, both now in SPEC section 4.
+- [x] A dialect manifest per port (`ports/<language>/dialect.json`, `dialect: 1`), so coverage is a claim the suite can fail on rather than prose. A skip is a rule plus a reason, the predicted set is computed from the rule, and `test/dialect.test.mjs` fails when the port's report disagrees, when a claimed module has no file, or when the id does not start with the language.
+- [x] A checked vocabulary: the conformance report carries `vocabulary`, including a probe that proves an unregistered code comes back as `unregistered_code` rather than travelling to a caller as an invention.
+- [x] `worker: 1`, the wire for a pack written in another language (`spec/worker.md`, written before the code). JSON Lines: an `init` gate, one `event` per event, then EOF; `ready`, `decided`, `refused` back. The parent validates the verdict, the action, the announced id and the wire version, and settles everything consequential itself, so a child can lie about its decision but never about the record. `runForeignWorker` takes any executable, `ports/python/pipestruct/worker.py` is the second child, and `test/worker-wire.test.mjs` compares a Python-decided run's receipts with an in-process one, field for field.
+- [x] `worker.json` in a pack directory, so the wire is reachable: `pipestruct run --pack <dir>` dispatches to the foreign child, `pack.json` still names the pipe (the registry gate and the id check are unchanged), and `command` is argv rather than a shell string. `test/worker-wire.test.mjs` runs the CLI end to end and compares receipts, plus a missing executable and a malformed `worker.json`.
+- [x] `replay` dispatches on `worker.json` too, so a trace from a foreign pack replays through the same child and `mode: 'simulate'` reaches the trace instead of being silently dropped. Done: `test/worker-wire.test.mjs` records a trace in process and replays it through the Python child.
+- [ ] A **shipped** foreign pack: the pack gate requires `entry` to name an existing file, so a pack decided elsewhere still needs a JavaScript entry. That is a packstruct question (`entry` optional when a child is declared) and it is the next thing, not a workaround with a dummy `index.js`.
+- [x] A third language: `ports/php/` (`php.reference`), PHP 8, no autoloader, `require_once` only. It passes the same seven table cases, skips the same six module packs by the same rule, reports the same 69-code vocabulary with the probe, and matches this engine's receipts field for field through its `parity` command. The port found one fact worth writing down: `spec/refusals.json` maps a code to its description, so the vocabulary is the **keys** - a list would be the same vocabulary written twice.
+- [x] The PHP request lifecycle: `src/ledger.php` (schema 2, keyed windows and claims, a separate lock file so the document can be renamed, refusing `ledger_corrupt` rather than starting at zero) and `examples/throttle.php` (`before` decides, `during` acts, `after` observes). `test/php.test.mjs` runs the port's 25 self-checks, starts ten PHP processes against one ledger and asserts exactly the limit is spent, and runs the example end to end. `labs/throttle.md` records the reasoning.
+- [x] A `/guides` index and a `run it` nav entry: the four runbooks were reachable only by URL.
+- [x] dhaupin/khf-wp#4: the public read gate itself, since #3 was only its description. `includes/read-gate.php` on `parse_request` (before the query), its own `read` flow at 300/min so browsing cannot spend a buyer's write allowance, off by default with a `monitor` mode that measures before it refuses, and exemptions for admin/ajax/cron/REST/XML-RPC/feeds/previews/robots/sitemaps/wp-login/wp-cron/logged-in. `scripts/test_readgate_logic.php` proves 51 assertions with WordPress stubbed and runs without a sandbox; `scripts/test_band86_readgate.sh` adds the live legs and SKIPs them honestly here. #3 closed as superseded.
+- [x] The GitHub classifier the premise needs: `connectors/github-rest/classify.js` turns a method and route into `read` / `squashable` / `coalescible` / `serial`, defaults an unknown write to `serial`, and `retryAfterOf()` turns a 403 or 429 into the forge's own number so `pipe-mutative-pace` waits as long as GitHub asked rather than as long as we guessed. 11 tests. Without this, the coalesce and pace packs had nothing to act on.
+- [x] khf-wp#2 answered from the code (no REST routes, no WooCommerce, a CAS sliding-window limiter already proven under load, and no read gate at all), and dhaupin/khf-wp#3 opened against a new `staging` branch: `DEPLOY.md` 3.8.1 now says which flows the flood gate covers and which it does not. Docs only, because a read gate is a wave with a battery and a control leg, and that repo's agent is the one who runs those.
+- [x] Read the real integrator (`dhaupin/khf-wp`) instead of assuming it: no REST routes, no WooCommerce, and a limiter that is a CAS sliding window proven under load. `labs/field-report.md` records what that changed: the WordPress runbook's WooCommerce table is now conditional, the unconditional class table is the one every site has, there is a section on not replacing a limiter that is already sound, and the real gap (no read gate) is proposed on dhaupin/khf-wp#2.
+- [x] `ReceiptLog` in `ports/php/examples/throttle.php`: the refusal log, written by the caller rather than by `after()`, and only for refusals. It is the evidence a spike is explained with, and it costs no write when nothing was refused.
+- [x] The pack surface gate (`src/surface.mjs`, `spec/pack-surface.md`, `test/surface.test.mjs`): a pack may import the decision and refusal vocabularies and nothing else. Enforced before the import in `loadPack`, before the spawn in `runWorker`, and reported by `lintPacks`. The authoring guide had been teaching `import { decision } from 'pipestruct'`, which is the frame itself; that is now `pipestruct/contract`, and the root entry is refused with the two subpaths named.
+- [x] Runbooks in `docs/guides/`: Node, Python, PHP, and WordPress. The WordPress page carries the route classes a WooCommerce site needs (page views, cart fragments, Store API cart, checkout, heartbeat, login, search) and the rule that browsing and the cart never share a counter. The front page's placeholder usage block is replaced with commands that actually run.
+- [x] The throttle over real HTTP: `ports/php/bin/serve.php` and `test/php-http.test.mjs`, which starts the server with four workers, fires five simultaneous requests for one key and asserts the work ran once, then checks a 429 with `Retry-After`, two route classes over one ledger, and a corrupt ledger refusing rather than counting from zero.
+- [x] A bounded wait (`waitMs`, 120ms) for a request that arrives while the same key is in flight, so a spike gets answers instead of 429s. Bounded by policy, never by the upstream.
+- [x] More than one subject per request (`before()` takes a list), so a session window and an address window both apply and the strictest wins.
+- [x] Filed a scoping issue on `khf-wp` (dhaupin/khf-wp#2): which routes the ticket flow calls, which cart flavour is in use, and what a refusal should look like. The issue asks for the route list rather than assuming it, because the class table is only as good as the routes it names.
+- [ ] A WordPress-shaped adapter, once `khf-wp` wants one: the three calls wrapped around a REST route, with `Retry-After` on a drop and a cached page on a degrade. Deliberately not here yet, because the shape belongs to the plugin and the engine should ship the contract, not the route.
+- [ ] A `crates` port, or a real foreign pack behind the wire, whichever need arrives first. `labs/dialects.md` argues the two are different products: a port reimplements the engine and is proven by parity, a foreign pack keeps its language behind the worker boundary and needs a typed wire contract.
+- [ ] A per-pack choice in the manifest, `isolation: inline | process`, so the operator's decision lives where the pack is declared.
+
+## P16 - a quota that survives the restart, and a case a port can run
+
+Two gaps, both found by asking what a second process or a second implementation would actually see.
+
+- [x] `src/ledger.mjs`: `createFileLedger` and `createLedgerBudget`. The budget was a closure over a number, so a restart refunded the whole quota and crashing was the cheapest way to buy calls. A ledger that cannot be read refuses as `ledger_corrupt` instead of starting at zero, a spend is written before it is counted (`ledger_unwritable`), and the write is a temp file and a rename so a crash mid-write leaves the previous count.
+- [x] `pipestruct run --ledger <file>`, and a test that spends the quota in one process and finds it gone in the next. The traveler label is still per-process; the spend is not, and the SPEC's gap table now says exactly that.
+- [x] `src/table.mjs`: `packFromTable`, so a conformance case can name its pack as data. A case that names a JavaScript module can only be run by an engine that imports JavaScript, which made the suite a test of this implementation rather than of the contract. Matching is equality on primitives, a rule carries exactly one of `then` or `refuse`, and an unmatched event answers `HELD`/`forward` with `no rule matched`.
+- [x] `spec/conformance/cases/table-pack-is-language-neutral.json` pins the merge flush order the other cases left implicit: four events, six receipts, and the two coalesced forwards arrive last.
+- [x] The port: `ports/python/` runs every table case, and `test/port.test.mjs` holds it to receipt parity with this engine. The cases it cannot run name a JavaScript pack, and it reports those as skipped rather than passing them.
+- [x] `src/traveler.mjs`: a traveler document (`traveler: 1`) with the registry inside it, so a receipt names the same tenant in the next process. A revoked document refuses at load.
+- [x] `docs/reference/worked-example.md`: a real run of `pipe-write-coalesce`, so the worked example is not a markdown format.
+- [x] Revocation that reaches a running process: `watchTraveler` guards every decision against the document, so a revoked or narrowed document stops the run at the next event. Bounded by the guard's interval, which is stated rather than implied.
+- [ ] `stop(id)` that reaches other processes: a local stop does not edit the document, so a second process keeps its handle until the file says so.
+- [ ] The port's second half: mashes, hooks, the worker boundary and the fabric. The contract travels; the product does not yet.
+- [x] A WordPress 6.x sandbox on SQLite, installed under `/workspace/wp` (never `/tmp`), which turned khf-wp's live legs from SKIP into evidence: `200 200 429`, `Retry-After: 59`, wp-login still 200 while enforcing. The first run found three harness bugs and then a real one (`fm_rate_ip()` collapsed every visitor onto the proxy, khf-wp#5). Nothing about that was visible from the code or from stubs.
+- [x] The gate end to end (`connectors/github-rest/gate.js`): forty logical operations become twenty calls, eleven of them named as superseded rather than dropped, and a `403` with `retry-after: 42` becomes seventeen deferrals carrying exactly forty-two seconds. The classifier grew the merge key it was missing, and the label endpoints got their real semantics (add is a union, replace is last-set-wins, and they do not share a key).
+- [x] The classifier became an engine (`src/classify.mjs`) with providers as data (`classifiers/github-rest.mjs`, `classifiers/stripe.mjs`), because the four classes are a theory of write identity rather than a GitHub fact: read has none, serial makes a fresh one, coalescible and squashable take one per key, and services differ only in who names the write (route, client, payload). Stripe is the proof: `POST` is create on one route and update on another, and its idempotency key makes an artifact retry-safe without merging it.
+
+Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
+- [x] A week is 34 blocks of five hours (`scripts/soak.mjs`): the gate is a scheduler, and a scheduler's defects show up on the two-hundredth block, not in a burst. The soak replays a seeded burst against a virtual clock with a transport that refuses every seventh call, and checks the invariants every block: every operation accounted for (a call, a read, or named as superseded), no merged call without a key, deferrals that outlive the wait they were given, a deferral that outlives its block, a call past the forge's hourly ceiling, and retained state that grows with keys rather than with operations. One week is 1,360 operations to 812 calls, 402 reads and 89 superseded, with 116 deferrals and 12 retained keys. It runs in CI.
+- [x] A budget has an owner (`src/budget.mjs`, `classifier.subject`): a limit is counted against a subject - a token, a channel, an account, an address - and the classifier names the kind while the caller supplies the credential, so the engine never derives a secret. `createSubjectBudgets` keeps one row per subject, defers instead of dropping when a row is full, and refuses at the table cap rather than evicting a row, because forgetting a subject's spend is how a limit stops being a limit. The soak runs three tokens through a week of five-hour windows and asserts every row resets at its boundary and never overspends. `test/subject-budget.test.mjs`, 11 cases.
+- [x] The nine stages bite at the point of action (`src/stages.mjs`, `src/harness.mjs`): the permission matrix was a declaration, and a step could still reach the traveler it was built with and dial from an `after`. A step is now handed a narrowed traveler whose `assert` refuses a permission the stage does not grant (`stage_refused`, naming the phase's duty) and whose `may` answers the matrix first. `runPipe` takes a `stage`: a pipe is a request, so a `ci` or `publish` stage is refused by name, `request/after` is refused outright, and `request/before` and `request/during` are where the gate lives. Four cases in `test/stages.test.mjs` prove the narrowing and the placement.

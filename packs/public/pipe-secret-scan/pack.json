@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "pipe-secret-scan",
+  "description": "Refuses a payload that carries a credential shape, before it reaches the network and before it lands in a history that cannot be rewritten. The refusal names the pattern and the path and never the value, because a refusal that echoes the secret is the leak it was trying to stop.",
+  "version": "0.1.0",
+  "entry": "index.js"
+}

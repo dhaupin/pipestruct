@@ -1,0 +1,173 @@
+import { githubRest } from '../../classifiers/github-rest.mjs';
+import { backoffFromHeaders } from '../../src/classify.mjs';
+import { OP_CLASS } from '../../src/contract.mjs';
+import { refuse } from '../../src/refusals.mjs';
+import { coalesce, deferEvent, pace, squash } from '../../src/levers.mjs';
+
+// The two halves of the gate. `planWrites` decides which logical operations
+// become which physical calls; `sendPlan` makes the calls and turns a throttle
+// into a deferral. Between them they are the whole reason this connector
+// exists: a brain may write per thought, and the forge only sees what its own
+// limits allow.
+
+/**
+ * Turn a burst of logical operations into the calls the forge will actually
+ * receive. Nothing is dropped: every input id is either in a call's `from`
+ * list or named in `superseded`.
+ *
+ * @param {Array<{id: string, method: string, path: string, payload?: *, seq?: number}>} operations
+ * @param {{intervalMs?: number, classifier?: {classify: Function}}} [options]
+ * @returns {{calls: Array<object>, reads: Array<object>, superseded: string[]}}
+ */
+export function planWrites(operations, { intervalMs = 1000, classifier = githubRest } = {}) {
+  if (!Array.isArray(operations)) refuse('bad_event', 'planWrites needs a list of operations');
+  if (!Number.isInteger(intervalMs) || intervalMs < 0) {
+    refuse('bad_event', `intervalMs must be a non-negative integer, got ${intervalMs}`);
+  }
+
+  const events = operations.map((operation, index) => {
+    if (!operation || typeof operation.id !== 'string' || operation.id.length === 0) {
+      refuse('bad_event', 'every operation needs an id');
+    }
+    const classified = classifier.classify(operation);
+    return Object.freeze({
+      id: operation.id,
+      seq: Number.isInteger(operation.seq) ? operation.seq : index,
+      class: classified.class,
+      key: classified.key,
+      why: classified.why,
+      op: { method: String(operation.method).toUpperCase(), path: operation.path },
+      payload: operation.payload ?? null,
+    });
+  });
+
+  const firstSeq = new Map();
+  const seqOf = new Map();
+  for (const event of events) {
+    seqOf.set(event.id, event.seq);
+    const slot = event.key ?? event.id;
+    if (!firstSeq.has(slot)) firstSeq.set(slot, event.seq);
+  }
+
+  const reads = events
+    .filter((event) => event.class === OP_CLASS.READ)
+    .map((event) => call({ id: `read:${event.id}`, event, from: [event.id], at: null }));
+
+  const coalescible = events.filter((event) => event.class === OP_CLASS.COALESCIBLE);
+  const { merged, superseded } = coalescible.length > 0
+    ? coalesce(coalescible)
+    : { merged: [], superseded: [] };
+  const coalesced = merged.map((event) => call({
+    id: `call:${event.key}`,
+    event,
+    from: coalescible.filter((e) => e.key === event.key).map((e) => e.id),
+    at: null,
+  }));
+
+  const squashed = [];
+  const groups = new Map();
+  for (const event of events) {
+    if (event.class !== OP_CLASS.SQUASHABLE) continue;
+    const key = event.key ?? event.id;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(event);
+  }
+  for (const [key, members] of groups) {
+    const { merged: [one], absorbed } = squash(members, { id: `call:${key}` });
+    squashed.push(call({ id: one.id, event: one, from: absorbed, at: null, key }));
+  }
+
+  // A serial write with a declared identity is the same write when it repeats
+  // with the same payload, so the repeat is dropped as a duplicate rather than
+  // sent twice. A repeat with a different payload is not the same write, so it
+  // stays: the provider refuses it and the operator sees the bug instead of a
+  // silent merge.
+  const duplicates = [];
+  const named = new Map();
+  const serialEvents = [];
+  for (const event of events) {
+    if (event.class !== OP_CLASS.SERIAL) continue;
+    if (event.key !== null) {
+      const previous = named.get(event.key);
+      if (previous && samePayload(previous.payload, event.payload)) {
+        duplicates.push(event.id);
+        continue;
+      }
+      named.set(event.key, event);
+    }
+    serialEvents.push(event);
+  }
+
+  const paced = pace(serialEvents, { intervalMs });
+  const serial = paced.map((event) => call({ id: event.id, event, from: [event.id], at: event.at }));
+
+  const calls = [...coalesced, ...squashed, ...serial]
+    .sort((a, b) => (firstSeq.get(a.key ?? a.from[0]) ?? 0) - (firstSeq.get(b.key ?? b.from[0]) ?? 0) || a.order - b.order)
+    .map((entry, index) => Object.freeze({ ...entry, order: index }));
+
+  return { calls, reads, superseded: [...superseded, ...duplicates] };
+}
+
+function samePayload(a, b) {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+function call({ id, event, from, at, key = event.key }) {
+  return {
+    id,
+    key: key ?? null,
+    class: event.class,
+    op: event.op,
+    payload: event.payload,
+    at,
+    from,
+    order: event.seq,
+  };
+}
+
+/**
+ * Make the calls in order, and turn a throttle into a deferral carrying the
+ * forge's own number. A deferral always outlives the wait it was given, so a
+ * queue cannot expire an event before the forge said to retry it.
+ *
+ * @param {{calls: Array<object>}} plan
+ * @param {(call: object) => Promise<{status?: number, headers?: object}>|{status?: number, headers?: object}} transport
+ * @param {{at?: number, maxAgeMs?: number, backoff?: Function, budgets?: object, subject?: object}} [options]
+ * @returns {Promise<{sent: Array<object>, deferred: Array<object>}>}
+ */
+export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000, backoff = backoffFromHeaders, budgets = null, subject = null } = {}) {
+  if (!plan || !Array.isArray(plan.calls)) refuse('bad_event', 'sendPlan needs a plan with calls');
+  if (typeof transport !== 'function') refuse('bad_event', 'sendPlan needs a transport');
+  // A budget without a subject is a number with no owner. The classifier names
+  // the kind; the caller supplies the credential, because only the caller holds
+  // it and a gate that derived a token from a payload would be logging secrets.
+  if (budgets && !subject) {
+    refuse('bad_event', 'a budget needs a subject: pass the credential or channel you are spending from');
+  }
+
+  const sent = [];
+  const deferred = [];
+  for (const entry of plan.calls) {
+    // A full budget is a deferral, not a drop: the call still happens, in the
+    // next window, and the wait is the window the limit is counted over.
+    if (budgets && !budgets.spend(subject, 1)) {
+      const wait = Math.max(1, Math.ceil(budgets.windowMs / 1000));
+      deferred.push(deferEvent(
+        { ...entry, retryAfterSeconds: wait, reason: 'budget' },
+        { at, maxAgeMs: Math.max(maxAgeMs, wait * 1000) },
+      ));
+      continue;
+    }
+    const response = await transport(entry);
+    const wait = backoff(response ?? {}, Math.floor(at / 1000));
+    if (wait === null) {
+      sent.push(Object.freeze({ ...entry, response: response ?? null }));
+      continue;
+    }
+    deferred.push(deferEvent(
+      { ...entry, retryAfterSeconds: wait },
+      { at, maxAgeMs: Math.max(maxAgeMs, wait * 1000) },
+    ));
+  }
+  return { sent, deferred };
+}

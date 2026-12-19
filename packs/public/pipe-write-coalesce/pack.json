@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "pipe-write-coalesce",
+  "description": "Per key trailing debounce with a max-wait ceiling, so continuous load cannot starve the merge. Last write wins for the key, and a force push is exempt because a non-fast-forward means an intermediate commit may be pinned by an open pull request.",
+  "version": "0.1.0",
+  "entry": "index.js"
+}

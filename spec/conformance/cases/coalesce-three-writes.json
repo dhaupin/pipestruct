@@ -1,0 +1,18 @@
+{
+  "id": "coalesce-three-writes",
+  "spec": "SPEC v1 section 4, merge flush",
+  "given": { "pack": "pipe-write-coalesce", "tier": "private", "budget": 10 },
+  "events": [
+    { "id": "e1", "key": "k", "class": "coalescible", "seq": 0, "payload": { "v": 1 } },
+    { "id": "e2", "key": "k", "class": "coalescible", "seq": 1, "payload": { "v": 2 } },
+    { "id": "e3", "key": "k", "class": "coalescible", "seq": 2, "payload": { "v": 3 } }
+  ],
+  "expect": {
+    "receipts": [
+      { "event": "e1", "action": "merge" },
+      { "event": "e2", "action": "merge" },
+      { "event": "e3", "action": "merge" },
+      { "event": "e3", "action": "forward", "verdict": "SHAPED", "reason": "coalesced 3 writes of k" }
+    ]
+  }
+}

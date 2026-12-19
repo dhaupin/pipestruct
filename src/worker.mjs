@@ -1,0 +1,229 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { isAction, isVerdict } from './contract.mjs';
+import { PERMISSION } from './fabric.mjs';
+import { runPipe } from './harness.mjs';
+import { LAYER } from './layers.mjs';
+import { refuse } from './refusals.mjs';
+import { assertSurface } from './surface.mjs';
+
+const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
+
+// Run a pack out of process. The registry gate happens before the process
+// exists, so a pack the registry does not allow never starts, and the child is
+// handed a role and the rules it may use rather than the ability to declare
+// them for itself.
+//
+// This is a capability boundary and not a memory sandbox: the child is another
+// Node process under the same user, so it can read what that user can read.
+// What it cannot do is reach the frame's state, budget, trace or rendering,
+// because none of them are in its process and none of them are in the protocol.
+export function runWorker({
+  packDir,
+  events,
+  rendering,
+  budget,
+  tier = 'private',
+  at = 0,
+  fabric = null,
+  traveler = null,
+  timeoutMs = 5000,
+  maxBuffer = 8 * 1024 * 1024,
+  guard = null,
+  mode = 'live',
+}) {
+  const manifestPath = join(packDir, 'pack.json');
+  if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const name = manifest.name;
+  const entry = join(packDir, manifest.entry ?? 'index.js');
+  if (!existsSync(entry)) refuse('missing_entry', `${name}: ${manifest.entry}`);
+
+  // The surface is read here, in the parent, before the child is spawned: the
+  // child's job is to import one pack and answer, so it is the parent that
+  // decides whether that import may happen at all. A foreign worker is not
+  // scanned, because a process that is not Node is bounded by the wire rather
+  // than by a rule about imports.
+  assertSurface(entry, { name });
+
+  if (fabric) {
+    if (!traveler) refuse('unknown_traveler', `pipe ${name} needs a traveler`);
+    traveler.assert(PERMISSION.DECIDE, `pipe:${name}`);
+  }
+
+  const decisions = exchange({
+    command: [process.execPath, CHILD, entry],
+    init: {
+      kind: 'init',
+      worker: 1,
+      role: LAYER.PACKS,
+      permissions: traveler?.permissions ? [...traveler.permissions] : [PERMISSION.OBSERVE, PERMISSION.DECIDE],
+      pack: entry,
+    },
+    events,
+    name,
+    timeoutMs,
+    maxBuffer,
+  });
+
+  return settle({ name, decisions, events, rendering, budget, tier, at, fabric, traveler, guard, mode });
+}
+
+// The wire, shared by this repository's own child and any other executable that
+// speaks it (`spec/worker.md`). Everything that makes a decision consequential
+// stays here: the child is asked one question per event and its answers are
+// checked before they are allowed to mean anything.
+function exchange({ command, init, events, name, timeoutMs, maxBuffer }) {
+  const input = [
+    JSON.stringify(init),
+    ...events.map((event) => JSON.stringify({ kind: 'event', event })),
+  ].join('\n');
+
+  const [program, ...argv] = command;
+  const result = spawnSync(program, argv, {
+    input,
+    timeout: timeoutMs,
+    maxBuffer,
+    encoding: 'utf8',
+  });
+
+  if (result.error?.code === 'ETIMEDOUT') refuse('worker_timeout', `${name} exceeded ${timeoutMs}ms`);
+  if (result.error) refuse('worker_failed', `${name}: ${result.error.message}`);
+  if (result.status !== 0 && !result.stdout) {
+    refuse('worker_failed', `${name}: exit ${result.status} ${result.stderr?.slice(0, 400) ?? ''}`.trim());
+  }
+
+  const messages = result.stdout
+    .split('\n')
+    .filter((line) => line.trim().length > 0)
+    .map((line) => {
+      try {
+        return JSON.parse(line);
+      } catch {
+        return refuse('worker_protocol', `${name}: unparseable line from the worker`);
+      }
+    });
+
+  const ready = messages.find((message) => message.kind === 'ready');
+  if (!ready) {
+    const refusal = messages.find((message) => message.kind === 'refused');
+    refuse(refusal?.code ?? 'worker_protocol', refusal?.detail ?? `${name} never became ready`);
+  }
+  // The contract marker is a version, not a decoration: a child that speaks a
+  // different wire is refused rather than guessed at.
+  if (ready.worker !== 1) {
+    refuse('worker_protocol', `${name} speaks worker ${ready.worker ?? 'nothing'}, not 1`);
+  }
+  // The manifest names the pipe and the registry granted that name, so a worker
+  // that claims to be something else is not the pack that was allowed.
+  if (ready.id && ready.id !== name) {
+    refuse('worker_mismatch', `${name} announced itself as ${ready.id}`);
+  }
+
+  const decisions = messages.filter((message) => message.kind === 'decided');
+  const refused = messages.filter((message) => message.kind === 'refused');
+  if (refused.length > 0) refuse(refused[0].code, refused[0].detail);
+  return decisions;
+}
+
+// Settling is the parent's job whatever language answered, so both entry points
+// end here and a foreign worker produces the receipts this engine would produce.
+function settle({ name, decisions, events, rendering, budget, tier, at, fabric, traveler, guard, mode }) {
+  let index = 0;
+  return runPipe({
+    pack: { id: name, decide: () => refuse('worker_protocol', `${name}: no decision`) },
+    events,
+    rendering,
+    budget,
+    tier,
+    at,
+    fabric,
+    traveler,
+    guard,
+    // A replay through the wire is still a replay, and the record says so.
+    mode,
+    // The core decides nothing here. It pulls one decision per event from the
+    // sandboxed process and settles it exactly as it would settle its own.
+    decider: () => {
+      const decided = decisions[index];
+      index += 1;
+      if (!decided) refuse('worker_protocol', `${name}: missing a decision`);
+      if (!isVerdict(decided.decision?.verdict) || !isAction(decided.decision?.action)) {
+        refuse('worker_protocol', `${name}: ${JSON.stringify(decided.decision).slice(0, 200)}`);
+      }
+      return decided.decision;
+    },
+  });
+}
+
+// A pack whose decider lives in another language. The parent knows the pipe's
+// name and nothing about its rules, which is the same deal the JavaScript child
+// gets: one event in, one decision out, and every consequential step settled
+// here. `spec/worker.md` is the wire.
+export function runForeignWorker({
+  id,
+  command,
+  label = null,
+  events,
+  rendering,
+  budget,
+  tier = 'private',
+  at = 0,
+  fabric = null,
+  traveler = null,
+  timeoutMs = 5000,
+  maxBuffer = 8 * 1024 * 1024,
+  guard = null,
+  mode = 'live',
+}) {
+  if (fabric) {
+    if (!traveler) refuse('unknown_traveler', `pipe ${id} needs a traveler`);
+    traveler.assert(PERMISSION.DECIDE, `pipe:${id}`);
+  }
+
+  const decisions = exchange({
+    command,
+    init: {
+      kind: 'init',
+      worker: 1,
+      role: LAYER.PACKS,
+      permissions: traveler?.permissions ? [...traveler.permissions] : [PERMISSION.OBSERVE, PERMISSION.DECIDE],
+      // The label is the child's to interpret: a module path, a directory, an
+      // environment name. The pipe id is only the name the parent checks.
+      pack: label ?? id,
+    },
+    events,
+    name: id,
+    timeoutMs,
+    maxBuffer,
+  });
+
+  return settle({ name: id, decisions, events, rendering, budget, tier, at, fabric, traveler, guard, mode });
+}
+
+// A pack directory may name a decider that is not a JavaScript module. The file
+// sits next to `pack.json` rather than inside it because the manifest is
+// packstruct's contract and this is this engine's transport; a port reads the
+// manifest and ignores the wire.
+export function readWorkerSpec(dir) {
+  const path = join(dir, 'worker.json');
+  let spec;
+  try {
+    spec = JSON.parse(readFileSync(path, 'utf8'));
+  } catch (error) {
+    refuse('bad_manifest', `${path}: ${error.message}`);
+  }
+  const { command } = spec;
+  if (!Array.isArray(command) || command.length === 0 || command.some((part) => typeof part !== 'string' || !part)) {
+    refuse('bad_manifest', `${path}: command must be a non-empty array of strings`);
+  }
+  if (spec.label !== undefined && (typeof spec.label !== 'string' || !spec.label)) {
+    refuse('bad_manifest', `${path}: label must be a non-empty string`);
+  }
+  // The label is resolved against the pack directory so a pack travels as a
+  // directory, and left opaque otherwise: the child decides what it means.
+  return { command, label: spec.label ? join(dir, spec.label) : dir };
+}

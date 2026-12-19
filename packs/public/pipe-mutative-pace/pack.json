@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "pipe-mutative-pace",
+  "description": "Serialized mutative calls. One operation at a time, a fixed interval between them, Retry-After obeyed and X-Poll-Interval honored. Pacing only, because a comment, a review and a release must each happen in order and none of them may be merged.",
+  "version": "0.1.0",
+  "entry": "index.js"
+}

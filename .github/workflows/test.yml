@@ -1,0 +1,33 @@
+name: test
+on:
+  push: { branches: [main, staging] }
+  pull_request: { branches: [main, staging] }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 20 }
+      # The PHP port's conformance suite runs in this job, so its interpreter is
+      # a dependency of the test lane rather than a developer convenience.
+      - name: php
+        run: sudo apt-get update -qq && sudo apt-get install -y php-cli
+      - run: npm install --no-fund --no-audit
+      - run: npm test
+      # A repeated number drifts: the version lives in package.json, the runtime
+      # VERSION, every doc's front matter and every shipped manifest, and this
+      # refuses a tree where any copy disagrees.
+      - run: npm run version:check
+      # A week of five-hour blocks against the gate. The soak is deterministic
+      # (seeded burst, virtual clock, no network), so a red run is reproducible
+      # from the seed it prints, and it costs a few seconds rather than a week.
+      - run: npm run soak
+      - name: lint the repo's own conformance fixtures + shipped packs through the CLI
+        run: |
+          node bin/cli.mjs lint test/fixtures/good/packs
+          if node bin/cli.mjs lint test/fixtures/bad/packs >/dev/null 2>&1; then
+            echo "lint should have failed on broken fixtures"; exit 1
+          fi
+          # dogfood: the repo's own packs tree (the crashtest scenario pack) is itself SPEC-v1 shaped
+          node bin/cli.mjs lint packs

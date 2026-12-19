@@ -1,0 +1,152 @@
+---
+title: "The runtime"
+description: "The core is the runtime and it imports no layer. Extensions run inline or out of process, gated by the registry before the process exists and initialized with a role they may not declare for themselves."
+author: "Creadev.org"
+lang: "en"
+date: 2026-12-17
+last_modified_at: 2026-12-17
+nav_order: 9
+permalink: /reference/runtime
+layout: default
+version: 0.2.0
+---
+
+# The runtime
+
+The core is the runtime: the contract, the four levers, the budget, the trace, the renderings and the settle loop. It knows nothing about any extension.
+
+```console
+$ pipestruct core .
+{ "ok": true, "verb": "core", "findings": [] }
+```
+
+That command reads `src/` and refuses if any core file imports from `packs/`, `adapters/`, `connectors/`, `srv/` or `services/`. The boundary runs both ways: a layer may import the core, and the core may never import a layer. A core that reached into a pack is a runtime that cannot be released without the pack, which is how a frame stops being an engine.
+
+## One pluggable step
+
+A run has exactly one step the core does not own: `decide`. Everything else is the core's, in this order.
+
+| step | who owns it |
+|---|---|
+| normalize the event | core |
+| `beforeDecide` hooks | registry and pack |
+| **decide** | **the extension** |
+| `afterDecide` hooks | registry and pack |
+| plan the trace entry | core |
+| settle: merge, defer, forward, drop | core |
+| budget | core |
+| `afterForward` hooks | registry and pack |
+| receipt | core |
+
+Because `decide` is a function, not an assumption about a language, it can be supplied from anywhere. In process it is the pack's own method. Out of process it is a pull from a sandboxed worker.
+
+## A budget that survives the restart
+
+The budget is a count, and a count in memory is refunded by every restart. That is fine for a test and wrong for a quota, because the cheapest way to get more calls than you paid for is to crash.
+
+`createLedgerBudget` takes the same shape as `createBudget` and reads its starting count from a ledger:
+
+```js
+import { createFileLedger, createLedgerBudget } from 'pipestruct';
+
+const budget = createLedgerBudget({ limit: 100, ledger: createFileLedger('.pipestruct/budget.json') });
+```
+
+The `run` verb takes the same thing as a flag, so a quota can outlive the process that spends it:
+
+```console
+$ pipestruct run --pack packs/public/pipe-write-coalesce --events events.json --budget 100 --ledger .pipestruct/budget.json
+```
+
+Three rules make it fail closed rather than open:
+
+- A ledger that cannot be read is not a fresh ledger. A missing file reads as zero spent, because that is a first run; a file that will not parse, or one whose `schemaVersion` is not the one this engine writes, refuses with `pipestruct_ledger_corrupt`.
+- A spend is written before it is counted. If the write fails, the call is refused with `pipestruct_ledger_unwritable` instead of being counted in memory and repeated by the next process.
+- The write is a temp file and a rename, so a crash mid-write leaves the previous count rather than a half-written file that the next start would read as corrupt.
+
+A limit lowered under an already-spent ledger reads as exhausted, not as a refusal: the quota did not get smaller by accident, and the calls that already happened did happen.
+
+## Running a pack out of process
+
+```js
+import { runWorker } from 'pipestruct';
+
+const { receipts, trace } = runWorker({
+  packDir: 'packs/public/pipe-secret-scan',
+  events,
+  rendering,
+  budget,
+  fabric,
+  traveler,
+});
+```
+
+The parent reads the manifest, gates the registry, and only then starts a process. That order is the whole point: a pack the registry does not allow never gets a process, so it never gets to run code that could ask for anything.
+
+The child is handed an init message and then events:
+
+```json
+{"kind":"init","role":"packs","permissions":["observe","decide"]}
+{"kind":"event","event":{...}}
+```
+
+It checks the role and the rules before it imports anything. A worker initialized for `srv`, or for a rule set without `decide`, refuses with `worker_role` and exits. A role is something the frame declares, not something an extension claims.
+
+## What the sandbox does not get
+
+The child receives events and nothing else. No state, no budget, no trace, no rendering, no credential, no fabric. There is a test for that which asks the pack whether `state`, `budget`, `trace` or `at` are in its context, and fails if any of them are.
+
+So a pack that goes wrong can only go wrong about what it decided. It cannot overspend a budget it cannot see, cannot forge a trace entry it cannot reach, and cannot send anything itself because there is no rendering in its process.
+
+The boundary enforces the contract on the way back:
+
+| what comes back | what happens |
+|---|---|
+| a verdict and action in the vocabulary | settled by the core |
+| a refusal | propagated with the pack's own code |
+| anything else | `worker_protocol` |
+| an id other than the manifest name | `worker_mismatch` |
+| no answer within the timeout | `worker_timeout`, and the process is killed |
+| a wire version other than 1 | `worker_protocol` |
+
+## A decider in another language
+
+The same boundary carries a pack whose `decide` is not JavaScript. `spec/worker.md` is the wire, and the shape is the same: one event in, one decision out, everything consequential settled here.
+
+A pack directory names its child in `worker.json`, beside `pack.json`:
+
+```json
+{ "command": ["python3", "worker.py"], "label": "rules.json" }
+```
+
+`command` is argv rather than a shell string, so there is nothing to quote and nothing to escape. `label` is optional, resolved against the pack directory, and opaque to this engine: the child decides whether it is a module path, a directory or an environment name. `pack.json` still names the pipe, so the registry gate and the id check are the same as they are for a JavaScript pack.
+
+The receipt is the proof. `test/worker-wire.test.mjs` runs a Python decider through this engine and compares the receipts with an in-process run, field for field, which is what makes "the pack may live elsewhere" a claim instead of a hope.
+
+One limit worth naming: the pack gate requires `entry` to name an existing file, so a *shipped* pack still needs a JavaScript entry. The wire is for operator packs until that question is settled with packstruct.
+
+`replay` reads the same file, so a trace recorded from a foreign pack replays through the same child and the determinism claim covers the wire.
+
+## The honest limit
+
+This is a capability boundary, not a memory sandbox. The child is another Node process under the same user, so it can read what that user can read. What it cannot do is reach the frame's state, budget, trace or rendering, because none of those are in its process and none of them are in the protocol.
+
+Saying that plainly matters more than claiming isolation. A capability boundary is enforceable and testable, which is why it is here. A memory sandbox is an operating-system feature and a deployment decision, and it belongs to whoever runs the frame.
+
+## Why the separation is the release story
+
+The core has no runtime dependencies, no knowledge of any extension, and one pluggable step. That is what makes it portable in the only sense that matters: a port has to implement the contract and the settle loop, and it inherits the extension surface for free.
+
+| ecosystem | what ships |
+|---|---|
+| npm | this package: the core, the levers, the trace, the gates |
+| pypi | the same contract and settle loop, speaking the same refusal codes |
+| crates | the same, for a host that wants the frame in process |
+
+The extension protocol is JSONL over stdio, not a language API. So a pack written in one ecosystem can run under a frame in another, and a port does not have to re-implement the sandbox to keep the same boundary.
+
+## Why the separation is also the performance story
+
+The hot path has no extension code in it. A pipe that decides inline costs one function call per event, and the levers, budget and trace are untouched by anything a contributor wrote.
+
+An extension that needs isolation pays a process boundary and gets it per pack rather than per frame. That is a choice the operator makes per pack, which is the right place for it: most packs are policy and belong inline, and the ones that touch something dangerous belong in their own process.

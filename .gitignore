@@ -1,0 +1,13 @@
+node_modules/
+.DS_Store
+*.log
+_site/
+dist/
+docs/_site/
+docs/pagefind/
+pagefind-*.tar.gz
+.DS_Store
+
+# the Python port is stdlib only, so its bytecode is not source
+__pycache__/
+*.pyc
