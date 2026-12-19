@@ -16,7 +16,10 @@ the frame injected: conditional headers come from the event, so a `304` costs
 no quota, and the token is passed in by the caller.
 
 `classify.js` answers the question the packs cannot: **may this write be
-merged, squashed, or must it happen?** A brain writing state to a forge is many
+merged, squashed, or must it happen?** The engine and its other providers live
+in `src/classify.mjs` and `classifiers/`; this file is GitHub's face on them,
+and `docs/reference/classifiers.md` says why the engine is not shaped around
+GitHub. A brain writing state to a forge is many
 writes a second against a service that reads that as abuse, and the difference
 between coalescing an issue edit and coalescing a comment is the difference
 between staying under the limit and being told to wait.

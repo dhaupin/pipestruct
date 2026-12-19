@@ -1,7 +1,8 @@
+import { githubRest } from '../../classifiers/github-rest.mjs';
+import { backoffFromHeaders } from '../../src/classify.mjs';
 import { OP_CLASS } from '../../src/contract.mjs';
 import { refuse } from '../../src/refusals.mjs';
 import { coalesce, deferEvent, pace, squash } from '../../src/levers.mjs';
-import { classifyOperation, retryAfterOf } from './classify.js';
 
 // The two halves of the gate. `planWrites` decides which logical operations
 // become which physical calls; `sendPlan` makes the calls and turns a throttle
@@ -15,10 +16,10 @@ import { classifyOperation, retryAfterOf } from './classify.js';
  * list or named in `superseded`.
  *
  * @param {Array<{id: string, method: string, path: string, payload?: *, seq?: number}>} operations
- * @param {{intervalMs?: number}} [options]
+ * @param {{intervalMs?: number, classifier?: {classify: Function}}} [options]
  * @returns {{calls: Array<object>, reads: Array<object>, superseded: string[]}}
  */
-export function planWrites(operations, { intervalMs = 1000 } = {}) {
+export function planWrites(operations, { intervalMs = 1000, classifier = githubRest } = {}) {
   if (!Array.isArray(operations)) refuse('bad_event', 'planWrites needs a list of operations');
   if (!Number.isInteger(intervalMs) || intervalMs < 0) {
     refuse('bad_event', `intervalMs must be a non-negative integer, got ${intervalMs}`);
@@ -28,7 +29,7 @@ export function planWrites(operations, { intervalMs = 1000 } = {}) {
     if (!operation || typeof operation.id !== 'string' || operation.id.length === 0) {
       refuse('bad_event', 'every operation needs an id');
     }
-    const classified = classifyOperation(operation);
+    const classified = classifier.classify(operation);
     return Object.freeze({
       id: operation.id,
       seq: Number.isInteger(operation.seq) ? operation.seq : index,
@@ -76,17 +77,39 @@ export function planWrites(operations, { intervalMs = 1000 } = {}) {
     squashed.push(call({ id: one.id, event: one, from: absorbed, at: null, key }));
   }
 
-  const paced = pace(
-    events.filter((event) => event.class === OP_CLASS.SERIAL),
-    { intervalMs },
-  );
+  // A serial write with a declared identity is the same write when it repeats
+  // with the same payload, so the repeat is dropped as a duplicate rather than
+  // sent twice. A repeat with a different payload is not the same write, so it
+  // stays: the provider refuses it and the operator sees the bug instead of a
+  // silent merge.
+  const duplicates = [];
+  const named = new Map();
+  const serialEvents = [];
+  for (const event of events) {
+    if (event.class !== OP_CLASS.SERIAL) continue;
+    if (event.key !== null) {
+      const previous = named.get(event.key);
+      if (previous && samePayload(previous.payload, event.payload)) {
+        duplicates.push(event.id);
+        continue;
+      }
+      named.set(event.key, event);
+    }
+    serialEvents.push(event);
+  }
+
+  const paced = pace(serialEvents, { intervalMs });
   const serial = paced.map((event) => call({ id: event.id, event, from: [event.id], at: event.at }));
 
   const calls = [...coalesced, ...squashed, ...serial]
     .sort((a, b) => (firstSeq.get(a.key ?? a.from[0]) ?? 0) - (firstSeq.get(b.key ?? b.from[0]) ?? 0) || a.order - b.order)
     .map((entry, index) => Object.freeze({ ...entry, order: index }));
 
-  return { calls, reads, superseded };
+  return { calls, reads, superseded: [...superseded, ...duplicates] };
+}
+
+function samePayload(a, b) {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }
 
 function call({ id, event, from, at, key = event.key }) {
@@ -109,10 +132,10 @@ function call({ id, event, from, at, key = event.key }) {
  *
  * @param {{calls: Array<object>}} plan
  * @param {(call: object) => Promise<{status?: number, headers?: object}>|{status?: number, headers?: object}} transport
- * @param {{at?: number, maxAgeMs?: number}} [options]
+ * @param {{at?: number, maxAgeMs?: number, backoff?: Function}} [options]
  * @returns {Promise<{sent: Array<object>, deferred: Array<object>}>}
  */
-export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000 } = {}) {
+export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000, backoff = backoffFromHeaders } = {}) {
   if (!plan || !Array.isArray(plan.calls)) refuse('bad_event', 'sendPlan needs a plan with calls');
   if (typeof transport !== 'function') refuse('bad_event', 'sendPlan needs a transport');
 
@@ -120,7 +143,7 @@ export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000 } = 
   const deferred = [];
   for (const entry of plan.calls) {
     const response = await transport(entry);
-    const wait = retryAfterOf(response ?? {}, Math.floor(at / 1000));
+    const wait = backoff(response ?? {}, Math.floor(at / 1000));
     if (wait === null) {
       sent.push(Object.freeze({ ...entry, response: response ?? null }));
       continue;

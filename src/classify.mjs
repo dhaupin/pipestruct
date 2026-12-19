@@ -1,0 +1,199 @@
+import { OP_CLASS, OP_CLASSES } from './contract.mjs';
+import { refuse } from './refusals.mjs';
+
+// A classifier answers one question about an operation: what is the identity
+// of this write? Everything the gate does follows from the answer.
+//
+//   read         no identity, no effect, so repeating it is free
+//   serial       a fresh identity every call, so every call is an artifact
+//   coalescible  one identity, last write wins
+//   squashable   one identity, the effects union
+//
+// That is not a fact about GitHub. It is a fact about writes, and every
+// service has the same four shapes somewhere. What differs is where the
+// identity comes from, and that is what a provider supplies as data:
+//
+//   inferred  the route names the write (PATCH /issues/7 is issue 7)
+//   declared  the client names the write (an Idempotency-Key header)
+//   derived   the payload names the write (a GraphQL input id)
+//
+// The engine below is the clay: a provider is a list of rules, and anyone can
+// add one without touching this file. The teeth are the invariants those rules
+// cannot break, all of them in the direction of losing a write:
+//
+//   - the default for an unrecognised write is serial, and it is not
+//     configurable, because a slow write is a latency problem and a dropped
+//     write is lost data;
+//   - a rule that merges must name where its identity comes from and how to
+//     build the key, because "coalescible" without a key is a wish;
+//   - a rule may only classify a write method, so a classifier cannot claim a
+//     read costs something;
+//   - a stateful regex is refused, because a rule that answers differently on
+//     the second call is not a rule.
+
+export const IDENTITY = Object.freeze({
+  DECLARED: 'declared',
+  INFERRED: 'inferred',
+  DERIVED: 'derived',
+});
+
+const IDENTITIES = Object.freeze(Object.values(IDENTITY));
+const MERGING = new Set([OP_CLASS.COALESCIBLE, OP_CLASS.SQUASHABLE]);
+const WRITE_METHODS = Object.freeze(['POST', 'PATCH', 'PUT', 'DELETE']);
+const DEFAULT_SERIAL = 'unrecognised write, so it is never dropped';
+
+function compileRule(id, rule, index) {
+  const where = `${id} rule ${index}`;
+  if (!rule || typeof rule !== 'object') refuse('bad_manifest', `${where} is not a rule`);
+
+  const methods = Array.isArray(rule.methods) ? rule.methods.map((method) => String(method).toUpperCase()) : [];
+  if (methods.length === 0) refuse('bad_manifest', `${where} names no methods`);
+  for (const method of methods) {
+    if (!WRITE_METHODS.includes(method)) {
+      refuse('bad_manifest', `${where} classifies ${method}, which is not a write`);
+    }
+  }
+
+  if (!(rule.pattern instanceof RegExp)) refuse('bad_manifest', `${where} has no pattern`);
+  if (rule.pattern.global || rule.pattern.sticky) {
+    refuse('bad_manifest', `${where} uses a stateful regex, so it would answer differently on the second call`);
+  }
+  if (!OP_CLASSES.includes(rule.class)) refuse('bad_manifest', `${where} has class ${rule.class}`);
+  if (typeof rule.why !== 'string' || rule.why.length === 0) refuse('bad_manifest', `${where} does not say why`);
+
+  if (MERGING.has(rule.class)) {
+    if (!IDENTITIES.includes(rule.identity)) {
+      refuse('schema_violation', `${where} merges without naming where the identity comes from`);
+    }
+    if (typeof rule.key !== 'function') {
+      refuse('schema_violation', `${where} merges without a key`);
+    }
+  }
+
+  return Object.freeze({
+    methods: Object.freeze(methods),
+    pattern: rule.pattern,
+    class: rule.class,
+    identity: rule.identity ?? null,
+    key: rule.key ?? null,
+    why: rule.why,
+  });
+}
+
+function verdict({ opClass, why, key = null, identity = null }) {
+  return Object.freeze({
+    class: opClass,
+    key,
+    identity,
+    // A merging write is safe to repeat because the repeat is the same write.
+    // An artifact is not, unless the client named it, and a read always is.
+    retrySafe: opClass === OP_CLASS.READ || MERGING.has(opClass) || identity === IDENTITY.DECLARED,
+    why,
+  });
+}
+
+/**
+ * Build a classifier from a provider manifest. The manifest is data: a list of
+ * rules, the methods that are reads, and optionally a way for a client to name
+ * its own write.
+ *
+ * @param {{id: string, rules: Array<object>, reads?: string[], declaredKey?: Function}} manifest
+ */
+export function createClassifier(manifest = {}) {
+  if (!manifest || typeof manifest !== 'object') refuse('bad_manifest', 'a classifier is an object');
+  const { id, rules, reads = ['GET', 'HEAD'], declaredKey = null } = manifest;
+  if (typeof id !== 'string' || id.length === 0) refuse('bad_manifest', 'a classifier needs an id');
+  if (!Array.isArray(rules)) refuse('bad_manifest', `${id} needs a rules array`);
+  if (declaredKey !== null && typeof declaredKey !== 'function') {
+    refuse('bad_manifest', `${id} declares a declaredKey that is not a function`);
+  }
+  if (typeof manifest.backoff !== 'undefined' && typeof manifest.backoff !== 'function') {
+    refuse('bad_manifest', `${id} has a backoff that is not a function`);
+  }
+
+  const compiled = rules.map((rule, index) => compileRule(id, rule, index));
+  const readSet = new Set(reads.map((method) => String(method).toUpperCase()));
+  const backoff = manifest.backoff ?? backoffFromHeaders;
+
+  function classify(operation = {}) {
+    const { method = 'GET', path = '/' } = operation ?? {};
+    if (typeof method !== 'string' || typeof path !== 'string') {
+      refuse('bad_event', 'classify needs a string method and path');
+    }
+    const verb = method.toUpperCase();
+    const [route, search = ''] = path.split('?');
+    const query = Object.fromEntries(new URLSearchParams(search));
+
+    if (readSet.has(verb)) {
+      return verdict({ opClass: OP_CLASS.READ, why: 'a read, and a conditional request costs no quota' });
+    }
+    if (!WRITE_METHODS.includes(verb)) refuse('bad_event', `${verb} is not a write`);
+
+    // A client that names its own write makes an artifact repeatable. That does
+    // not merge it: the name says "this is the same request", not "this is the
+    // newer one", so the class stays serial and only retry safety changes.
+    const named = declaredKey ? declaredKey(operation) : null;
+    const namedKey = typeof named === 'string' && named.length > 0 ? `idem:${named}` : null;
+    const namedVerdict = (why) => verdict({
+      opClass: OP_CLASS.SERIAL,
+      why: `${why}, and the client named this write, so a repeat is the same write`,
+      key: namedKey,
+      identity: IDENTITY.DECLARED,
+    });
+
+    for (const rule of compiled) {
+      if (!rule.methods.includes(verb)) continue;
+      const match = rule.pattern.exec(route);
+      if (!match) continue;
+      if (rule.class === OP_CLASS.SERIAL && namedKey !== null) return namedVerdict(rule.why);
+      return verdict({
+        opClass: rule.class,
+        why: rule.why,
+        key: rule.key ? rule.key(match, query, operation) : null,
+        identity: rule.identity,
+      });
+    }
+
+    if (namedKey !== null) return namedVerdict(DEFAULT_SERIAL);
+    return verdict({ opClass: OP_CLASS.SERIAL, why: DEFAULT_SERIAL });
+  }
+
+  function explain(operation = {}) {
+    const result = classify(operation);
+    const where = result.key === null ? 'no key' : `key ${result.key}`;
+    const repeat = result.retrySafe ? 'a repeat is safe' : 'a repeat is a second write';
+    return `${String(operation.method ?? 'GET').toUpperCase()} ${String(operation.path ?? '/')} -> ${result.class} (${where}, ${repeat}): ${result.why}`;
+  }
+
+  return Object.freeze({ id, classify, explain, backoff, rules: compiled.length });
+}
+
+/**
+ * The generic reader for a throttle. `retry-after` is standard, and the
+ * `x-ratelimit-*` pair is the shape most forges use for a primary limit.
+ *
+ * @param {{status?: number, headers?: object}} response
+ * @param {number} now Seconds since the epoch, injectable for tests.
+ * @returns {number|null}
+ */
+export function backoffFromHeaders(response = {}, now = Math.floor(Date.now() / 1000)) {
+  const status = Number(response.status);
+  if (status !== 403 && status !== 429 && status !== 503) return null;
+  const headers = response.headers && typeof response.headers === 'object' ? response.headers : {};
+  const lower = {};
+  for (const [name, value] of Object.entries(headers)) lower[String(name).toLowerCase()] = value;
+  const pick = (name) => {
+    const value = lower[name];
+    return typeof value === 'string' || typeof value === 'number' ? String(value) : null;
+  };
+
+  const direct = pick('retry-after');
+  if (direct !== null && /^\d+$/.test(direct.trim())) return Math.max(1, Number(direct.trim()));
+
+  const remaining = pick('x-ratelimit-remaining');
+  const reset = pick('x-ratelimit-reset');
+  if (remaining === '0' && reset !== null && /^\d+$/.test(reset.trim())) {
+    return Math.max(1, Number(reset.trim()) - Number(now));
+  }
+  return null;
+}

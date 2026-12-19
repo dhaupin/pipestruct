@@ -1,3 +1,4 @@
+export { createClassifier, IDENTITY, backoffFromHeaders } from './classify.mjs';
 export { VERDICT, VERDICTS, ACTION, ACTIONS, OP_CLASS, OP_CLASSES, NON_VERDICT, decision, receipt, isVerdict, isNonVerdict } from './contract.mjs';
 export { CODES, PREFIX, PipeRefusal, refuse, isRefusal } from './refusals.mjs';
 export { createBudget, coalesce, squash, pace, deferEvent, expire, orderPerKey } from './levers.mjs';
