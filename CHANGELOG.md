@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- **The README is a copy of the version** (`scripts/version.mjs`): the front page said `0.1.0` through two releases because nothing read it. It is synced with the other copies now - 26 places - and `version:check` refuses a stale title. The README also gained the five bullets the engine earned: the classifier as an engine, the budget's subject, the call's weight, the cancellable loser, and the boilerplate agent definition.
+
+### Fixed
+- **One agent, one name** (`agentFromFile`): a definition whose file name disagrees with its `name` field is refused, naming both. It is two identities for one agent otherwise - the file nobody finds and the name everybody calls. The bulk verb's own test had to learn it: it wrote the gatekeeper to `good.md`.
+- **`version:set` is idempotent**: a second run at a version that already has a changelog section minted a second, empty heading, which is how a release note becomes a stub. It now opens a section only when there is not one already, and says which it did.
+
 ## [0.3.1] - 2026-12-19
 
 ### Added

@@ -91,6 +91,19 @@ const copies = () => {
     });
   }
 
+  // The README's title carries the version, and it sat at 0.1.0 through two
+  // releases because nothing read it. It is a copy, so it is synced like one.
+  const readmePath = at('README.md');
+  const readme = readFileSync(readmePath, 'utf8');
+  const readmeMatch = readme.match(/^# pipestruct (\S+)$/m);
+  if (readmeMatch) {
+    out.push({
+      path: rel(readmePath),
+      found: readmeMatch[1],
+      write: (next) => writeFileSync(readmePath, readme.replace(/^# pipestruct \S+$/m, `# pipestruct ${next}`)),
+    });
+  }
+
   for (const docPath of docPaths()) {
     const text = readFileSync(docPath, 'utf8');
     const match = text.match(/^version: ([^\s]+)$/m);
@@ -155,16 +168,22 @@ if (command === 'set') {
   // The changelog is a copy too, and the one a reader trusts. `set` dates the
   // section that is about to ship and opens a fresh Unreleased above it, so the
   // release notes the publish ladder extracts are never a guess.
+  // The changelog section is opened once. `set` is idempotent on purpose: a
+  // second run at the same version must not mint a second heading, and a version
+  // that already has a section keeps the one it has.
   const changelogPath = at('CHANGELOG.md');
   const changelog = readFileSync(changelogPath, 'utf8');
   const dated = new Date().toISOString().slice(0, 10);
   const shipped = `## [${next}] - ${dated}`;
-  const nextChangelog = changelog.includes('## [Unreleased]')
-    ? changelog.replace('## [Unreleased]', `## [Unreleased]\n\n## [${next}] - ${dated}`)
-    : changelog.replace(/^(# Changelog\n)/, `$1\n${shipped}\n`);
-  writeFileSync(changelogPath, nextChangelog);
+  const already = new RegExp(`^## \\[${next.replaceAll('.', '\\.')}\\]`, 'm').test(changelog);
+  if (!already) {
+    const nextChangelog = changelog.includes('## [Unreleased]')
+      ? changelog.replace('## [Unreleased]', `## [Unreleased]\n\n## [${next}] - ${dated}`)
+      : changelog.replace(/^(# Changelog\n)/, `$1\n${shipped}\n`);
+    writeFileSync(changelogPath, nextChangelog);
+  }
 
-  console.log(`version ${previous} -> ${next} in ${all.length} place(s), changelog dated ${dated}`);
+  console.log(`version ${previous} -> ${next} in ${all.length} place(s), changelog ${already ? 'already has a section' : `dated ${dated}`}`);
   process.exit(0);
 }
 

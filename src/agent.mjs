@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 
 import { SUBJECTS, createSubjectBudgets } from './budget.mjs';
 import { STAGE_NAMES } from './stages.mjs';
@@ -237,7 +238,14 @@ function assertGate(gate, name) {
 export function agentFromFile(path) {
   const text = readFileSync(path, 'utf8');
   const { data, body } = parseFrontMatter(text);
-  return assertAgent(data, { body });
+  const agent = assertAgent(data, { body });
+  // One identity, not two. A file whose name disagrees with its `name` is how a
+  // repo ends up with an agent nobody can find by the name it is called.
+  const file = basename(path).replace(/\.md$/, '');
+  if (file !== agent.name) {
+    refuse('bad_manifest', `${path} declares name "${agent.name}" and the file is "${file}" - one agent, one name`);
+  }
+  return agent;
 }
 
 /** A window as milliseconds: the gate's unit, so a schema never carries two. */
