@@ -15,11 +15,11 @@ import { loadTraveler, watchTraveler } from './traveler.mjs';
 import { createRenderings, resolveRendering } from './renderings.mjs';
 import { runPipe } from './harness.mjs';
 import { readWorkerSpec, runForeignWorker } from './worker.mjs';
-import { CODES, PREFIX } from './refusals.mjs';
+import { CODES, PREFIX, isRefusal } from './refusals.mjs';
 import { TIERS } from './tiers.mjs';
 import { AGENT_TOOLS, PERMISSION_MODES, agentFromFile } from './agent.mjs';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.3.1';
 
 // One door. The CLI projects this table, and MCP and headless come later and
 // project the same table rather than growing a second one.
@@ -42,6 +42,32 @@ export const verbTable = {
       permissionMode: agent.permissionMode,
       gate: agent.gate,
     };
+  },
+
+  // A directory of definitions is what a repo actually carries, so the gate
+  // reads the directory and names each file rather than stopping at the first
+  // bad one. Exit 1 is a finding (some file is wrong); exit 2 stays a refusal.
+  agents: ({ dir }) => {
+    if (!dir) refuse('bad_usage', 'pipestruct agents <dir>');
+    const files = readdirSync(dir).filter((file) => file.endsWith('.md')).sort();
+    if (files.length === 0) refuse('bad_manifest', `${dir} has no .md agent definitions`);
+    const verdicts = files.map((file) => {
+      try {
+        const agent = agentFromFile(join(dir, file));
+        return {
+          file,
+          ok: true,
+          name: agent.name,
+          tools: agent.tools.length,
+          provider: agent.gate?.provider ?? null,
+          stages: agent.gate?.stages ?? null,
+        };
+      } catch (error) {
+        if (!isRefusal(error)) throw error;
+        return { file, ok: false, code: error.code, detail: error.detail };
+      }
+    });
+    return { ok: verdicts.every((verdict) => verdict.ok), verb: 'agents', dir, verdicts };
   },
 
   agentSchema: () => ({

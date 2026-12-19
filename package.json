@@ -1,6 +1,6 @@
 {
   "name": "pipestruct",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "An engine for extensions that need to do dangerous things safely. A broker of privileged operations: an extension asks the frame for the dangerous part and never holds it. Throttles, coalesces, squashes and paces traffic, renders a pipe as a virtual channel, a file, an HTTP call or a forge call, and leaves a replayable receipt for every decision.",
   "license": "MIT",
   "type": "module",
@@ -10,8 +10,19 @@
   "main": "src/index.mjs",
   "exports": {
     ".": "./src/index.mjs",
+    "./agent": "./src/agent.mjs",
+    "./budget": "./src/budget.mjs",
+    "./classify": "./src/classify.mjs",
     "./contract": "./src/contract.mjs",
+    "./harness": "./src/harness.mjs",
+    "./levers": "./src/levers.mjs",
     "./refusals": "./src/refusals.mjs",
+    "./stages": "./src/stages.mjs",
+    "./src/*": "./src/*.mjs",
+    "./classifiers/*": "./classifiers/*.mjs",
+    "./connectors/github-rest/gate": "./connectors/github-rest/gate.js",
+    "./adapters/*": "./adapters/*/adapter.json",
+    "./schemas/*": "./schemas/*.json",
     "./package.json": "./package.json"
   },
   "files": [
@@ -27,7 +38,10 @@
     "adapters",
     "connectors",
     "srv",
-    "services"
+    "services",
+    "classifiers",
+    "agents",
+    "schemas"
   ],
   "engines": {
     "node": ">=20"

@@ -8,7 +8,7 @@ last_modified_at: 2026-12-17
 nav_order: 6
 permalink: /reference/registry
 layout: default
-version: 0.3.0
+version: 0.3.1
 ---
 
 # The registry

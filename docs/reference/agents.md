@@ -8,7 +8,7 @@ last_modified_at: 2026-12-19
 nav_order: 12
 permalink: /reference/agents
 layout: default
-version: 0.3.0
+version: 0.3.1
 ---
 
 # Agents

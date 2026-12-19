@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -112,6 +113,23 @@ test('the CLI validates a definition and exits 2 on a refusal', () => {
   const bad = spawnSync(process.execPath, ['bin/cli.mjs', 'agent', 'README.md'], { cwd: root, encoding: 'utf8' });
   assert.equal(bad.status, 2);
   assert.equal(JSON.parse(bad.stderr).code, 'pipestruct_bad_manifest');
+});
+
+test('the CLI reads a directory of definitions and names the bad file', () => {
+  const good = spawnSync(process.execPath, ['bin/cli.mjs', 'agents', 'agents'], { cwd: root, encoding: 'utf8' });
+  assert.equal(good.status, 0);
+  const report = JSON.parse(good.stdout);
+  assert.equal(report.ok, true);
+  assert.deepEqual(report.verdicts.map((verdict) => verdict.file), ['pipestruct-gatekeeper.md']);
+
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-agents-'));
+  writeFileSync(join(dir, 'good.md'), readFileSync(join(root, 'agents/pipestruct-gatekeeper.md')));
+  writeFileSync(join(dir, 'bad.md'), '---\nname: bad\ntools:\n  - telepathy\n---\n# bad\n');
+  const mixed = spawnSync(process.execPath, ['bin/cli.mjs', 'agents', dir], { cwd: root, encoding: 'utf8' });
+  assert.equal(mixed.status, 1, 'a finding is exit 1, a refusal is exit 2');
+  const verdicts = JSON.parse(mixed.stdout).verdicts;
+  assert.equal(verdicts.find((verdict) => verdict.file === 'bad.md').ok, false);
+  assert.equal(verdicts.find((verdict) => verdict.file === 'good.md').ok, true, 'one bad file does not hide the good ones');
 });
 
 test('windowMs reads the four units and refuses anything else', () => {

@@ -6,6 +6,7 @@ const USAGE = `pipestruct - the pipe
 
   pipestruct version
   pipestruct agent <file.md>            # validate an agent definition
+  pipestruct agents <dir>               # validate a directory of them
   pipestruct agentSchema                # the agent schema as data
   pipestruct lint <packs-dir>
   pipestruct packs <packs-dir>

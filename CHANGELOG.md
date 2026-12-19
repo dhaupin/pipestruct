@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-19
+
+### Added
+- **The package ships what the docs import** (`package.json` `exports`/`files`, `test/package-surface.test.mjs`): 0.3.0 documented an agent surface the tarball did not carry - `classifiers/`, `agents/` and `schemas/` were not in `files`, and `exports` exposed four entries. Every provider, the gate, the agent reader and the schema now resolve by name, and a test resolves each specifier the docs write. It caught two wildcard bugs on the way: `./connectors/*` -> `./connectors/*/*.js` resolved `github-rest/gate` to `gate/github-rest/gate.js`, and `pipestruct/schemas/agent.json` resolved to `agent.json.json`.
+- **`pipestruct agents <dir>`** validates a directory of definitions and names each file, so a repo can gate its `.agents/agents/` folder in CI. A finding is exit 1; a refusal is still exit 2.
+- **`docs/guides/run-an-agent.md`**: the shortest path from "my agent calls an API" to a gate, with a run whose output is pasted from an actual run - 42 operations to 3 calls, 42 units spent, and the three rules that are not optional.
+
 ## [0.3.0] - 2026-12-19
 
 ### Added
