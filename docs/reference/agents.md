@@ -8,7 +8,7 @@ last_modified_at: 2026-12-19
 nav_order: 12
 permalink: /reference/agents
 layout: default
-version: 0.2.0
+version: 0.3.0
 ---
 
 # Agents
@@ -77,4 +77,4 @@ A stage name in a definition is checked against the same nine the runtime enforc
 
 The engine classifies writes, plans calls, counts budgets, and enforces stages. An agent definition is what *binds* those four to a named agent: this agent, calling this provider, spending from this subject, in these stages. That is why it belongs beside the providers rather than in a separate product - it is the same four answers, written down once, in a file a person can read.
 
-`labs/agent-surface.md` is the design note for the parts that are still proposals (`rule.weight` has since shipped; `abort` has not).
+`labs/agent-surface.md` is the design note; both extensions it proposed have shipped (`rule.weight` and `abort`), so the only part still open is the fan-out guidance, which is advice rather than code.

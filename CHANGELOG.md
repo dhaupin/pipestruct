@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-19
+
 ### Added
 - **A call's cost is its weight** (`rule.weight`, `src/classify.mjs`, `connectors/github-rest/gate.js`): a forge charges a call and an agent API charges tokens or inputs, so a budget that counts calls lets one request spend a day's allowance. A rule may declare `weight` as a positive integer or a function of the operation; the default is 1, so every existing provider is unchanged. A merge costs the **sum** of its parts only when a provider declared a weight - the sum is the provider's own statement that a call is billed per item, so forty embedding chunks cost forty while three labels merged on a forge still cost one call - and a coalesced merge costs only the survivor. `sendPlan` spends the call's weight from the subject's row, and a spend that does not fit is refused whole rather than partially - `test/weight.test.mjs`, 6 cases.
 - **A loser can be cancelled, not just ignored** (`abort` on a coalescible rule): a streamed generation that a newer turn supersedes is still arriving and still billed, so `planWrites` now returns `cancellations` - the superseded ids whose rule asked for `abort: true`. The caller makes the cancellation real; the engine names it. `abort` is refused on any class without a loser (`serial` has no earlier version, `squashable` keeps every part), and the three lists - a call's `from`, `superseded`, `cancellations` - still account for every operation. 6 cases in `test/abort.test.mjs`.

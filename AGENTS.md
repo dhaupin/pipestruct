@@ -46,8 +46,17 @@ Read this before touching anything, then `labs/TASKS.md` for the full history.
 - **Placeholder tokens in prose.** The factory doctor greps for its own placeholder token and cannot tell prose from a stub. Describe the slot without spelling the token, or the doctor fails on the sentence that documents it.
 
 ## Release
-- 0.1.0 is unreleased and unpublished. The ladder is 0.9.x for a manual npm release, then 1.0.0, which flips OIDC trusted publishing; `publish.yml` refuses 0.x versions at the gate.
-- CHANGELOG.md is Keep-a-Changelog. The `[Unreleased]` section is staged content: it flips to the dated version header in the same commit that carries the tag. Never mint a patch version for a docs-only change.
+- 0.2.0 and 0.3.0 shipped on the manual lane; the registry has nothing. The ladder is a manual npm release at 0.9.x, then 1.0.0, which flips OIDC trusted publishing. A 0.x tag now **skips the registry step and still cuts the GitHub release** from the CHANGELOG section; it used to fail the job, which put a red X on every legitimate manual tag.
+- The version is one number in 24 places. `npm run version:set <semver>` writes them all and dates the changelog; `npm run version:check` refuses a tree where any copy disagrees, and CI runs it. Never hand-edit a version, and never hardcode one in a test - read `package.json`.
+- CHANGELOG.md is Keep-a-Changelog. The `[Unreleased]` section is staged content: `version:set` flips it to a dated header and opens a fresh Unreleased above it. Never mint a patch version for a docs-only change.
+- **Promote with a merge commit, never a squash.** `staging-ff-sync` keeps `staging` a fast-forward mirror of `main`; a squash leaves `staging` un-FF-able and the branch rule refuses the repair push.
+
+## The agent surface
+- `classifiers/` is a provider per service, and the engine never learns a secret: a provider declares `subject: { kind, why }`, the caller supplies the value. Adding a service is a data file, not a branch in `src/classify.mjs`.
+- `rule.weight` is what a call costs in the subject's units: an integer or a function, default 1. A merge sums its parts **only when a provider declared a weight** (the sum is the provider saying "billed per item"); a coalesced merge costs the survivor. The soak's totals are the regression test for this: 238/216/219 per token.
+- `rule.abort` (coalescible only) turns a superseded write into a **cancellation**: `planWrites` returns `cancellations` beside `superseded`, and the caller makes the stop real. Refused on any class with no loser.
+- `src/agent.mjs` reads an agent definition: Markdown + YAML front matter (coreforge's `.agents/agents/*.md` shape) plus a `gate` block binding provider, subject, the nine stages and a window. The front matter is closed, the tool vocabulary is `spec/agent-tools.json`, `schemas/agent.json` is the same schema for other hosts, and a test asserts both readers see one vocabulary. `pipestruct agent <file.md>` validates; `pipestruct agentSchema` prints it as data.
+- The gate is load-bearing: `budgetsFor(agent)` builds the table, `runPipe({ stage, agent })` refuses an undeclared stage, `assertProvider` refuses the wrong classifier. A field nobody enforces is a comment.
 
 ## Landing & docs
 - Landing: https://pipestruct.creadev.org (Cloudflare Pages; functions under `functions/`)
