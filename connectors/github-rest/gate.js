@@ -39,6 +39,8 @@ export function planWrites(operations, { intervalMs = 1000, classifier = githubR
       op: { method: String(operation.method).toUpperCase(), path: operation.path },
       payload: operation.payload ?? null,
       weight: classified.weight ?? 1,
+      weighed: classified.weighed === true,
+      abort: classified.abort ?? false,
     });
   });
 
@@ -75,9 +77,12 @@ export function planWrites(operations, { intervalMs = 1000, classifier = githubR
   }
   for (const [key, members] of groups) {
     const { merged: [one], absorbed } = squash(members, { id: `call:${key}` });
-    // A merge does every part's work, so it costs the sum. A coalesced merge
-    // costs the last one, because the earlier ones never happen.
-    const weight = members.reduce((total, member) => total + (member.weight ?? 1), 0);
+    // A merge costs the sum only when a member's provider says it is billed per
+    // item. A forge bills a call, so a merged label write costs one however many
+    // labels it carries; an agent API bills inputs, so forty chunks cost forty.
+    // Coalescing needs no such rule: the survivors are single writes.
+    const weighed = members.some((member) => member.weighed === true);
+    const weight = weighed ? members.reduce((total, member) => total + (member.weight ?? 1), 0) : 1;
     squashed.push(call({ id: one.id, event: one, from: absorbed, at: null, key, weight }));
   }
 
@@ -109,7 +114,12 @@ export function planWrites(operations, { intervalMs = 1000, classifier = githubR
     .sort((a, b) => (firstSeq.get(a.key ?? a.from[0]) ?? 0) - (firstSeq.get(b.key ?? b.from[0]) ?? 0) || a.order - b.order)
     .map((entry, index) => Object.freeze({ ...entry, order: index }));
 
-  return { calls, reads, superseded: [...superseded, ...duplicates] };
+  // A superseded write is named so nothing disappears silently. A superseded
+  // write on a rule that asked for `abort` is also a CANCELLATION: the caller
+  // must stop the call that is already in flight, not just ignore its result.
+  const byId = new Map(events.map((event) => [event.id, event]));
+  const cancellations = superseded.filter((id) => byId.get(id)?.abort === true);
+  return { calls, reads, superseded: [...superseded, ...duplicates], cancellations };
 }
 
 function samePayload(a, b) {

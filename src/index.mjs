@@ -17,4 +17,4 @@ export { LAYER, LAYERS, REQUIRED_LAYERS, CAPABILITIES, capabilities, assertLayer
 export { lintPacks } from './lint.mjs';
 export { loadPack, loadPacks } from './packs.mjs';
 export { verbTable, VERSION } from './verbs.mjs';
-export { AGENT_FIELDS, AGENT_TOOLS, PERMISSION_MODES, assertAgent, parseFrontMatter, agentFromFile, windowMs } from './agent.mjs';
+export { AGENT_FIELDS, AGENT_TOOLS, PERMISSION_MODES, assertAgent, parseFrontMatter, agentFromFile, windowMs, budgetsFor, assertStageAllowed, assertProvider } from './agent.mjs';

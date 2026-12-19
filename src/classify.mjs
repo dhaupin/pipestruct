@@ -81,6 +81,16 @@ function compileRule(id, rule, index) {
     }
   }
 
+  // Abort is a stronger promise than coalescing: the loser is not merely
+  // ignored, it is cancelled. Only a coalescible rule may ask for it, because
+  // last-write-wins is the only class where a loser exists at all.
+  if (rule.abort !== undefined && typeof rule.abort !== 'boolean') {
+    refuse('bad_manifest', `${where} has abort ${String(rule.abort)}, and abort is true or false`);
+  }
+  if (rule.abort === true && rule.class !== OP_CLASS.COALESCIBLE) {
+    refuse('bad_manifest', `${where} asks to abort a ${rule.class} write, and only a coalescible write has a loser to cancel`);
+  }
+
   if (MERGING.has(rule.class)) {
     if (!IDENTITIES.includes(rule.identity)) {
       refuse('schema_violation', `${where} merges without naming where the identity comes from`);
@@ -97,16 +107,20 @@ function compileRule(id, rule, index) {
     identity: rule.identity ?? null,
     key: rule.key ?? null,
     weight: rule.weight ?? null,
+    weighed: rule.weight !== undefined,
+    abort: rule.abort ?? false,
     why: rule.why,
   });
 }
 
-function verdict({ opClass, why, key = null, identity = null, weight = 1 }) {
+function verdict({ opClass, why, key = null, identity = null, weight = 1, weighed = false, abort = false }) {
   return Object.freeze({
     class: opClass,
     key,
     identity,
     weight,
+    weighed,
+    abort,
     // A merging write is safe to repeat because the repeat is the same write.
     // An artifact is not, unless the client named it, and a read always is.
     retrySafe: opClass === OP_CLASS.READ || MERGING.has(opClass) || identity === IDENTITY.DECLARED,
@@ -188,6 +202,8 @@ export function createClassifier(manifest = {}) {
         key: rule.key ? rule.key(match, query, operation) : null,
         identity: rule.identity,
         weight: weightOf(rule, match, query, operation),
+        weighed: rule.weighed,
+        abort: rule.abort ?? false,
       });
     }
 

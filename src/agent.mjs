@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { SUBJECTS } from './budget.mjs';
+import { SUBJECTS, createSubjectBudgets } from './budget.mjs';
 import { STAGE_NAMES } from './stages.mjs';
 import { refuse } from './refusals.mjs';
 
@@ -247,4 +247,53 @@ export function windowMs(window) {
   const unit = window.slice(-1);
   const scale = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }[unit];
   return amount * scale;
+}
+
+/**
+ * The budget table an agent's gate declares, ready to hand to `sendPlan`. An
+ * agent with no gate has no budget, and that is a refusal to guess rather than a
+ * default: a limit nobody wrote down is a limit nobody meant.
+ *
+ * @param {object} agent a definition from `assertAgent`/`agentFromFile`
+ * @param {{maxSubjects?: number}} [options]
+ */
+export function budgetsFor(agent, { maxSubjects = 64 } = {}) {
+  const budget = agent?.gate?.budget ?? null;
+  if (budget === null) {
+    refuse('bad_manifest', `${agent?.name ?? 'the agent'} declares no gate budget, so there is no table to spend from`);
+  }
+  return createSubjectBudgets({ limit: budget.limit, windowMs: windowMs(budget.window), maxSubjects });
+}
+
+/**
+ * A definition that lists its stages is a promise about where the agent acts.
+ * The runtime holds it to that promise, so a stage outside the list is refused
+ * by name rather than run and regretted.
+ *
+ * @param {object} agent
+ * @param {string} stageName
+ */
+export function assertStageAllowed(agent, stageName) {
+  const stages = agent?.gate?.stages ?? null;
+  if (stages === null) return true;
+  if (!stages.includes(stageName)) {
+    refuse('stage_refused', `${agent.name} does not declare ${stageName} (it declares ${stages.join(', ')})`);
+  }
+  return true;
+}
+
+/**
+ * The gate names a provider, and the provider is what classifies the write. An
+ * agent bound to one classifier cannot quietly spend another's rules.
+ *
+ * @param {object} agent
+ * @param {{id: string}} classifier
+ */
+export function assertProvider(agent, classifier) {
+  const provider = agent?.gate?.provider ?? null;
+  if (provider === null) return true;
+  if (!classifier || classifier.id !== provider) {
+    refuse('bad_manifest', `${agent.name} is bound to ${provider}, and this classifier is ${classifier?.id ?? 'none'}`);
+  }
+  return true;
 }

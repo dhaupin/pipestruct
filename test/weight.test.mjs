@@ -30,6 +30,16 @@ test('an embedding call is billed per input, so forty inputs are forty units', (
   assert.equal(openaiAgents.classify({ method: 'POST', path: '/v1/embeddings', payload: ['a'] }).weight, 1);
 });
 
+test('a forge merge costs one call, because a forge bills a call', () => {
+  const plan = planWrites([
+    { id: 'l1', method: 'POST', path: '/repos/o/r/issues/1/labels', payload: ['a'] },
+    { id: 'l2', method: 'POST', path: '/repos/o/r/issues/1/labels', payload: ['b'] },
+    { id: 'l3', method: 'POST', path: '/repos/o/r/issues/1/labels', payload: ['c'] },
+  ], { classifier: githubRest });
+  assert.equal(plan.calls.length, 1);
+  assert.equal(plan.calls[0].weight, 1, 'three labels are one API call');
+});
+
 test('a merge costs the sum of its parts; a coalesced merge costs only the survivor', () => {
   const embeddings = Array.from({ length: 5 }, (_, index) => ({
     id: `e${index}`,

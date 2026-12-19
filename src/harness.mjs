@@ -5,6 +5,7 @@ import { createTrace } from './trace.mjs';
 import { HOOK, packHooks, runHook, runPackHooks } from './hooks.mjs';
 import { PERMISSION } from './fabric.mjs';
 import { LIFECYCLE, PHASE } from './stages.mjs';
+import { assertStageAllowed } from './agent.mjs';
 
 // One pipe over a list of events. The harness owns the order of operations:
 // plan the trace entry, apply the pack's decision, then settle. The trace is
@@ -38,6 +39,7 @@ export function runPipe({
   pace = null,
   guard = null,
   stage = null,
+  agent = null,
 }) {
   // A pipe is a request, so it runs inside a request stage or it does not run.
   // `request/after` is refused by name: an after stage only observes, and a
@@ -56,6 +58,9 @@ export function runPipe({
     // the stage's authority rather than the caller's.
     traveler = traveler ?? stage.traveler;
   }
+  // An agent definition that lists its stages is a promise about where the agent
+  // acts, and the runtime holds it to that promise.
+  if (agent && stage) assertStageAllowed(agent, stage.name);
 
   // Under a fabric, nothing runs without a traveler, and the traveler must be
   // allowed to decide on this pipe. Outside a fabric the frame runs unmanaged,
