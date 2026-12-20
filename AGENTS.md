@@ -64,8 +64,14 @@ Read this before touching anything, then `labs/TASKS.md` for the full history.
 ## Records
 - `pipestruct receipt <trace.json>` (`src/records.mjs`) turns a trace into a `dhaupin/.this` **receipt** record: `{id, kind, subject, producer, at, payload, meta}`, closed at every level, with `id` and `payload.sha256` naming the hash of the trace file and `meta.moved` the same hash. `run --trace <file>` writes the trace the verb reads, so the pair works in one pass.
 - `meta.action` is the **most severe** thing the run did (`drop` > `defer` > `degrade` > `merge` > `forward`), not the most frequent. A receipt that says `forward` for a run that dropped an event is a receipt that lies.
+- A run is **three** records about one body: `receipt` (what happened), `origin` (what forged it: `forge`, `recipe`, `inputs`, `outputs`) and `recipe` (the pack manifest plus the engine version that read it). `receipt --pack` emits all three and refs the other two; without `--pack` a run is still a receipt, because a receipt without a recipe is evidence, not a repeatable build. The trace is an output in both - never an input.
 - The tier ladder and the four `.this` states landed on the same four words independently (`local`, `private`, `staging`, `public`). Grants, escalations, `origin` and `recipe` are mappings in `docs/reference/records.md`, not code - do not claim them as shipped.
 - `refuse` must be imported in any module that calls it: the `agent`/`agents` guards shipped a `ReferenceError` for a missing argument until the `receipt` test walked that path. A refusal path with no test is a path nobody has run.
+
+## The WordPress host
+- `ports/php/wordpress/` is the mu-plugin that proves the guide: `Throttle` on `parse_request`, `addr:` and `route:` subjects, exemptions with their reasons, and `get_num_queries()` in the refusal. It ships off (`PIPESTRUCT_GATE`), because a limiter that ships on takes a site down on the day it is installed.
+- The hook table in `docs/guides/run-wordpress.md` is now measured, not asserted: 4 queries at `parse_request`, 10 at `template_redirect`, on stock WordPress 7.2 with one post. If the number moves, the table is wrong.
+- It lives inside `ports/php/` and not in `adapters/`: `adapters/` is a JS layer with an `index.js` entry gate, and a host wiring is not a second implementation of the contract.
 
 ## Landing & docs
 - Landing: https://pipestruct.creadev.org (Cloudflare Pages; functions under `functions/`)

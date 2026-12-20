@@ -15,7 +15,7 @@ import { loadTraveler, watchTraveler } from './traveler.mjs';
 import { createRenderings, resolveRendering } from './renderings.mjs';
 import { runPipe } from './harness.mjs';
 import { readWorkerSpec, runForeignWorker } from './worker.mjs';
-import { receiptFor } from './records.mjs';
+import { recordsFor } from './records.mjs';
 import { CODES, PREFIX, isRefusal, refuse } from './refusals.mjs';
 import { TIERS } from './tiers.mjs';
 import { AGENT_TOOLS, PERMISSION_MODES, agentFromFile } from './agent.mjs';
@@ -74,12 +74,22 @@ export const verbTable = {
   // A trace is the record of what happened; a `.this` receipt is the same claim
   // in a shape another tree can carry. The verb does the translation and nothing
   // else: no clock beyond the one stamp, no dial, no state.
-  receipt: ({ file, dir, by, location, out }) => {
+  receipt: ({ file, dir, pack, events, by, location, out }) => {
     const path = file ?? dir;
-    if (!path) refuse('bad_usage', 'pipestruct receipt <trace.json>');
-    const record = receiptFor(path, { by: by ?? 'pipestruct', location: location ?? null });
-    if (out) writeFileSync(out, `${JSON.stringify(record, null, 2)}\n`);
-    return { ok: true, verb: 'receipt', out: out ?? null, record };
+    if (!path) refuse('bad_usage', 'pipestruct receipt <trace.json> [--pack <dir>] [--events <file>]');
+    const records = recordsFor({
+      tracePath: path,
+      packDir: pack ?? null,
+      eventsPath: events ?? null,
+      version: VERSION,
+      by: by ?? 'pipestruct',
+      location: location ?? null,
+    });
+    // One body, three claims. `--pack` is what turns a receipt into a forging
+    // anybody can repeat, so the file carries all three when it is given.
+    const written = records.origin ? records : records.receipt;
+    if (out) writeFileSync(out, `${JSON.stringify(written, null, 2)}\n`);
+    return { ok: true, verb: 'receipt', out: out ?? null, ...records, record: records.receipt };
   },
 
   agentSchema: () => ({
