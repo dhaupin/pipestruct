@@ -1,8 +1,8 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { refuse } from './refusals.mjs';
-import { assertSurface } from './surface.mjs';
+import { assertSurface, confineEntry } from './surface.mjs';
 
 // Loading a pack is manifest first, entry second, and the entry must exist.
 // A pack that cannot be loaded is a refusal, never an empty result.
@@ -11,7 +11,7 @@ export async function loadPack(dir) {
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${dir} has no pack.json`);
 
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-  const entryPath = join(dir, manifest.entry ?? 'index.js');
+  const entryPath = confineEntry(dir, manifest.entry);
   if (!existsSync(entryPath)) refuse('missing_entry', `${manifest.name}: ${manifest.entry}`);
 
   // The surface is checked before the module is imported, because importing it
@@ -52,10 +52,24 @@ export async function loadPack(dir) {
 }
 
 export async function loadPacks(root, names = null) {
-  const { readdirSync } = await import('node:fs');
   const dirs = names ?? readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
+    // A pack is a directory, and a link to one is a directory too: a linked
+    // pack that fell out of the walk would be an empty result where the caller
+    // asked for a set, and the one thing this loader does not do is go quiet. A
+    // link that resolves to nothing, or to a file, is refused by name.
+    .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
+    .map((entry) => {
+      if (entry.isSymbolicLink()) {
+        let target;
+        try {
+          target = statSync(join(root, entry.name));
+        } catch {
+          refuse('bad_manifest', `${entry.name} is a link to nothing`);
+        }
+        if (!target.isDirectory()) refuse('bad_manifest', `${entry.name} is a link to a file, not a pack`);
+      }
+      return entry.name;
+    })
     .sort();
   const packs = new Map();
   for (const name of dirs) {
