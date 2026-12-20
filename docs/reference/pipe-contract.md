@@ -155,7 +155,7 @@ pipestruct replay --trace labs/trace.json --pack packs/public/pipe-write-coalesc
 | http | yes | Needs an armed key and an injected transport |
 | forge | yes | Needs an armed key and an injected transport |
 
-Every rendering is a door a payload crosses, so a payload JSON cannot carry - a cycle, a `BigInt` - is refused as `pipestruct_bad_event` naming the event, including in `virtual`, whose recorded byte count is a claim that the payload could have been sent. A rendering that dials refuses while unarmed with `pipestruct_unarmed_rendering`. Armed and given no transport, it refuses with `pipestruct_unimplemented_transport` rather than opening a socket of its own. The transport is always injected by the caller, so a test cannot accidentally reach the network.
+Every rendering is a door a payload crosses, so a payload JSON cannot carry - a cycle, a `BigInt` - is refused as `pipestruct_bad_event` naming the event, including in `virtual`, whose recorded byte count is a claim that the payload could have been sent. That count is UTF-8 bytes of the JSON a transport would send, in both engines: `.length` counts UTF-16 code units, so every non-ASCII payload was undercounted by half, and the Python port counted the `\uXXXX` escaped form instead, so the same payload recorded 13 bytes here and 18 there. A rendering that dials refuses while unarmed with `pipestruct_unarmed_rendering`. Armed and given no transport, it refuses with `pipestruct_unimplemented_transport` rather than opening a socket of its own. The transport is always injected by the caller, so a test cannot accidentally reach the network.
 
 ## Pacing
 

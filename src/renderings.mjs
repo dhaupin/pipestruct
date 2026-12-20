@@ -62,5 +62,10 @@ export const DIALING_RENDERINGS = Object.freeze(['http', 'forge']);
 // of `JSON.stringify`.
 function sizeOf(event) {
   if (event.payload === undefined || event.payload === null) return 0;
-  return payloadJson(event.payload, { id: event.id ?? 'an event', where: 'the virtual rendering' }).length;
+  // The count is the wire's, so it is UTF-8 bytes rather than `.length`, which
+  // counts UTF-16 code units and undercounts every non-ASCII payload by half.
+  return Buffer.byteLength(
+    payloadJson(event.payload, { id: event.id ?? 'an event', where: 'the virtual rendering' }),
+    'utf8',
+  );
 }

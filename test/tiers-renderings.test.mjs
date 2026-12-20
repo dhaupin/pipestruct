@@ -112,6 +112,9 @@ test('a rendering refuses a payload JSON cannot carry, naming the event', async 
 
 test('a rendering still counts the bytes of a payload JSON can carry', async () => {
   const { createRenderings } = await import('../src/renderings.mjs');
-  assert.equal(createRenderings().virtual.send({ id: 'ok', payload: { a: 1 } }).bytes, '{"a":1}'.length);
+  assert.equal(createRenderings().virtual.send({ id: 'ok', payload: { a: 1 } }).bytes, 7);
   assert.equal(createRenderings().virtual.send({ id: 'none' }).bytes, 0);
+  // UTF-8 bytes, not UTF-16 code units: the port counted the escaped form of
+  // this same payload as 18, so one event list recorded two sizes.
+  assert.equal(createRenderings().virtual.send({ id: 'accent', payload: { title: 'é' } }).bytes, 14);
 });

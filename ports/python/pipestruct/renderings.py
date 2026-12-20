@@ -8,10 +8,18 @@ from .refusals import refuse
 DIALING = ("http", "forge")
 
 
-def _size_of(payload):
+def _size_of(event):
+    payload = event.get("payload")
     if payload is None:
         return 0
-    return len(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
+    try:
+        # The count is the wire's: UTF-8 bytes of the JSON a transport would
+        # send, unescaped. `ensure_ascii=True` counted the \uXXXX form instead,
+        # which is 18 bytes for a payload the engine counts as 13.
+        return len(json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    except (TypeError, ValueError):
+        refuse("bad_event", "%s carries a payload that cannot be serialized, so the virtual rendering "
+                            "can neither carry it nor tell it from another write" % event.get("id", "an event"))
 
 
 def create_renderings(transport=None, files=None):
@@ -27,7 +35,7 @@ def create_renderings(transport=None, files=None):
             "name": "virtual",
             "dials": False,
             "send": lambda event: {"ok": True, "rendering": "virtual", "effect": "recorded",
-                                   "bytes": _size_of(event.get("payload"))},
+                                   "bytes": _size_of(event)},
         },
         "file": {
             "name": "file",
