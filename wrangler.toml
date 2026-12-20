@@ -5,6 +5,13 @@ name = "pipestruct"
 compatibility_date = "2026-10-23"
 pages_build_output_dir = "site/web/dist"
 
+# The landing is prerendered, so Pages has to build it: the output directory is
+# a build product, not a committed tree. The shell is installed from the site's
+# own pin (site/package.json), which is what makes the deploy reproducible.
+[build]
+cwd = "site"
+command = "npm install --no-fund --no-audit && npm install --prefix web --no-fund --no-audit && npm run build"
+
 [vars]
 SITE_NAME = "pipestruct"
 
