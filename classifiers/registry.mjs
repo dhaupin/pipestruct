@@ -67,7 +67,7 @@ export const registry = createClassifier({
     {
       // Unpublishing is one-shot and irreversible in the window npm allows.
       methods: ['DELETE'],
-      pattern: /^\/([^/]+)\/-\rev\/([^/]+)$/,
+      pattern: /^\/([^/]+)\/-\/rev\/([^/]+)$/,
       class: OP_CLASS.SERIAL,
       identity: IDENTITY.DERIVED,
       subject: npmSubject,

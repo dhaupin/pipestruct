@@ -45,6 +45,7 @@ This is a capability boundary, not a memory sandbox: the child runs as the same 
 | a verdict outside the vocabulary | `worker_protocol`, naming the value |
 | an action outside the vocabulary | `worker_protocol`, naming the value |
 | a line that is not JSON | `worker_protocol` |
+| a line that is JSON but not an object (`null`, a number, a string, an array) | `worker_protocol`, naming the line |
 | `ready` with another id | `worker_mismatch` |
 | `ready` with another worker version | `worker_protocol` |
 | nothing before the timeout | `worker_timeout` |

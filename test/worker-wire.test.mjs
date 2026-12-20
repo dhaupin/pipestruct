@@ -202,3 +202,23 @@ test('a foreign pack replays a trace with the same decisions', () => {
   assert.equal(report.deterministic, true);
   assert.equal(report.decisions, events.length);
 });
+
+// The wire is newline-delimited JSON *objects*. A child that prints `null`, a
+// number or an array printed a line the parent could parse but could not read,
+// and `messages.find((message) => message.kind === 'ready')` read `.kind` off
+// `null` and threw a TypeError out of the parent instead of refusing the wire.
+test('a line that parses but is not a message is refused, not crashed on', () => {
+  for (const line of [null, 7, 'text', [1, 2]]) {
+    assert.throws(
+      () => runForeignWorker({
+        id: 'wire-demo',
+        command: fake(line, { verdict: 'HELD', action: 'forward' }),
+        events: [events[0]],
+        rendering: rendering(),
+        budget: createBudget(2),
+      }),
+      (error) => error.code === 'worker_protocol' && /not a message/.test(error.detail),
+      String(line),
+    );
+  }
+});

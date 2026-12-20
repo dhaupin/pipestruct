@@ -46,7 +46,13 @@ The engine refuses any provider that could lose a write:
   the key, because `coalescible` without a key is a wish;
 - a rule may only classify a write method;
 - a stateful regular expression is refused, because a rule that answers
-  differently on the second call is not a rule.
+  differently on the second call is not a rule;
+- a pattern that matches a control character is refused, because a path cannot
+  carry a tab, a newline, a carriage return or a NUL, so such a rule would never
+  fire. This is not hypothetical: the npm unpublish rule was written
+  `/^\/([^/]+)\/-\rev\/([^/]+)$/`, where `\r` is a carriage return rather than
+  `\/` and `rev`, so it compiled, never matched, and an unpublish fell to the
+  default with no `immutableKey` - two unpublishes of one revision were allowed.
 
 ## Two providers, deliberately unlike each other
 
@@ -105,6 +111,10 @@ export const githubRest = createClassifier({
 { methods: ['PUT'], pattern: /^\/(@[^/]+\/[^/]+|[^/@][^/]*)$/,
   subject: { kind: 'token', why: 'npm counts per token' }, /* ... */ }
 ```
+
+A merge spends from one row or it is not a merge: a coalesce or a squash whose members name different subject kinds is refused (`bad_event`), because one call cannot charge two budgets. A member that names no subject spends from the default `token` row, so it agrees with a token member rather than disagreeing with it.
+
+A throttle header is capped at an hour before it becomes a deferral, and `retryAfterAsked` carries the number the forge sent when it was larger. A proxy can put any number in `x-ratelimit-reset`, and a queue parked for as long as a header says is a queue that never runs.
 
 `sendPlan(plan, transport, { budgets, subjects })` then takes a value per kind - `{ token, account, address }` - or a function that is handed the call. A single `subject` is still allowed, but only when every call in the plan shares that kind; one value answering for two rows is the engine guessing, so it refuses and says which two kinds it saw.
 

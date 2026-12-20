@@ -118,3 +118,38 @@ test('a throttle is a throttle for every provider, and 503 names a wait too', ()
   assert.equal(backoffFromHeaders({ status: 404, headers: { 'retry-after': '5' } }), null);
   assert.equal(stripeRest.backoff({ status: 429, headers: { 'retry-after': '3' } }), 3);
 });
+
+// A path cannot carry a tab, a newline, a carriage return or a NUL, so a
+// pattern that matches one matches nothing. `\/-\rev\/` was meant to be
+// `\/-\/rev\/`: the rule compiled, never fired, and the write it named fell to
+// the default with no immutable key. A rule that cannot fire is refused here
+// rather than discovered by a provider that wondered why its policy was quiet.
+test('a rule whose pattern matches a control character is refused', () => {
+  const typo = rule({
+    methods: ['DELETE'],
+    pattern: /^\/a\/-\rev\/([^/]+)$/,
+    class: OP_CLASS.SERIAL,
+    identity: IDENTITY.DERIVED,
+    key: null,
+    immutableKey: (m) => `unpublish:${m[1]}`,
+  });
+  const refuses = (manifest) => assert.throws(() => createClassifier(manifest), (error) => error.code === 'bad_manifest');
+  refuses({ id: 'typo', rules: [typo] });
+  for (const source of [
+    /^\/a\/([^/]+)\t$/,
+    /^\/a\/([^/]+)\n$/,
+    /^\/a\/([^/]+)\x00$/,
+    /^\/a\/([^/]+)\x1b$/,
+    /^\/a\/([^/]+)\u0000$/,
+    /^\/a\/([^/]+)\u{1b}$/,
+    new RegExp('^/a/\u0001/([^/]+)$'),
+  ]) {
+    refuses({ id: 'typo', rules: [rule({ pattern: source })] });
+  }
+});
+
+test('a pattern with an escaped backslash is not a control character', () => {
+  // `\\r` is a literal backslash and an `r`, which is a path a client can send.
+  const classifier = createClassifier({ id: 'backslash', rules: [rule({ pattern: /^\/a\\r\/([^/]+)$/ })] });
+  assert.equal(classifier.classify({ method: 'PATCH', path: '/a\\r/7' }).class, OP_CLASS.COALESCIBLE);
+});

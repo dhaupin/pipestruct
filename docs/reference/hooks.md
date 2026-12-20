@@ -32,7 +32,9 @@ The reason for the distinction is that most of what a deployment wants to add is
 
 A hook returns nothing.
 
-Not "its return value is ignored". A return value is refused with `hook_rewrite`, because a return value is how a rewrite starts, and the shape of a decision is small enough that somebody will try. The alternative is a hook that returns a different verdict and a trace that records the new one, which turns the trace from a record of what happened into a record of what a hook preferred.
+Not "its return value is ignored". A return value is refused with `hook_rewrite`, because a return value is how a rewrite starts, and the shape of a decision is small enough that somebody will try.
+
+A hook is **synchronous**, and an `async` one is refused for that reason rather than for returning a value: the frame has no place to await a hook, so an async hook is not a slower hook, it is one whose work happens after the run that called it. The refusal says `returned a promise, and a hook is synchronous`, and the promise is disowned so that a hook which throws after an `await` cannot surface as an unhandled rejection and take the process down instead of stopping the pipe. The alternative is a hook that returns a different verdict and a trace that records the new one, which turns the trace from a record of what happened into a record of what a hook preferred.
 
 The event is frozen too, to a depth of sixteen. A return value was only one door into the record: a hook that writes `event.key` or `event.payload.path` changes the key the receipt carries and the destination the effect is sent to, without returning anything at all. The normalized event is frozen before any contribution sees it, so that write throws, and `runHook` turns a throw that is not a refusal into `hook_failed` - the same fail-closed answer a hook that raises gets. A pack that rewrites the event in its own `decide` stops the run the same way. Reading the event is unaffected: a hook may hold it, log it, and compare it, and the receipt it inspects is the receipt the run records.
 
@@ -85,7 +87,7 @@ A mash runs its members' hooks in member order at each point, and each one answe
 |---|---|
 | `unknown_hook` | a hook names a point outside the four |
 | `hook_capability` | a hook asks for a capability its point does not grant |
-| `hook_rewrite` | a hook returned a value |
+| `hook_rewrite` | a hook returned a value, or returned a promise because it was `async` |
 | `hook_capacity` | a point already holds its maximum |
 | `duplicate_hook` | an id is registered twice at one point |
 | `hook_failed` | a hook threw something that was not a refusal |

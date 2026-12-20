@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { loadPack } from '../src/packs.mjs';
 
 import { ACTION, OP_CLASS, VERDICT, decision } from '../src/contract.mjs';
-import { CAPABILITY, HOOK, HOOKS, POINTS, createHooks } from '../src/hooks.mjs';
+import { CAPABILITY, HOOK, HOOKS, POINTS, createHooks, runPackHooks } from '../src/hooks.mjs';
 import { runPipe } from '../src/harness.mjs';
 import { createBudget } from '../src/levers.mjs';
 import { PipeRefusal, refuse } from '../src/refusals.mjs';
@@ -359,4 +359,29 @@ test('an observer is handed a frozen decision and a frozen outcome', () => {
   const { receipts } = run(forwardingPack, { hooks });
   assert.deepEqual(seen, [['decided', true], ['outcome', true]]);
   assert.equal(receipts[0].outcome, 'virtual');
+});
+
+// A hook is synchronous. An async one returned a promise, which the runner
+// refused as "returned a value" - true, but it names the wrong mistake - and
+// the promise it had already started kept running with nothing holding its
+// rejection, so a hook that threw after an await took the process down instead
+// of stopping the pipe. The refusal now says what happened and the promise is
+// disowned, so the run fails at the point the hook was called.
+test('an async hook is refused for being async, and its rejection cannot crash the run', async () => {
+  const hooks = createHooks();
+  hooks.register({ point: HOOK.BEFORE_DECIDE, id: 'later', fn: async () => { throw new Error('boom'); } });
+  assert.throws(
+    () => hooks.run(HOOK.BEFORE_DECIDE, {}),
+    (error) => error?.code === 'hook_rewrite' && /promise/.test(error.detail) && /synchronous/.test(error.detail),
+  );
+  await new Promise((resolve) => setImmediate(resolve));
+});
+
+test('an async pack hook is refused the same way', async () => {
+  const pack = { id: 'async-pack', hooks: { [HOOK.AFTER_DECIDE]: async () => { throw new Error('later'); } } };
+  assert.throws(
+    () => runPackHooks(pack, HOOK.AFTER_DECIDE, {}),
+    (error) => error?.code === 'hook_rewrite' && /async-pack at afterDecide returned a promise/.test(error.detail),
+  );
+  await new Promise((resolve) => setImmediate(resolve));
 });
