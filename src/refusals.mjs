@@ -77,6 +77,21 @@ export function writeJsonFile(path, value, code = 'bad_usage') {
   }
 }
 
+// A payload is what crosses a wire - to a child process, to a transport, into a
+// receipt - so "can JSON carry it" is a question every door asks, and the answer
+// is one function because a second copy of a rule is how the first copy drifts.
+// `JSON.stringify` throws a `TypeError` on a cycle or a `BigInt`, and a
+// `TypeError` out of a boundary is a stack trace where the caller was promised a
+// code. Refused as `bad_event` naming the operation, which is the code the plan
+// uses for the same payload.
+export function payloadJson(payload, { id = 'a payload', where = 'the wire' } = {}) {
+  try {
+    return JSON.stringify(payload ?? null);
+  } catch {
+    refuse('bad_event', `${id} carries a payload that cannot be serialized, so ${where} can neither carry it nor tell it from another write`);
+  }
+}
+
 export function isRefusal(value) {
   return value instanceof PipeRefusal;
 }

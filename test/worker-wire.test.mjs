@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { runPipe } from '../src/harness.mjs';
+import { PipeRefusal } from '../src/refusals.mjs';
 import { createBudget } from '../src/levers.mjs';
 import { createRenderings, resolveRendering } from '../src/renderings.mjs';
 import { packFromTable } from '../src/table.mjs';
@@ -262,5 +263,33 @@ test('the Python child refuses a line that is not an object instead of crashing'
     assert.notEqual(result.status, 0, `${label}: a refusal exits non-zero`);
     assert.match(result.stdout, /worker_protocol/, `${label}: the child says why`);
     assert.equal(result.stderr, '', `${label}: a traceback is not a refusal`);
+  }
+});
+
+// The wire is a JSON line per event, and the parent built those lines with
+// `JSON.stringify` in `exchange`, before the child existed. A payload with a
+// cycle, or one carrying a `BigInt`, threw a TypeError out of that line - a
+// stack trace from the boundary the frame calls a capability edge, on an event
+// the caller handed in. #40 made the same payload a `bad_event` at the plan;
+// this door was never given the guard, so the refusal is the same one, and it
+// happens before a process is spawned.
+test('an event whose payload JSON cannot carry is refused before the child starts', () => {
+  const circular = { id: 'loop', key: 'a', class: 'serial', seq: 0, payload: {} };
+  circular.payload.self = circular.payload;
+
+  for (const event of [circular, { id: 'big', key: 'a', class: 'serial', seq: 1, payload: { n: 1n } }]) {
+    assert.throws(
+      () => runForeignWorker({
+        id: 'wire-demo',
+        // A command that would fail loudly if it were ever run, so a spawn is a
+        // failure rather than a slower path to the same answer.
+        command: ['node', '-e', 'process.exit(9)'],
+        label: scratch(spec),
+        events: [event],
+        rendering: rendering(),
+        budget: createBudget(2),
+      }),
+      (error) => error instanceof PipeRefusal && error.code === 'bad_event' && error.detail.startsWith(event.id),
+    );
   }
 });

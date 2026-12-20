@@ -1,4 +1,4 @@
-import { refuse } from './refusals.mjs';
+import { payloadJson, refuse } from './refusals.mjs';
 import { assertRendering } from './tiers.mjs';
 
 // Virtual, file and srv never dial. http and forge do, so they are armed
@@ -17,7 +17,7 @@ export function createRenderings({ transport = null, files = new Map() } = {}) {
       name: 'virtual',
       dials: false,
       send(event) {
-        return { ok: true, rendering: 'virtual', effect: 'recorded', bytes: sizeOf(event.payload) };
+        return { ok: true, rendering: 'virtual', effect: 'recorded', bytes: sizeOf(event) };
       },
     },
     file: {
@@ -56,7 +56,11 @@ export function resolveRendering(renderings, name, { tier = 'private', armedKey 
 
 export const DIALING_RENDERINGS = Object.freeze(['http', 'forge']);
 
-function sizeOf(payload) {
-  if (payload === undefined || payload === null) return 0;
-  return JSON.stringify(payload).length;
+// What the virtual rendering records is a size, and a size is a claim about a
+// payload a wire could carry: the count goes through the same guard the wire
+// does, so a cycle is a refusal naming the event rather than a `TypeError` out
+// of `JSON.stringify`.
+function sizeOf(event) {
+  if (event.payload === undefined || event.payload === null) return 0;
+  return payloadJson(event.payload, { id: event.id ?? 'an event', where: 'the virtual rendering' }).length;
 }

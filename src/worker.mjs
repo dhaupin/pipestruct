@@ -7,7 +7,7 @@ import { assertDecision } from './contract.mjs';
 import { PERMISSION } from './fabric.mjs';
 import { runPipe } from './harness.mjs';
 import { LAYER } from './layers.mjs';
-import { readJsonFile, refuse } from './refusals.mjs';
+import { payloadJson, readJsonFile, refuse } from './refusals.mjs';
 import { assertSurface, confineEntry } from './surface.mjs';
 
 const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
@@ -84,7 +84,7 @@ export function runWorker({
 function exchange({ command, init, events, name, timeoutMs, maxBuffer }) {
   const input = [
     JSON.stringify(init),
-    ...events.map((event) => JSON.stringify({ kind: 'event', event })),
+    ...events.map((event) => payloadJson({ kind: 'event', event }, { id: event?.id ?? 'an event', where: 'the worker wire' })),
   ].join('\n');
 
   const [program, ...argv] = command;
