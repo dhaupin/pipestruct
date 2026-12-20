@@ -75,4 +75,4 @@ Not a sandbox. The layer model is an import allowlist checked before the module 
 
 Not a service mesh. It knows about pipes and events, not about services, sidecars or certificates.
 
-Not finished. The proxy has no transport in this repository yet, and rung three of the adopter ladder in [why.md](../../labs/why.md) is unproven.
+Not finished. The proxy has no transport in this repository yet, and rung three of the adopter ladder in [why](https://pipestruct.creadev.org/why) is unproven.

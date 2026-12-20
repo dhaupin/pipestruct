@@ -16,10 +16,10 @@ One contract, four ways in. Every page here is the same three questions: what th
 
 | host | start with | the shape |
 |---|---|---|
-| Node | [Run it on Node](/guides/run-node) | the reference implementation, a pack per policy |
-| Python | [Run it in Python](/guides/run-python) | the reference port, table packs and a worker child |
-| PHP | [Run it in PHP](/guides/run-php) | one process per request, a ledger, three phases |
-| WordPress | [Run it on WordPress](/guides/run-wordpress) | the same port wired into a WooCommerce site |
+| Node | [Run it on Node](/pipestruct/guides/run-node) | the reference implementation, a pack per policy |
+| Python | [Run it in Python](/pipestruct/guides/run-python) | the reference port, table packs and a worker child |
+| PHP | [Run it in PHP](/pipestruct/guides/run-php) | one process per request, a ledger, three phases |
+| WordPress | [Run it on WordPress](/pipestruct/guides/run-wordpress) | the same port wired into a WooCommerce site |
 
 ## Which one
 

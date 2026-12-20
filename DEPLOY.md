@@ -28,7 +28,10 @@ The walk is not done until every catch is commissioned in the same session (a ba
 
 ## Landing site (Cloudflare Pages, https://pipestruct.creadev.org)
 
-- `wrangler.toml` pins `pages_build_output_dir = "site"`: whatever builds the site must emit there. The stamped `site/` holds `robots.txt`; the docs site is the published surface, so the landing build copies the docs output into `site/`.
+- The landing is the coreforge shell in the family layout: `site.config.js` at the repo root, the app in `web/`, the build product in `web/dist`. `wrangler.toml` pins `pages_build_output_dir = "web/dist"` for a direct `wrangler pages deploy`.
+- A Git-integrated project reads its build settings from the dashboard, not from `wrangler.toml`: **root `/`**, **build `npm install && npm run build`**, **output `web/dist`**. The shell comes from the devDependency pin in the root `package.json`, so the deploy trusts the version the lockfile names.
+- The docs are a separate surface (`docs.creadev.org/pipestruct`, below), not copied into the landing. The landing links to them; `docs.enabled: false` keeps `coreforge sync` from writing a second docs tree.
+- `.github/workflows/site.yml` is the landing's lane: `sync:check`, the build, then `coreforge check` (which reads the bytes the build produced), then `npm run lint:docs` for the docs rig.
 - `functions/api/health.js`: `GET /api/health` canary ships ready.
 
 ## Docs site (GitHub Pages via Actions, docs.creadev.org/pipestruct)

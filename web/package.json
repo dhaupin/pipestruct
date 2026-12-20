@@ -1,0 +1,25 @@
+{
+  "name": "pipestruct-site",
+  "private": true,
+  "version": "0.4.0",
+  "type": "module",
+  "description": "pipestruct site",
+  "scripts": {
+    "dev": "vite",
+    "build": "prestruct build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "prestruct": "1.7.0",
+    "vite": "^8.4.2"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}

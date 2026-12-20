@@ -74,9 +74,13 @@ Read this before touching anything, then `labs/TASKS.md` for the full history.
 - It lives inside `ports/php/` and not in `adapters/`: `adapters/` is a JS layer with an `index.js` entry gate, and a host wiring is not a second implementation of the contract.
 
 ## Landing & docs
-- Landing: https://pipestruct.creadev.org (Cloudflare Pages; functions under `functions/`)
+- Landing: https://pipestruct.creadev.org (Cloudflare Pages; the app is `web/`, built by coreforge into `web/dist`; functions under `functions/`)
 - Docs: docs.creadev.org/pipestruct (Jekyll + Pagefind + Freestruct via docs.yml)
 - The normative contract page is `docs/reference/pipe-contract.md`. Keep it and `src/contract.mjs` in step; the page is what a third party reads before running the code.
+- The landing is the coreforge shell, stamped at the repo root and pinned at 1.9.0 in the root `package.json`. `site.config.js` holds the identity, `web/` holds the app, and `npm run sync` fans the identity out (`web/ssr.config.js`, `web/public/theme-boot.js`, the manifest) while `npm run sync:check` refuses a hand-edited derived file. The copy is site-owned (`web/src/pages/`, `web/src/shared/`), so `coreforge update` never overwrites it.
+- `docs/` is pipestruct's own rig, not the shell's docs half: `docs.enabled: false` keeps `sync` from writing one, and `npm run lint:docs` (in `test.yml`) is the docs gate of record. The two rigs disagree by construction - the shell's frontmatter rule wants `permalink: guides/x` and its link rule wants `/pipestruct/guides/x`, while this rig wants `/guides/x` for both because it links by permalink. A tree cannot satisfy both, so `.github/workflows/site.yml` moves `docs/` aside for its gate run and grades it with `lint:docs` instead. That is why the workflow moves a directory rather than passing a flag: the shell's docs gates key off `docs/` existing, not off `docs.enabled`.
+- The same lane moves `.github/workflows/publish.yml` aside: the release lane is hand-written (a promote ladder, not the shell's rendered npm artifact shape), and the shell's seven findings there belong to the release line. When the lane is rendered from a `publish:` declaration, drop that move and let the gate back in.
+- `coreforge update --check` lists `added:` lines for the files this stamp deliberately did not take - dependabot, `docs-deploy.yml`, `staging-ff-sync.yml`, `packs/`. Read them as intent, not as drift.
 
 ## Sibling specs
 - packstruct declares the manifest grammar and the entry profiles. pipestruct's entry shape is the `pipe` profile (draft: dhaupin/packstruct#147, SPEC v1.4.0 row 10). A change to `src/packs.mjs` or the `decide` contract is a change to a published profile, so check the row before moving a rule.
