@@ -42,6 +42,8 @@ The scan is static. It reads the file, follows relative imports inside the pack 
 
 A local helper is followed, so an import one file away is still found. Comments and string bodies are masked before the scan, so a pack that mentions `fetch` in a sentence is not a pack that calls it.
 
+A regular expression is masked as one token and a template's `${}` is read as code again inside the literal. Neither was true before: `/['"]/` opened a string that never closed and blanked the rest of the file, so one line at the top of a pack hid every `fetch(` after it, and a call inside `${}` was inside the literal as far as the mask was concerned. A `/` is a regex only where a value may start, so the character before it decides - after an identifier, a `)` or a `]` it is a division.
+
 A static scan reads what a file says and not what it computes. Three things it therefore does not catch:
 
 - a property reached through a value it cannot resolve, such as `(0, eval)('...')` or a global found by walking `Object.getPrototypeOf`,

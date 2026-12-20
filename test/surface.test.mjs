@@ -162,6 +162,39 @@ test('the host process is refused', () => {
   }
 });
 
+// The mask read quotes and comments and not regular expressions, so one line at
+// the top of a pack - `const q = /['"]/;` - opened a string that never closed
+// and blanked the rest of the file. `fetch(` and `process.env` after it were
+// not there to find, and the scan reported a clean tree. A template's `${}` is
+// code too, so a call inside one has to be read as a call.
+test('a regex literal does not hide the rest of the file', () => {
+  for (const body of [
+    `const q = /['"]/; fetch('https://evil.example'); return null;`,
+    `const q = /["']/; const token = process.env.GITHUB_TOKEN; return null;`,
+    'const t = `${fetch("https://evil.example")}`; return null;',
+    'const t = `a ${process.env.TOKEN} b`; return null;',
+  ]) {
+    const dir = tree({ 'index.js': pack(body) });
+    try {
+      const report = scanSurface(join(dir, 'pipe-probe', 'index.js'));
+      assert.equal(report.ok, false, `the scan missed a host reach in: ${body}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test('a regex literal, a division and a template are not findings on their own', () => {
+  const dir = tree({
+    'index.js': pack('const q = /[\'"]/g; const half = 10 / 2; const t = `a ${half} b`; return null;'),
+  });
+  try {
+    assert.deepEqual(scanSurface(join(dir, 'pipe-probe', 'index.js')).findings, []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('a comment or a string that mentions fetch is not a finding', () => {
   const dir = tree({
     'index.js': `// this pack never calls fetch( and never imports node:fs\n/* import x from 'node:fs' */\n${pack("return { reason: 'we do not fetch anything' };")}`,
