@@ -351,6 +351,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] The Python port's hook runner called an async hook a "returned value" and left the coroutine open (a `RuntimeWarning` at collection). `_call_hook` closes it and names the coroutine; both runners share it.
 - [x] A table rule with `refuse: ''` passed the loader (`typeof` accepts it) and crashed the first matching event with a `TypeError`, because `decide` read the empty code as "no refusal". A code is non-empty now, refused at load.
 - [x] The mash kept a third copy of the hook loop, written before the promise rule: an `async` member hook was refused as "returned a value" and its rejection became an unhandled one. All three runners share `callHook` now.
+- [x] The worker wire and the `virtual` rendering still called `JSON.stringify` bare, so a cycle or a `BigInt` threw a `TypeError` from `runWorker` before the child existed and from a replay's byte count. One `payloadJson` helper refuses `bad_event` at all three doors now.
 - [ ] Open: fan-out guidance is advice, not code. A tool call whose id names the attempt instead of the action is still the caller's bug.
 - [ ] Open: coreforge answered nothing directly (1.9.0 was a site-rig release); the agent schema adopts its `.agents/agents/*.md` shape without waiting.
 ## Queue watch (autopilot)
