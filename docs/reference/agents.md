@@ -13,7 +13,7 @@ version: 0.4.0
 
 # Agents
 
-An agent definition is the smallest artifact that says what an agent is allowed to do. The shape is Markdown with YAML front matter, the same one coreforge's `.agents/agents/*.md` uses, so an agent written for one project is legible to the other. Pipestruct adds one block to it: the **gate**.
+An agent definition is the smallest artifact that says what an agent is allowed to do. The shape is Markdown with YAML front matter, the same one `.agents/agents/*.md` uses (an OpenHands convention that coreforge adopted), so an agent written for one project is legible to the other. Pipestruct adds one block to it: the **gate**.
 
 `agents/pipestruct-gatekeeper.md` is the shipped boilerplate, and `pipestruct agent <file.md>` validates any definition against the same schema. `pipestruct agentSchema` prints the schema as data.
 

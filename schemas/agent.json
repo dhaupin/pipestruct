@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/dhaupin/pipestruct/schemas/agent.json",
   "title": "pipestruct agent definition (front matter)",
-  "description": "The front matter of an agent definition, the shape coreforge's .agents/agents/*.md uses, with the gate block pipestruct adds. The prose body is not validated.",
+  "description": "The front matter of an agent definition, the shape .agents/agents/*.md uses (an OpenHands convention that coreforge adopted), with the gate block pipestruct adds. The prose body is not validated.",
   "type": "object",
   "additionalProperties": false,
   "required": ["name", "description", "tools"],
