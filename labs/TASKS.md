@@ -352,6 +352,6 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [ ] Open: fan-out guidance is advice, not code. A tool call whose id names the attempt instead of the action is still the caller's bug.
 - [ ] Open: coreforge answered nothing directly (1.9.0 was a site-rig release); the agent schema adopts its `.agents/agents/*.md` shape without waiting.
 ## Queue watch (autopilot)
-- 0.2.0, 0.3.0 and 0.3.1 are released; `staging` mirrors `main` and both CI lanes are green.
+- 0.2.0 through 0.4.0 are released on the manual lane and **0.9.0 is cut** as the version the first npm publish carries; `staging` mirrors `main` and both CI lanes are green.
 - No open issues or PRs on dhaupin/pipestruct as of the 0.3.1 cut. Nothing from packstruct or coreforge is waiting on us.
 - Next pass through the clay: the fan-out receipt (an agent's tool calls as one named action), and `abort` demonstrated by a shipped provider rather than a test provider.
