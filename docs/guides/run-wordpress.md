@@ -27,6 +27,8 @@ WordPress is the host this port was built for: shared hosting, one process per r
 
 The earlier the hook, the less work the refusal saves you. A gate on `template_redirect` still pays for the query, and the query is often what gets a site suspended.
 
+That is a measurement, not a metaphor: `ports/php/wordpress/pipestruct-gate.php` is a working gate on `parse_request`, and it reports `get_num_queries()` in the refusal. On a stock WordPress 7.2 with one post, a refusal on `parse_request` had already run **4** queries (boot: options, plugins, theme), and the same refusal on `template_redirect` had run **10** - the main query and the theme's own lookups, six queries per refused request. `ports/php/wordpress/README.md` has the run and `ports/php/wordpress/verify.sh` repeats it.
+
 ## Classify the routes you actually have
 
 Do not start from a table. Start from `grep`: find every `add_action` that handles a public request, and write down what each one costs and what a refusal costs the visitor. The classes below are the shapes that turn up, not a list to assume.
@@ -62,7 +64,7 @@ Many plugins arrive with one, and replacing it is usually the wrong move. Read i
 
 If the counter is sound, the piece worth adding is not another counter. It is the **claim**: one request does the work for a key and the rest read the answer, which is what `Throttle::before()` and `during()` do. If the counter is sound and the reads are ungated, the piece worth adding is a read gate with its own number.
 
-A worked example of that second case is `dhaupin/khf-wp` pull request 4: a read gate on `parse_request` that reuses the plugin's own limiter on a separate `read` flow, ships off, and has a `monitor` mode so the number is measured rather than guessed. Its exemptions are the list above, and each one is written down with its reason.
+A worked example of the first case is `ports/php/wordpress/pipestruct-gate.php`: it reads the port's own `Ledger`, spends an address subject and a route subject, and serves from the ledger without dialing. A worked example of the second case is `dhaupin/khf-wp` pull request 4: a read gate on `parse_request` that reuses the plugin's own limiter on a separate `read` flow, ships off, and has a `monitor` mode so the number is measured rather than guessed. Its exemptions are the list above, and each one is written down with its reason.
 
 ## What a refusal looks like
 

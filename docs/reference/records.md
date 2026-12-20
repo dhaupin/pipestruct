@@ -58,8 +58,44 @@ The verb does the translation and nothing else: no clock beyond the one stamp, n
 | the write-ahead trace | a `receipt` record | shipped: `pipestruct receipt` |
 | the registry's grants and travelers | a `grant` record | a mapping, not code |
 | a `before` stage that refuses | an `escalation` that expires at use | a mapping, not code |
-| what produced an artifact | `origin` and `recipe` records | not emitted yet |
+| what produced an artifact | `origin` and `recipe` records | shipped: `pipestruct receipt --pack` |
 
 The first row is the one worth noticing: the tier ladder was not designed against `.this`, and it landed on the same four words, in the same order of exposure. That is not a coincidence - both are answers to "who may read this", and there are only so many honest answers.
 
-The last row is the gap. pipestruct knows what made a trace (`pipe`, `tier`, `mode`, and the pack's manifest) but does not emit an `origin` record, so a tree can prove *that* a run happened and not *what built it*. That is the next record, not this one.
+The last row used to be the gap. A tree could prove *that* a run happened and not *what built it*; `--pack` closes it with two more records about the same body.
+
+## One body, three claims
+
+`pipestruct receipt trace.json --pack packs/public/pipe-write-coalesce --events events.json` emits all three, and the receipt refs the other two:
+
+```json
+{
+  "id": "sha256:188f24c8…:receipt",
+  "kind": "receipt",
+  "refs": [
+    { "rel": "origin", "id": "sha256:188f24c8…:origin" },
+    { "rel": "recipe", "id": "sha256:9b32f3e4…:recipe" }
+  ]
+}
+```
+
+| kind | body | what it claims |
+| --- | --- | --- |
+| `receipt` | the trace | this happened, and the most severe thing it did was `merge` |
+| `origin` | the trace | it was forged by `pipestruct 0.4.0` from these inputs, through this recipe |
+| `recipe` | `pack.json` | a forge reading this manifest at this version can make the same run again |
+
+The `origin` is the only record whose `meta` is objects rather than strings, because it is the only one that names other things:
+
+```json
+{
+  "forge": { "name": "pipestruct", "version": "0.4.0" },
+  "recipe": { "id": "sha256:9b32f3e4…:recipe", "kind": "recipe", "version": "0.4.0" },
+  "inputs": { "events": { "sha256": "78b3343b…", "location": "events.json" } },
+  "outputs": { "trace": { "sha256": "188f24c8…", "location": "trace.json" }, "planned": 2, "by": "dhaupin" }
+}
+```
+
+The trace is an **output** and never an input: an origin that listed it in both would describe a run that consumed itself. Without `--pack` there is no forging to claim, so a run is still a receipt and the verb returns one record - which is the honest answer, because a receipt without a recipe is evidence, not a repeatable build.
+
+`assertRecord` dispatches on `kind`: the three meta shapes are closed tables, and a kind with no table here is refused by name rather than accepted on trust.

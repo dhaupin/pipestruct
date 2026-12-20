@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { refuse } from './refusals.mjs';
 import { fromJSON } from './trace.mjs';
 
@@ -10,12 +11,23 @@ import { fromJSON } from './trace.mjs';
 // it" - so a trace can be carried into a `.this` tree without a translation
 // layer and without trusting a server.
 //
+// A run is three claims, not one. `receipt` says what happened; `origin` says
+// what forged it (the forge, the recipe, the inputs and the outputs); `recipe`
+// says how to forge it again (the pack manifest, and the engine version that
+// read it). The receipt carries refs to the other two, so a tree can walk from
+// "this happened" to "here is how to make it happen again" without asking
+// anybody.
+//
 // The shapes are closed: `.this` refuses a record with an extra key, and so does
 // this file. A record that carries a field nobody reads is a field that will
 // drift.
 export const RECORD_KEYS = Object.freeze(['id', 'kind', 'subject', 'producer', 'at', 'payload', 'meta', 'refs']);
 export const PAYLOAD_KEYS = Object.freeze(['sha256', 'mediaType', 'location']);
-export const RECEIPT_META_KEYS = Object.freeze(['action', 'moved', 'by']);
+export const META_KEYS = Object.freeze({
+  receipt: ['action', 'moved', 'by'],
+  origin: ['forge', 'recipe', 'inputs', 'outputs'],
+  recipe: ['forge', 'version'],
+});
 
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -28,10 +40,29 @@ const assertKeys = (object, allowed, where) => {
   }
 };
 
+const assertObjects = (meta, keys, kind) => {
+  for (const key of keys) {
+    if (!meta[key] || typeof meta[key] !== 'object' || Array.isArray(meta[key])) {
+      refuse('schema_violation', `a ${kind} meta carries ${key} as an object, got ${JSON.stringify(meta[key])}`);
+    }
+  }
+};
+
+const assertStrings = (meta, keys, kind) => {
+  for (const key of keys) {
+    if (typeof meta[key] !== 'string' || meta[key].length === 0) {
+      refuse('schema_violation', `a ${kind} meta names its ${key}`);
+    }
+  }
+};
+
 export function assertRecord(record) {
   if (!record || typeof record !== 'object') refuse('schema_violation', 'a record is an object');
   assertKeys(record, RECORD_KEYS, 'the record');
   if (typeof record.kind !== 'string' || record.kind.length === 0) refuse('schema_violation', 'a record names its kind');
+  if (!Object.hasOwn(META_KEYS, record.kind)) {
+    refuse('schema_violation', `a ${record.kind} record has no shape here; the kinds are ${Object.keys(META_KEYS).join(', ')}`);
+  }
   if (!new RegExp(`^sha256:[a-f0-9]+:${record.kind}$`).test(record.id)) {
     refuse('schema_violation', `a ${record.kind} id is sha256:<hash>:${record.kind}, got ${record.id}`);
   }
@@ -42,13 +73,23 @@ export function assertRecord(record) {
   if (record.payload.mediaType !== undefined && typeof record.payload.mediaType !== 'string') {
     refuse('schema_violation', 'a payload mediaType is a string');
   }
-  assertKeys(record.meta, RECEIPT_META_KEYS, 'the meta');
-  for (const key of RECEIPT_META_KEYS) {
-    if (typeof record.meta[key] !== 'string' || record.meta[key].length === 0) {
-      refuse('schema_violation', `a receipt meta names its ${key}`);
+  if (typeof record.payload.sha256 !== 'string' || record.payload.sha256.length === 0) {
+    refuse('schema_violation', 'a payload names its sha256');
+  }
+  if (typeof record.payload.location !== 'string' || record.payload.location.length === 0) {
+    refuse('schema_violation', 'a payload names its location');
+  }
+  const metaKeys = META_KEYS[record.kind];
+  assertKeys(record.meta, metaKeys, `the ${record.kind} meta`);
+  if (record.kind === 'origin') assertObjects(record.meta, metaKeys, 'origin');
+  else assertStrings(record.meta, metaKeys, record.kind);
+  if (record.refs !== undefined) {
+    if (!Array.isArray(record.refs)) refuse('schema_violation', 'refs is a list');
+    for (const ref of record.refs) {
+      assertKeys(ref, ['rel', 'id'], 'a ref');
+      assertStrings(ref, ['rel', 'id'], 'ref');
     }
   }
-  if (record.refs !== undefined && !Array.isArray(record.refs)) refuse('schema_violation', 'refs is a list');
   return record;
 }
 
@@ -62,20 +103,23 @@ export function actionOf(trace) {
   return SEVERITY.find((action) => actions.has(action)) ?? 'forward';
 }
 
+const readTrace = (path) => {
+  if (typeof path !== 'string' || path.length === 0) refuse('bad_usage', 'receiptFor needs a trace path');
+  if (!existsSync(path)) refuse('trace_missing', `${path} is not a file`);
+  const bytes = readFileSync(path);
+  return { bytes, hash: sha256(bytes), trace: fromJSON(JSON.parse(bytes.toString('utf8'))) };
+};
+
 /**
  * Turn a trace file into a `.this` receipt record: the body is the trace, so the
  * hash in the id is the hash of the trace and `meta.moved` is the same hash.
  *
  * @param {string} path a trace file written by `pipestruct run`
- * @param {{by?: string, producer?: string, at?: string, location?: string}} [options]
+ * @param {{by?: string, producer?: string, at?: string, location?: string, refs?: Array<{rel: string, id: string}>}} [options]
  */
-export function receiptFor(path, { by = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null } = {}) {
-  if (typeof path !== 'string' || path.length === 0) refuse('bad_usage', 'receiptFor needs a trace path');
-  if (!existsSync(path)) refuse('trace_missing', `${path} is not a file`);
-  const bytes = readFileSync(path);
-  const trace = fromJSON(JSON.parse(bytes.toString('utf8')));
-  const hash = sha256(bytes);
-  return assertRecord({
+export function receiptFor(path, { by = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null, refs = [] } = {}) {
+  const { hash, trace } = readTrace(path);
+  const record = {
     id: `sha256:${hash}:receipt`,
     kind: 'receipt',
     subject: String(trace.pipe ?? 'unknown'),
@@ -83,5 +127,87 @@ export function receiptFor(path, { by = 'pipestruct', producer = 'pipestruct', a
     at,
     payload: { sha256: hash, mediaType: 'application/json', location: location ?? path },
     meta: { action: actionOf(trace), moved: hash, by: String(by) },
+  };
+  if (refs.length > 0) record.refs = refs;
+  return assertRecord(record);
+}
+
+/**
+ * The pack manifest as a `.this` recipe: a template a forge understands. The
+ * body is `pack.json`, so the recipe changes when the pack does.
+ *
+ * @param {string} packDir a pack directory with a `pack.json`
+ * @param {{version: string, forge?: string, producer?: string, at?: string, location?: string}} options
+ */
+export function recipeFor(packDir, { version, forge = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null } = {}) {
+  if (typeof version !== 'string' || version.length === 0) {
+    refuse('schema_violation', 'a recipe names the forge version, because a recipe read by another engine is not the same recipe');
+  }
+  const manifestPath = join(String(packDir ?? ''), 'pack.json');
+  if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
+  const bytes = readFileSync(manifestPath);
+  const manifest = JSON.parse(bytes.toString('utf8'));
+  return assertRecord({
+    id: `sha256:${sha256(bytes)}:recipe`,
+    kind: 'recipe',
+    subject: String(manifest.name ?? packDir),
+    producer: String(producer),
+    at,
+    payload: { sha256: sha256(bytes), mediaType: 'application/json', location: location ?? manifestPath },
+    meta: { forge: String(forge), version: String(version) },
   });
+}
+
+/**
+ * What forged a run: the forge, the recipe it read, the inputs it was given and
+ * the outputs it produced. The body is the trace, the same one the receipt
+ * points at, because the origin is a claim about that run.
+ *
+ * @param {{tracePath: string, packDir: string, eventsPath?: string|null, version: string, by?: string, producer?: string, at?: string, location?: string}} options
+ */
+export function originFor({ tracePath, packDir, eventsPath = null, version, by = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null } = {}) {
+  const { hash, trace } = readTrace(tracePath);
+  const recipe = recipeFor(packDir, { version, producer, at, location: null });
+  // The trace is the output, not an input: an origin that listed it twice would
+  // make a run look like it consumed itself.
+  const inputs = {};
+  if (eventsPath) {
+    if (!existsSync(eventsPath)) refuse('bad_event', `${eventsPath} is not a file`);
+    const events = readFileSync(eventsPath);
+    inputs.events = { sha256: sha256(events), location: eventsPath };
+  }
+  const plans = trace.entries.filter((entry) => entry.phase === 'plan').length;
+  return assertRecord({
+    id: `sha256:${hash}:origin`,
+    kind: 'origin',
+    subject: String(trace.pipe ?? 'unknown'),
+    producer: String(producer),
+    at,
+    payload: { sha256: hash, mediaType: 'application/json', location: location ?? tracePath },
+    meta: {
+      forge: { name: String(producer), version: String(version) },
+      recipe: { id: recipe.id, kind: 'recipe', version: String(version) },
+      inputs,
+      outputs: { trace: { sha256: hash, location: location ?? tracePath }, planned: plans, by: String(by) },
+    },
+  });
+}
+
+/**
+ * The three records a run makes, with the receipt pointing at the other two.
+ * Pass `packDir` only when the caller knows which pack ran; without it a run is
+ * still a receipt, just not a forging anybody can repeat.
+ */
+export function recordsFor({ tracePath, packDir = null, eventsPath = null, version, by = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null } = {}) {
+  if (!packDir) return { receipt: receiptFor(tracePath, { by, producer, at, location }) };
+  const recipe = recipeFor(packDir, { version, producer, at });
+  const origin = originFor({ tracePath, packDir, eventsPath, version, by, producer, at, location });
+  const receipt = receiptFor(tracePath, {
+    by,
+    producer,
+    at,
+    location,
+    refs: [{ rel: 'origin', id: origin.id }, { rel: 'recipe', id: recipe.id }],
+  });
+  return { receipt, origin, recipe };
 }

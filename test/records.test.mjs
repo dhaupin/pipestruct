@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { ACTION } from '../src/contract.mjs';
-import { RECEIPT_META_KEYS, RECORD_KEYS, actionOf, assertRecord, receiptFor, sha256 } from '../src/records.mjs';
+import { META_KEYS, RECORD_KEYS, actionOf, assertRecord, originFor, receiptFor, recipeFor, recordsFor, sha256 } from '../src/records.mjs';
 import { createTrace } from '../src/trace.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -42,7 +42,7 @@ test('the record shape is closed: an extra key is refused, a missing one is refu
   const record = receiptFor(path);
   assert.deepEqual(Object.keys(record).filter((key) => !RECORD_KEYS.includes(key)), [], 'no key outside the shape');
   assert.deepEqual(Object.keys(record).sort(), ['at', 'id', 'kind', 'meta', 'payload', 'producer', 'subject'], 'and no required key missing');
-  assert.deepEqual(Object.keys(record.meta).sort(), [...RECEIPT_META_KEYS].sort());
+  assert.deepEqual(Object.keys(record.meta).sort(), [...META_KEYS.receipt].sort());
   assert.throws(() => assertRecord({ ...record, note: 'extra' }), code('schema_violation'));
   const { meta, ...withoutMeta } = record;
   assert.throws(() => assertRecord(withoutMeta), code('schema_violation'));
@@ -96,4 +96,51 @@ test('run --trace writes the trace a receipt points at, in one pass', () => {
   assert.equal(record.subject, 'pipe-write-coalesce');
   assert.equal(record.meta.action, 'merge', 'two label writes became one call');
   assert.equal(record.meta.moved, sha256(readFileSync(trace)));
+});
+
+const PACK = 'packs/public/pipe-write-coalesce';
+const VERSION = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
+
+test('a recipe is the pack manifest, read by one engine version', () => {
+  const recipe = recipeFor(PACK, { version: VERSION });
+  assert.equal(recipe.kind, 'recipe');
+  assert.equal(recipe.subject, 'pipe-write-coalesce');
+  assert.equal(recipe.meta.forge, 'pipestruct');
+  assert.equal(recipe.meta.version, VERSION);
+  assert.equal(recipe.id, `sha256:${sha256(readFileSync(join(root, PACK, 'pack.json')))}:recipe`);
+  assert.deepEqual(Object.keys(recipe.meta).sort(), [...META_KEYS.recipe].sort());
+  assert.throws(() => recipeFor(PACK, {}), code('schema_violation'), 'a recipe without a version is another recipe');
+});
+
+test('an origin names the forge, the recipe, the inputs and the outputs', () => {
+  const path = traceFile([{ event: { id: 'e1' }, action: ACTION.MERGE }]);
+  const events = join(dirname(path), 'events.json');
+  writeFileSync(events, JSON.stringify([{ id: 'e1', key: 'k', class: 'coalescible' }]));
+  const origin = originFor({ tracePath: path, packDir: PACK, eventsPath: events, version: VERSION, by: 'ci' });
+  assert.equal(origin.kind, 'origin');
+  assert.deepEqual(origin.meta.forge, { name: 'pipestruct', version: VERSION });
+  assert.equal(origin.meta.recipe.kind, 'recipe');
+  assert.equal(origin.meta.recipe.id, recipeFor(PACK, { version: VERSION }).id, 'the origin points at the same recipe');
+  assert.equal(origin.meta.inputs.events.sha256, sha256(readFileSync(events)));
+  assert.equal(origin.meta.outputs.trace.sha256, sha256(readFileSync(path)));
+  assert.equal(origin.meta.outputs.planned, 1);
+  assert.deepEqual(Object.keys(origin.meta).sort(), [...META_KEYS.origin].sort());
+});
+
+test('the receipt refs the origin and the recipe, so a tree can walk the run', () => {
+  const path = traceFile([{ event: { id: 'e1' }, action: ACTION.FORWARD }]);
+  const { receipt, origin, recipe } = recordsFor({ tracePath: path, packDir: PACK, version: VERSION, by: 'ci' });
+  assert.deepEqual(receipt.refs, [{ rel: 'origin', id: origin.id }, { rel: 'recipe', id: recipe.id }]);
+  assert.equal(receipt.meta.moved, origin.meta.outputs.trace.sha256, 'one body, two claims about it');
+  assert.equal(receipt.subject, recipe.subject);
+  assert.deepEqual(Object.keys(recordsFor({ tracePath: path, version: VERSION })), ['receipt'], 'no pack, no forging claim');
+});
+
+test('a record kind with no shape here is refused, not guessed', () => {
+  const path = traceFile([{ event: { id: 'e1' }, action: ACTION.FORWARD }]);
+  const receipt = receiptFor(path);
+  assert.throws(
+    () => assertRecord({ ...receipt, kind: 'approval', id: receipt.id.replace(':receipt', ':approval'), meta: { who: 'x' } }),
+    (error) => code('schema_violation')(error) && /no shape here/.test(error.detail),
+  );
 });

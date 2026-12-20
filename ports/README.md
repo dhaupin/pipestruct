@@ -32,6 +32,10 @@ The PHP port targets PHP 8 with no extensions beyond `json`, no autoloader, and 
 
 Its ledger is schema 2: the engine's is a single counter, this one is keyed by subject and claim, so each refuses the other's file rather than reinterpreting it. `ports/php/examples/throttle.php` is the working model of the request lifecycle built on it: `before` decides, `during` acts, `after` observes. `labs/throttle.md` is why it has that shape.
 
+## The host the port was built for
+
+`ports/php/wordpress/` is the wiring: an mu-plugin that gates reads on `parse_request` using `ports/php/examples/throttle.php` and the port's ledger. It sits inside the port rather than beside it because it is not a second implementation of the contract - it is one host's use of this one, and the port's own `dialect.json` is the claim about what the port covers.
+
 ## What a port must get right
 
 `spec/SPEC.md` section 9 is the normative list. In practice, four of the five are receipts a case can check, and the fifth is a file:
