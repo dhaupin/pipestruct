@@ -90,3 +90,36 @@ test('the port and this engine produce the same receipts, field for field', () =
   // exactly the parts a port is most likely to get subtly wrong.
   assert.deepEqual(JSON.parse(result.stdout).receipts, here);
 });
+
+// A spend is an increment in both implementations, or the quota is not a quota.
+// The engine refuses the same inputs with the same code, so the port is checked
+// rather than assumed.
+test('the port refuses a spend that is not a whole number of calls, with the same code', () => {
+  const script = `
+import json, tempfile
+from pipestruct.levers import create_budget
+from pipestruct.ledger import FileLedger, create_ledger_budget
+from pipestruct.refusals import Refusal
+
+out = []
+for n in [-1, 0, 0.5, True]:
+    try:
+        create_budget(5).spend(n)
+        out.append(["accepted", repr(n)])
+    except Refusal as error:
+        out.append([error.code, repr(n)])
+budget = create_ledger_budget(5, FileLedger(tempfile.mkdtemp() + "/budget.json"))
+for n in [-50, 0.5]:
+    try:
+        budget.spend(n)
+        out.append(["accepted", repr(n)])
+    except Refusal as error:
+        out.append([error.code, repr(n)])
+print(json.dumps(out))
+`;
+  const result = spawnSync('python3', ['-c', script], { cwd: portDir, encoding: 'utf8' });
+  assert.equal(result.error, undefined, 'python3 is not on PATH');
+  assert.equal(result.status, 0, result.stderr);
+  const codes = JSON.parse(result.stdout).map(([code]) => code);
+  assert.deepEqual(codes, ['bad_spend', 'bad_spend', 'bad_spend', 'bad_spend', 'bad_spend', 'bad_spend']);
+});

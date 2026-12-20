@@ -329,6 +329,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] The definition is enforced: `budgetsFor`, `assertStageAllowed`, `assertProvider`, `runPipe({ agent })`.
 - [x] `classifiers/openai.mjs`: the third provider, and the one that is not a forge.
 - [x] `labs/agent-surface.md`: the design note, both proposals now shipped.
+- [x] A spend is an increment: `budget.spend(-1000)` in a pack's `decide` refunded the quota (a budget of two forwarded six events), and against a file ledger it wrote `spent: -50` or `spent: 0.5`, which the next read refuses as `ledger_corrupt` for good. Now `bad_spend` in `src/levers.mjs`, `src/ledger.mjs`, `src/budget.mjs` and both ports, checked before anything is written, and the ledger's temp path carries the pid and a random suffix so two runs sharing a ledger cannot tear each other's write.
 - [ ] Open: fan-out guidance is advice, not code. A tool call whose id names the attempt instead of the action is still the caller's bug.
 - [ ] Open: coreforge answered nothing directly (1.9.0 was a site-rig release); the agent schema adopts its `.agents/agents/*.md` shape without waiting.
 ## Queue watch (autopilot)

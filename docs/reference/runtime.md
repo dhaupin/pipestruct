@@ -62,7 +62,8 @@ Three rules make it fail closed rather than open:
 
 - A ledger that cannot be read is not a fresh ledger. A missing file reads as zero spent, because that is a first run; a file that will not parse, or one whose `schemaVersion` is not the one this engine writes, refuses with `pipestruct_ledger_corrupt`.
 - A spend is written before it is counted. If the write fails, the call is refused with `pipestruct_ledger_unwritable` instead of being counted in memory and repeated by the next process.
-- The write is a temp file and a rename, so a crash mid-write leaves the previous count rather than a half-written file that the next start would read as corrupt.
+- The write is a temp file and a rename, so a crash mid-write leaves the previous count rather than a half-written file that the next start would read as corrupt. The temp path carries the process id and a random suffix, because two runs can share one ledger and a fixed `.tmp` is a file they take turns tearing in half.
+- A spend is a positive whole number of calls. A negative count is a refund and a fractional one is a guess, and the file records a count, so either would write a ledger the next read refuses as corrupt. Both are refused with `pipestruct_bad_spend` before anything is written. The budget is handed to every pack, so this is a door extension code can knock on: a pack that called `spend(-1000)` could otherwise run the pipe for free, which is the one thing the budget exists to prevent.
 
 A limit lowered under an already-spent ledger reads as exhausted, not as a refusal: the quota did not get smaller by accident, and the calls that already happened did happen.
 
