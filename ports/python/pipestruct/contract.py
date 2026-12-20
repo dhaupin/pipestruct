@@ -1,5 +1,7 @@
 """The decision vocabulary, the receipt and the two honest non-verdicts."""
 
+from types import MappingProxyType
+
 from .refusals import refuse
 
 VERDICT = {
@@ -60,6 +62,21 @@ def assert_decision(decided):
     if mode is not None and mode not in MERGE_MODES:
         refuse("bad_decision", "a merge mode is coalesce or squash, got %s" % mode)
     return decided
+
+
+def readonly(value):
+    """A read-only view, so a hook can look at what happened and not rewrite it.
+
+    A dict becomes a mapping proxy and a list becomes a tuple, recursively. A
+    write raises TypeError, which the hook runner reports as `hook_failed`, and
+    a hook that returns anything at all is `hook_rewrite`. Between the two, the
+    trace stays a record of what happened.
+    """
+    if isinstance(value, dict):
+        return MappingProxyType({key: readonly(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(readonly(item) for item in value)
+    return value
 
 
 def decision(verdict, action, reason, key=None, extra=None):
