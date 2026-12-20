@@ -23,7 +23,7 @@ npx pipestruct lint ./packs
 
 Exit codes are part of the contract: `0` a decision was held, `1` a finding, `2` a refusal. A refusal names a code from `spec/refusals.json` and never invents one.
 
-The release ladder: 0.9.x is manual npm; 1.0.0 flips OIDC trusted publishing (publish.yml refuses 0.x versions). See DEPLOY.md in the repo.
+The release lane is rendered from `release.publishers` in `site.config.js`, not hand-written: a `v*` tag publishes over OIDC trusted publishing with no token secret, attaches that same tarball to the GitHub release, and verifies both ladders against what is served. 0.x is allowed - `release.refuseZero` arms the refusal. See DEPLOY.md in the repo.
 
 <div class="crosslinks">
 <p><strong>More in these docs:</strong>
