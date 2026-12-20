@@ -182,7 +182,10 @@ export function runPipe({
     // the hook is swallowed here so the original refusal is what a caller sees.
     if (hooks) {
       try {
-        runHook(hooks, HOOK.ON_REFUSAL, { pipe: pack.id, error, tier });
+        // The refusal is the frame's answer, so an observer reads it and does
+        // not edit it: a hook that renamed the code would be renaming the
+        // reason the caller sees.
+        runHook(hooks, HOOK.ON_REFUSAL, { pipe: pack.id, error: deepFreeze(error), tier });
       } catch {
         // deliberately empty: the original refusal outranks the observer
       }
@@ -222,7 +225,11 @@ function settleForward({ pack, event, decided, rendering, budget, t, receipts, p
     return { deferred: true, maxAgeMs: bounded.extra.maxAgeMs };
   }
 
-  const outcome = rendering.send(event);
+  // The outcome is the effect's own record, and it is what the trace settles
+  // and the receipt names. Frozen before a hook sees it, for the same reason
+  // the event is: an observer that can rewrite it can report a call that did
+  // not happen, or a status the wire never returned.
+  const outcome = deepFreeze(rendering.send(event));
   runPackHooks(pack, HOOK.AFTER_FORWARD, { pipe, event, decided, outcome, tier });
   runHook(hooks, HOOK.AFTER_FORWARD, { pipe, event, decided, outcome, tier });
   t.settle(event.id, outcome);
