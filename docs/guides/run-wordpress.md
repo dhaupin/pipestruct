@@ -8,7 +8,7 @@ last_modified_at: 2026-12-17
 nav_order: 15
 permalink: guides/run-wordpress
 layout: default
-version: 0.4.0
+version: 0.9.0
 ---
 # Run it on WordPress
 

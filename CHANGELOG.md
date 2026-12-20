@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-20
+
 ### Added
 - **The landing, stamped rather than hand-built** (root `site.config.js`, `web/`): pipestruct.creadev.org was a `robots.txt` and a Cloudflare project. It is now a coreforge site in the family layout - one identity in `site.config.js`, the theme boot and the web manifest generated from it, seven prerendered routes under `web/`, and 25 gates that refuse drift between them. The shell is pinned at 1.9.0 in the root `package.json` next to the engine, so a build trusts the version the lockfile names rather than whatever npm resolves that day, and `wrangler.toml` points Pages at `web/dist`.
 - **The docs half was declined, not forgotten** (`site.config.js`): the docs already ship from the rig at `docs/` through `docs.yml`, with 194 files held by this repo's own frontmatter, link, style and refusal gates. Stamping a second docs tree would have been two rigs disagreeing about one URL, so `docs.enabled: false` keeps `sync` from writing one while the URL stays declared - the landing links to it, and the two halves must not disagree about where the docs live.
@@ -199,7 +201,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 0.9.x is the manual npm release ladder; publish.yml refuses 0.x.
 - 1.0.0 flips OIDC trusted publishing.
 
-[Unreleased]: https://github.com/dhaupin/pipestruct/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/dhaupin/pipestruct/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/dhaupin/pipestruct/compare/v0.4.0...v0.9.0
 [0.4.0]: https://github.com/dhaupin/pipestruct/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/dhaupin/pipestruct/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/dhaupin/pipestruct/compare/v0.2.0...v0.3.0

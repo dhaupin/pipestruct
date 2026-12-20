@@ -8,7 +8,7 @@ last_modified_at: 2026-12-19
 nav_order: 13
 permalink: reference/records
 layout: default
-version: 0.4.0
+version: 0.9.0
 ---
 
 # Records: a trace is a receipt
@@ -83,15 +83,15 @@ The last row used to be the gap. A tree could prove *that* a run happened and no
 | kind | body | what it claims |
 | --- | --- | --- |
 | `receipt` | the trace | this happened, and the most severe thing it did was `merge` |
-| `origin` | the trace | it was forged by `pipestruct 0.4.0` from these inputs, through this recipe |
+| `origin` | the trace | it was forged by `pipestruct 0.9.0` from these inputs, through this recipe |
 | `recipe` | `pack.json` | a forge reading this manifest at this version can make the same run again |
 
 The `origin` is the only record whose `meta` is objects rather than strings, because it is the only one that names other things:
 
 ```json
 {
-  "forge": { "name": "pipestruct", "version": "0.4.0" },
-  "recipe": { "id": "sha256:9b32f3e4…:recipe", "kind": "recipe", "version": "0.4.0" },
+  "forge": { "name": "pipestruct", "version": "0.9.0" },
+  "recipe": { "id": "sha256:9b32f3e4…:recipe", "kind": "recipe", "version": "0.9.0" },
   "inputs": { "events": { "sha256": "78b3343b…", "location": "events.json" } },
   "outputs": { "trace": { "sha256": "188f24c8…", "location": "trace.json" }, "planned": 2, "by": "dhaupin" }
 }

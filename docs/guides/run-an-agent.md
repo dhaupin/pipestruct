@@ -8,7 +8,7 @@ last_modified_at: 2026-12-19
 nav_order: 16
 permalink: guides/run-an-agent
 layout: default
-version: 0.4.0
+version: 0.9.0
 ---
 
 # Run it in front of an agent

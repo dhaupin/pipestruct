@@ -22,4 +22,4 @@ The reason to keep them here rather than only in a forum: a release post is a cl
 
 | post | version | live |
 | --- | --- | --- |
-| [Announcing pipestruct v0.4.0](/pipestruct/discussions/announcing-v0.4.0/) | 0.4.0 | draft, not on npm yet |
+| [Announcing pipestruct v0.9.0](/pipestruct/discussions/announcing-v0.9.0/) | 0.9.0 | draft, not on npm yet |

@@ -91,7 +91,11 @@ for (const v of released) {
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(v.date)) problems.push(`line ${v.line}: [${v.id}] date "${v.date}" is not YYYY-MM-DD`);
 }
 for (const v of versions) {
-    if (!v.types.length) problems.push(`line ${v.line}: [${v.id}] has no "### <type>" section`);
+    // `[Unreleased]` is the one section that is allowed to be empty: it is where
+    // the next change lands, and after a cut there is nothing to put in it. A
+    // released version with no `###` is a cut nobody can read, which is what the
+    // rule is for, so only that is refused.
+    if (!v.types.length && v.id !== 'Unreleased') problems.push(`line ${v.line}: [${v.id}] has no "### <type>" section`);
     if (v.stray.length) problems.push(`line ${v.stray[0]}: [${v.id}] has content before its first "###" (move it under a type: ${TYPES.slice(0, 6).join(', ')})`);
     const idx = v.types.map((t) => TYPES.indexOf(t)).filter((n) => n !== -1);
     for (let i = 1; i < idx.length; i++) {

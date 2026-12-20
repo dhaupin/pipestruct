@@ -5,5 +5,5 @@
   "description": "pipestruct is the pipe: a request goes from A to B through a declared channel, and the channel carries the policy. One zero-dependency harness that throttles, coalesces, squashes, paces and budgets traffic, renders the same pipe as a virtual channel, an HTTP call, a forge API call, a local write or an out-of-process worker, and emits a receipt for every decision. It is a custodian of credentials, a router across adapters, an outbound firewall, and a gate that turns a recorded trace into a verdict. Outside the roster on purpose: it may sit above the family it carries.",
   "siteDomain": "https://pipestruct.creadev.org",
   "docsPath": "docs.creadev.org/pipestruct",
-  "version": "0.4.0"
+  "version": "0.9.0"
 }
