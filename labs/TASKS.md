@@ -355,6 +355,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `normalize` took the event key as it came, so `key: ""` was a merge group (`??` is not `or`) and two unrelated writes folded into one; the port's `or` read the same key as absent, so the two engines planned differently. A key is a non-empty string or nothing, refused at the door.
 - [x] The port's virtual rendering called `json.dumps` bare (a cycle was a `ValueError`) and counted the escaped form of non-ASCII, so one payload recorded 18 bytes there and 13 here - and 13 was code units. Both count UTF-8 bytes of unescaped JSON now, and the port refuses with `bad_event`.
 - [x] `fromJSON` checked the trace marker and not the shape, so `{"schema":"trace: 1"}` reached `audit` as a `TypeError` and the CLI exited 70 - an engine bug for the caller's file. `entries` is a list of objects, refused as `trace_missing`, for audit, replay and receipt.
+- [x] The pack surface allowed any file named `contract.mjs` outside the pack, because the allowlist was basenames. It compares the engine's resolved paths now, so a neighbour's `contract.mjs` is not the vocabulary.
 - [ ] Open: fan-out guidance is advice, not code. A tool call whose id names the attempt instead of the action is still the caller's bug.
 - [ ] Open: coreforge answered nothing directly (1.9.0 was a site-rig release); the agent schema adopts its `.agents/agents/*.md` shape without waiting.
 ## Queue watch (autopilot)
