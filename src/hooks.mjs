@@ -42,6 +42,26 @@ export function assertHook(value) {
   return value;
 }
 
+// A hook is synchronous: the frame has no place to await one, so an async hook
+// is not a slower hook, it is a hook whose work happens after the run that
+// called it. The promise is disowned so its rejection cannot surface as an
+// unhandled one and take the process down; the refusal names the real mistake.
+function callHook(fn, label, context) {
+  let result;
+  try {
+    result = fn(context);
+  } catch (error) {
+    if (isRefusal(error)) throw error;
+    refuse('hook_failed', `${label}: ${error?.message ?? error}`);
+  }
+  if (typeof result?.then === 'function') {
+    Promise.resolve(result).catch(() => {});
+    refuse('hook_rewrite', `${label} returned a promise, and a hook is synchronous`);
+  }
+  if (result !== undefined) refuse('hook_rewrite', `${label} returned a value`);
+  return true;
+}
+
 export function createHooks() {
   const registered = new Map(HOOKS.map((point) => [point, []]));
 
@@ -72,16 +92,7 @@ export function createHooks() {
     // record of what a hook preferred.
     run(point, context) {
       assertHook(point);
-      for (const hook of registered.get(point)) {
-        let result;
-        try {
-          result = hook.fn(context);
-        } catch (error) {
-          if (isRefusal(error)) throw error;
-          refuse('hook_failed', `${hook.id} at ${point}: ${error?.message ?? error}`);
-        }
-        if (result !== undefined) refuse('hook_rewrite', `${hook.id} at ${point} returned a value`);
-      }
+      for (const hook of registered.get(point)) callHook(hook.fn, `${hook.id} at ${point}`, context);
       return true;
     },
 
@@ -128,13 +139,5 @@ export function runPackHooks(pack, point, context) {
   if (!declared) return true;
   const fn = declared[point];
   if (!fn) return true;
-  let result;
-  try {
-    result = fn(context);
-  } catch (error) {
-    if (isRefusal(error)) throw error;
-    refuse('hook_failed', `${pack.id} at ${point}: ${error?.message ?? error}`);
-  }
-  if (result !== undefined) refuse('hook_rewrite', `${pack.id} at ${point} returned a value`);
-  return true;
+  return callHook(fn, `${pack.id} at ${point}`, context);
 }
