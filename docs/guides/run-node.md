@@ -99,6 +99,12 @@ try {
 }
 ```
 
+## What the package exports
+
+The named subpaths are the surface: `pipestruct` for the frame, and one entry each for `contract`, `refusals`, `levers`, `budget`, `harness`, `agent`, `classify` and `stages`, plus `classifiers/*`, `schemas/*`, `adapters/*` and the connector's gate. Everything else in `src/` is reachable through the `pipestruct/src/<name>` wildcard, which is the escape hatch for a module the named list does not cover.
+
+One path is deliberately not exported: `pipestruct/src/worker-child`. That file is a program, not a module. It reads stdin for its first message and never returns, so importing it hangs the importer instead of failing, which is worse than a refusal because it looks like a slow build. The frame spawns it by path, so nothing needs the specifier.
+
 ## Next
 
 `reference/writing-a-pack` is the shape of a real one, `reference/pipe-contract` is what a decision may say, and `guides/run-python` and `guides/run-php` are the same contract in other languages.
