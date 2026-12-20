@@ -58,6 +58,21 @@ export const LAYER_PERMISSIONS = Object.freeze({
 
 const key = (kind, id) => `${kind}:${id}`;
 
+// A registry is a document, and a document arrives from a file. A field that
+// should be a list and is null reached a `for...of` and left as a TypeError,
+// which is a stack trace where the caller was promised a refusal code.
+const assertList = (value, where) => {
+  if (!Array.isArray(value)) refuse('schema_violation', `${where} is a list`);
+  return value;
+};
+
+const assertShape = (value, where) => {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    refuse('schema_violation', `${where} is an object`);
+  }
+  return value;
+};
+
 export function createFabric() {
   const objects = new Map();
   const groups = new Map();
@@ -101,6 +116,9 @@ export function createFabric() {
     group({ id, permissions = [], objects: reach = [], includes = [] }) {
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_group', 'a group needs an id');
       if (groups.has(id)) refuse('duplicate_group', id);
+      assertList(permissions, `${id}.permissions`);
+      assertList(reach, `${id}.objects`);
+      assertList(includes, `${id}.includes`);
 
       for (const permission of permissions) {
         if (permission === '*') refuse('wildcard_grant', `${id} asks for every permission`);
@@ -137,6 +155,7 @@ export function createFabric() {
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_traveler', 'a traveler needs an id');
       if (travelers.has(id)) refuse('duplicate_traveler', id);
       if (!LAYERS.includes(layer)) refuse('unknown_layer', String(layer));
+      assertList(membership, `${id}.groups`);
 
       const allowed = LAYER_PERMISSIONS[layer];
       const permissions = new Set();
@@ -188,6 +207,8 @@ export function createFabric() {
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_schema', 'a schema needs an id');
       const name = `${id}/${version}`;
       if (schemas.has(name)) refuse('duplicate_schema', name);
+      assertList(required, `${name}.required`);
+      assertShape(fields, `${name}.fields`);
 
       for (const [field, type] of Object.entries(fields)) {
         if (!TYPES.includes(type)) refuse('unknown_type', `${name}.${field}: ${type}`);
@@ -228,6 +249,9 @@ export function createFabric() {
     // vocabulary does not allow.
     load({ document }) {
       if (!document || typeof document !== 'object') refuse('schema_violation', 'registry document');
+      assertList(document.schemas ?? [], 'the registry schemas');
+      assertList(document.objects ?? [], 'the registry objects');
+      assertList(document.groups ?? [], 'the registry groups');
       for (const shape of document.schemas ?? []) fabric.schema(shape);
       for (const object of document.objects ?? []) fabric.object(object);
       for (const group of document.groups ?? []) fabric.group(group);
