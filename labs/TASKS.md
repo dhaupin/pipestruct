@@ -349,6 +349,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] A payload JSON cannot carry (a cycle, a `BigInt`) crashed `planWrites` on a named write and reached the transport on a coalescible one. Every payload is serialized at plan time now and refused by name.
 - [x] The wire matched answers by position, so a child answering twice per event had its surplus ignored and shifted every later answer. A surplus is `worker_protocol` now. The Python child also crashed with an `AttributeError` on a `null` line; it refuses with `worker_protocol`.
 - [x] The Python port's hook runner called an async hook a "returned value" and left the coroutine open (a `RuntimeWarning` at collection). `_call_hook` closes it and names the coroutine; both runners share it.
+- [x] A table rule with `refuse: ''` passed the loader (`typeof` accepts it) and crashed the first matching event with a `TypeError`, because `decide` read the empty code as "no refusal". A code is non-empty now, refused at load.
 - [ ] Open: fan-out guidance is advice, not code. A tool call whose id names the attempt instead of the action is still the caller's bug.
 - [ ] Open: coreforge answered nothing directly (1.9.0 was a site-rig release); the agent schema adopts its `.agents/agents/*.md` shape without waiting.
 ## Queue watch (autopilot)
