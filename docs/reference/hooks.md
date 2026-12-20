@@ -72,7 +72,7 @@ runPipe({ pack, events, rendering, hooks });
 
 A pipe with no hooks is unchanged: `hooks` defaults to null, the frame does not call anything, and the receipts are identical.
 
-A mash runs its members' hooks in member order at each point, and each one answers to the same rules: a return value is `hook_rewrite`, and a throw that is not a refusal is `hook_failed`. Both name the member rather than the mash, because a mash called `mash(a+b)` sends the reader to two files.
+A mash runs its members' hooks in member order at each point, and each one answers to the same rules: a return value is `hook_rewrite`, a promise is refused for being a promise and disowned so its rejection cannot take the process down, and a throw that is not a refusal is `hook_failed`. All three name the member rather than the mash, because a mash called `mash(a+b)` sends the reader to two files. The mash calls the same `callHook` the registry and the pack runner call, so the three cannot answer one return two ways.
 
 ## What a hook cannot do
 
