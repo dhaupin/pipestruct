@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { TRACE_SCHEMA, audit, fromJSON } from '../src/trace.mjs';
+import { PipeRefusal } from '../src/refusals.mjs';
+
+// A trace file is input a caller names, and the marker is not the shape. A
+// document that carried `trace: 1` and no entries reached `audit` and threw
+// `TypeError: Cannot read properties of undefined (reading 'filter')`, which the
+// CLI reported as exit 70 - an engine bug - when the file was the bug. The same
+// document through `receipt` threw out of `actionOf` for the same reason.
+test('a trace document without an entries list is refused, not audited', () => {
+  for (const document of [
+    { schema: TRACE_SCHEMA },
+    { schema: TRACE_SCHEMA, entries: null },
+    { schema: TRACE_SCHEMA, entries: 'x' },
+    { schema: TRACE_SCHEMA, entries: { 0: { phase: 'plan' } } },
+  ]) {
+    assert.throws(
+      () => fromJSON(document),
+      (error) => error instanceof PipeRefusal && error.code === 'trace_missing' && /entries/.test(error.detail),
+    );
+    assert.throws(() => audit(document), (error) => error instanceof PipeRefusal && error.code === 'trace_missing');
+  }
+});
+
+test('a trace entry that is not an object is refused by the same door', () => {
+  for (const entry of [null, 'plan', 7, ['plan']]) {
+    assert.throws(
+      () => fromJSON({ schema: TRACE_SCHEMA, entries: [entry] }),
+      (error) => error instanceof PipeRefusal && error.code === 'trace_missing' && /entry/.test(error.detail),
+    );
+  }
+});
+
+test('the guard does not refuse a trace that can be audited', () => {
+  const trace = {
+    schema: TRACE_SCHEMA,
+    pipe: 'p',
+    tier: 'private',
+    mode: 'live',
+    budget: 1,
+    entries: [
+      { phase: 'plan', event: 'e1', key: 'k', class: 'serial', seq: 0, action: 'forward', verdict: 'HELD', reason: 'clean', attribution: { consumer: 'p' } },
+      { phase: 'settle', event: 'e1', outcome: { ok: true, rendering: 'virtual' } },
+    ],
+  };
+  assert.equal(fromJSON(trace), trace);
+  assert.equal(audit(trace).verdict, 'HELD');
+});
