@@ -27,12 +27,29 @@ export function createTrace({ pipe, tier = 'private', mode = 'live', budget = nu
   };
 }
 
+// A trace file is input a caller names, and the marker is not the shape: a
+// document that carried `trace: 1` and no entries reached `audit` and threw a
+// `TypeError` out of `.filter`, which the CLI reports as exit 70 - an engine bug
+// - when the file was the bug. `receipt` threw from `actionOf` for the same
+// reason. Everything downstream reads `entries` and the fields of each one, so
+// the door checks that much and no more.
 export function fromJSON(json) {
   if (!json || json.schema !== TRACE_SCHEMA) {
     refuse('trace_missing', `expected ${TRACE_SCHEMA}, got ${json?.schema ?? 'nothing'}`);
   }
+  if (!Array.isArray(json.entries)) {
+    refuse('trace_missing', `${TRACE_SCHEMA} carries an entries list, and this one has ${describe(json.entries)}`);
+  }
+  for (const entry of json.entries) {
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+      refuse('trace_missing', `an entry in the trace is ${describe(entry)}, and an entry is an object with a phase`);
+    }
+  }
   return json;
 }
+
+const describe = (value) =>
+  (value === null ? 'null' : value === undefined ? 'nothing' : Array.isArray(value) ? 'a list' : `a ${typeof value}`);
 
 // Audit reads a trace offline and asks whether the decisions were legal.
 // It never dials, and it never trusts the run to have been honest.

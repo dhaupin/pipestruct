@@ -8,7 +8,9 @@ Normative companion to `spec/SPEC.md` section 6. Every row carries an engine rec
 { "schema": "trace: 1", "pipe": "...", "tier": "...", "mode": "...", "budget": 100, "entries": [] }
 ```
 
-`schema` is the marker and it is checked on the way in: a document without it is refused as `trace_missing` (`src/trace.mjs:4`, `:30-34`).
+`schema` is the marker and it is checked on the way in: a document without it is refused as `trace_missing` (`src/trace.mjs:4`, `:36-48`).
+
+The marker is not the shape. A document that carries `trace: 1` and no `entries` list, or an `entries` list whose members are not objects, is refused as `trace_missing` too, naming the field (`src/trace.mjs:40-47`). Every reader of a trace - `audit`, `replay`, `receipt` - walks `entries`, so a document that cannot be walked is not a trace, and the caller named the file. It used to reach `audit` as a `TypeError` out of `.filter` and the CLI reported exit 70, an engine bug, when the file was the bug.
 
 The marker exists because **a replay that disagrees with its record is the failure mode worth naming.** A trace without a version cannot be told apart from a trace of a different shape, and the reader would then be comparing two different questions and calling it a bug.
 
