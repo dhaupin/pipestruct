@@ -4,7 +4,7 @@ The harness owns the order of operations: plan the trace entry, apply the
 pack's decision, then settle. The trace is therefore never behind the effect.
 """
 
-from .contract import ACTION, OP_CLASS, VERDICT, decision, is_action, is_verdict, receipt
+from .contract import ACTION, OP_CLASS, VERDICT, assert_decision, decision, is_action, is_verdict, receipt
 from .levers import coalesce, create_budget, defer_event, squash
 from .refusals import refuse
 from .trace import create_trace
@@ -56,10 +56,7 @@ def run_pipe(pack, events, rendering, budget=None, tier="private", at=0, trace=N
         event = normalize(raw)
         decided = pack["decide"]({"event": event, "state": state, "budget": budget, "at": clock})
         # The one boundary every decider crosses, in process or in a sandbox.
-        if not is_verdict(decided.get("verdict")):
-            refuse("unknown_verdict", str(decided.get("verdict")))
-        if not is_action(decided.get("action")):
-            refuse("unknown_action", str(decided.get("action")))
+        assert_decision(decided)
 
         t["plan"]({
             "event": event["id"],

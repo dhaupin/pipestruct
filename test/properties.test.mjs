@@ -127,7 +127,7 @@ test('the squash refuses to merge what cannot be merged', () => {
 test('a pipe that cannot name its reason cannot decide', () => {
   assert.throws(
     () => decision({ verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: '' }),
-    (error) => error instanceof PipeRefusal && error.code === 'bad_event',
+    (error) => error instanceof PipeRefusal && error.code === 'bad_decision',
   );
 });
 

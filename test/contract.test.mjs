@@ -8,6 +8,7 @@ import {
   OP_CLASSES,
   VERDICT,
   VERDICTS,
+  assertDecision,
   decision,
   isNonVerdict,
   isVerdict,
@@ -44,7 +45,7 @@ test('a decision outside the vocabulary is a refusal, not a finding', () => {
   );
   assert.throws(
     () => decision({ verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: '' }),
-    (error) => error instanceof PipeRefusal && error.code === 'bad_event',
+    (error) => error instanceof PipeRefusal && error.code === 'bad_decision',
   );
 });
 
@@ -81,5 +82,31 @@ test('a registered refusal keeps its code', () => {
   assert.throws(
     () => refuse('unarmed_rendering', 'forge'),
     (error) => error.code === 'unarmed_rendering' && /pipestruct_unarmed_rendering: forge/.test(error.message),
+  );
+});
+
+// decision() refuses these, so a decider that hands back a raw object must be
+// refused too. The harness checked the verdict and the action and stopped
+// there, which let a receipt carry no reason at all, or a reason that is not a
+// string, while the run reported success.
+test('a raw decision crosses the same door as decision()', () => {
+  for (const decided of [
+    { verdict: VERDICT.HELD, action: ACTION.FORWARD },
+    { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: '' },
+    { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: { $ne: null } },
+    { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'x', key: 7 },
+    { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'x', extra: { mergeMode: 'squashh' } },
+    { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'x', extra: { mergeMode: 'COALESCE' } },
+  ]) {
+    assert.throws(() => assertDecision(decided), (error) => error instanceof PipeRefusal && error.code === 'bad_decision',
+      `expected a refusal for ${JSON.stringify(decided)}`);
+  }
+});
+
+test('a merge mode is one of the two the frame has, and decision() says so too', () => {
+  assert.equal(assertDecision({ verdict: VERDICT.HELD, action: ACTION.MERGE, reason: 'r', extra: { mergeMode: 'squash' } }).reason, 'r');
+  assert.throws(
+    () => decision({ verdict: VERDICT.HELD, action: ACTION.MERGE, reason: 'r', extra: { mergeMode: 'append' } }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_decision',
   );
 });

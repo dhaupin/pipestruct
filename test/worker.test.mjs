@@ -114,6 +114,21 @@ export default {
   );
 });
 
+test('a sandboxed decision with no named reason is refused too, not just a bad verdict', () => {
+  const packDir = makePack('pipe-mute', `
+export default {
+  id: 'pipe-mute',
+  decide() { return { verdict: 'HELD', action: 'forward' }; },
+};
+`);
+
+  assert.throws(
+    () => runWorker({ packDir, events: [event()], rendering: rendering(), budget: createBudget(10) }),
+    (error) => error.code === 'worker_protocol' && /named reason/.test(error.detail),
+    'the boundary checked the verdict and the action and let the reason through',
+  );
+});
+
 test('a pack that hangs is killed and named, rather than hanging the frame', () => {
   const packDir = makePack('pipe-hangs', `
 export default {
