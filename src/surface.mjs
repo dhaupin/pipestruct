@@ -243,7 +243,13 @@ export function assertSurface(entryPath, { name = null } = {}) {
 // caller owns that message, and it has the manifest in hand.
 export function confineEntry(dir, entry) {
   const base = resolve(dir);
-  const target = resolve(base, entry ?? 'index.js');
+  // SPEC v1 makes the entry required, and the lint already refuses a manifest
+  // without one. A default here would be a second opinion: a pack the lint
+  // rejects would still run, under a name it never chose.
+  if (typeof entry !== 'string' || entry.length === 0) {
+    refuse('missing_entry', `${basename(base)}: pack.json names no entry`);
+  }
+  const target = resolve(base, entry);
   if (!target.startsWith(`${base}${sep}`)) {
     refuse('bad_manifest', `entry ${entry} is outside ${basename(base)}`);
   }

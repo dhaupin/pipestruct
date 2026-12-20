@@ -42,7 +42,7 @@ Every pack directory holds a `pack.json` that satisfies SPEC v1.
 }
 ```
 
-The name must be kebab case and must match the directory. The entry must exist. Two packs may not claim one id. `pipestruct lint <tree>` enforces all four rules, walks a tiered tree, and exits non-zero on any refusal.
+The name must be kebab case and must match the directory. The entry must exist and must be a string: there is no `index.js` default, because a default is a second opinion about a manifest the lint already refuses. Two packs may not claim one id. `pipestruct lint <tree>` enforces all four rules, walks a tiered tree, and exits non-zero on any refusal, and the loader and the sandboxed runner refuse the same manifest rather than reading it more generously.
 
 ## The pack module
 
