@@ -103,3 +103,20 @@ test('a subjects function sees the call, so a per-repo row is possible', async (
   assert.equal(seen.length, 2);
   assert.equal(budgets.peek({ kind: 'address', value: '203.0.113.7' }).spent, 2);
 });
+
+// The unpublish rule was written `/^\/([^/]+)\/-\rev\/([^/]+)$/`, and `\r` in a
+// regex is a carriage return, so the pattern named a path that cannot exist and
+// the rule never fired: an unpublish fell to "unrecognised write", lost its
+// immutable key, and a second unpublish of the same revision was allowed.
+test('an unpublish names one revision, and the plan refuses it twice', () => {
+  const unpublish = (id, version) => ({ id, method: 'DELETE', path: `/left-pad/-/rev/${version}` });
+  const first = registry.classify(unpublish('u1', '1.0.0'));
+  assert.equal(first.class, OP_CLASS.SERIAL);
+  assert.equal(first.immutableKey, 'npm-unpublish:left-pad@1.0.0');
+  assert.equal(first.why, 'an unpublish names one revision, and a second attempt names nothing');
+  assert.throws(
+    () => planWrites([unpublish('u1', '1.0.0'), unpublish('u2', '1.0.0')], { classifier: registry }),
+    code('bad_event'),
+  );
+  assert.equal(planWrites([unpublish('u3', '1.0.0'), unpublish('u4', '1.0.1')], { classifier: registry }).calls.length, 2);
+});
