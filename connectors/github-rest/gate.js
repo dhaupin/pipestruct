@@ -39,6 +39,7 @@ export function planWrites(operations, { intervalMs = 1000, classifier = githubR
       why: classified.why,
       op: { method: String(operation.method).toUpperCase(), path: operation.path },
       payload: operation.payload ?? null,
+      payloadJson: serialize(operation.payload, operation.id),
       weight: classified.weight ?? 1,
       weighed: classified.weighed === true,
       abort: classified.abort ?? false,
@@ -114,7 +115,7 @@ export function planWrites(operations, { intervalMs = 1000, classifier = githubR
     if (event.class !== OP_CLASS.SERIAL) continue;
     if (event.key !== null) {
       const previous = named.get(event.key);
-      if (previous && samePayload(previous.payload, event.payload)) {
+      if (previous && samePayload(previous, event)) {
         duplicates.push(event.id);
         continue;
       }
@@ -138,8 +139,21 @@ export function planWrites(operations, { intervalMs = 1000, classifier = githubR
   return { calls, reads, superseded: [...superseded, ...duplicates], cancellations };
 }
 
+// A plan is a JSON wire: a payload is what the transport will send, and two
+// writes are the same write only when their payloads serialize the same. A
+// payload JSON cannot carry - a cycle, a BigInt - is refused here, naming the
+// operation, rather than throwing out of `JSON.stringify` with no operation
+// attached to the error.
+function serialize(payload, id) {
+  try {
+    return JSON.stringify(payload ?? null);
+  } catch {
+    return refuse('bad_event', `${id} carries a payload that cannot be serialized, so the gate can neither send it nor tell it from another write`);
+  }
+}
+
 function samePayload(a, b) {
-  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  return a.payloadJson === b.payloadJson;
 }
 
 function call({ id, event, from, at, key = event.key, weight = event.weight ?? 1 }) {

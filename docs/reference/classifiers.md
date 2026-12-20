@@ -77,6 +77,12 @@ write with an identical payload is dropped as a duplicate; a repeated named
 write with a different payload is not, because that is a client bug and the
 provider should say so out loud.
 
+A plan is a JSON wire, so every payload is serialized when the plan is built.
+A payload JSON cannot carry - a cycle, a `BigInt` - is `bad_event` naming the
+operation, at plan time, because a transport would otherwise throw later with
+no operation attached to the error. That check runs for every class, not only
+for the named writes whose duplicates are compared.
+
 `sendPlan()` turns a throttle into a deferral carrying the provider's own
 number, with a maximum age that always outlives the wait it was given.
 
