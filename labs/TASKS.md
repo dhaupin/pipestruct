@@ -347,6 +347,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] A worker line that parsed to `null`/a number/an array crashed the parent with a TypeError instead of `worker_protocol`. Any foreign executable may speak the wire, so a stray `console.log(null)` was enough. Non-object lines are refused by name now.
 - [x] `retry-after` in its HTTP-date form was read as "no throttle". The reader honours the date now (month-named only, past date = 1s), because the standard allows both forms and a forge that sends one meant it.
 - [x] A payload JSON cannot carry (a cycle, a `BigInt`) crashed `planWrites` on a named write and reached the transport on a coalescible one. Every payload is serialized at plan time now and refused by name.
+- [x] The wire matched answers by position, so a child answering twice per event had its surplus ignored and shifted every later answer. A surplus is `worker_protocol` now. The Python child also crashed with an `AttributeError` on a `null` line; it refuses with `worker_protocol`.
 - [ ] Open: fan-out guidance is advice, not code. A tool call whose id names the attempt instead of the action is still the caller's bug.
 - [ ] Open: coreforge answered nothing directly (1.9.0 was a site-rig release); the agent schema adopts its `.agents/agents/*.md` shape without waiting.
 ## Queue watch (autopilot)
