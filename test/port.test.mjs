@@ -404,3 +404,50 @@ print(json.dumps(out))
   assert.deepEqual(JSON.parse(result.stdout), here);
   assert.deepEqual(here, ['bad_event', 'bad_event', 'bad_event', 'bad_event', 'bad_event', 'bad_event', 'accepted', 'accepted']);
 });
+
+// A rendering is a door a payload crosses in both engines, and the port kept
+// two rules the engine had already fixed: it called `json.dumps` bare, so a
+// cycle left a `ValueError` where the engine refuses `bad_event`, and it
+// counted the `\uXXXX` form of a non-ASCII payload, so one event list recorded
+// two sizes for the same bytes.
+test('the port and this engine count the same bytes, and refuse the same payloads', () => {
+  const script = `
+import json
+from pipestruct.renderings import create_renderings
+from pipestruct.refusals import Refusal
+
+circular = {"self": None}
+circular["self"] = circular
+send = create_renderings()["virtual"]["send"]
+out = []
+for event in [{"id": "a", "payload": {"a": 1}}, {"id": "b", "payload": {"title": "\u00e9"}}, {"id": "c"}]:
+    out.append(["sent", send(event)["bytes"]])
+for event in [{"id": "loop", "payload": circular}]:
+    try:
+        send(event)
+        out.append(["accepted"])
+    except Refusal as error:
+        out.append([error.code])
+print(json.dumps(out))
+`;
+  const result = spawnSync('python3', ['-c', script], { cwd: portDir, encoding: 'utf8' });
+  assert.equal(result.error, undefined, 'python3 is not on PATH');
+  assert.equal(result.status, 0, result.stderr);
+
+  const circular = { self: null };
+  circular.self = circular;
+  const send = resolveRendering(createRenderings(), 'virtual', {}).send;
+  const here = [];
+  for (const event of [{ id: 'a', payload: { a: 1 } }, { id: 'b', payload: { title: 'é' } }, { id: 'c' }]) {
+    here.push(['sent', send(event).bytes]);
+  }
+  try {
+    send({ id: 'loop', payload: circular });
+    here.push(['accepted']);
+  } catch (error) {
+    here.push([error.code]);
+  }
+
+  assert.deepEqual(JSON.parse(result.stdout), here);
+  assert.deepEqual(here, [['sent', 7], ['sent', 14], ['sent', 0], ['bad_event']]);
+});
