@@ -46,7 +46,13 @@ The engine refuses any provider that could lose a write:
   the key, because `coalescible` without a key is a wish;
 - a rule may only classify a write method;
 - a stateful regular expression is refused, because a rule that answers
-  differently on the second call is not a rule.
+  differently on the second call is not a rule;
+- a pattern that matches a control character is refused, because a path cannot
+  carry a tab, a newline, a carriage return or a NUL, so such a rule would never
+  fire. This is not hypothetical: the npm unpublish rule was written
+  `/^\/([^/]+)\/-\rev\/([^/]+)$/`, where `\r` is a carriage return rather than
+  `\/` and `rev`, so it compiled, never matched, and an unpublish fell to the
+  default with no `immutableKey` - two unpublishes of one revision were allowed.
 
 ## Two providers, deliberately unlike each other
 

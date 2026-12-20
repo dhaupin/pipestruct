@@ -84,6 +84,42 @@ function immutableOf(rule, match, query, operation) {
   return key;
 }
 
+// A path cannot carry a tab, a newline, a carriage return, a form feed, a
+// vertical tab or a NUL, so a pattern that matches one matches nothing at all.
+// A rule that can never fire is not a rule: it compiled, it never applied, and
+// the write it named fell to the default with none of its policy. `\/` and `\-`
+// are the escapes a path pattern wants; `\r` is a carriage return.
+const CONTROL_ESCAPES = new Set(['r', 'n', 't', 'f', 'v', '0']);
+const CONTROL_CODES = new Set([0x7f]);
+
+function assertPrintablePattern(where, pattern) {
+  const source = pattern.source;
+  const control = (escape) => refuse('bad_manifest', `${where} matches a control character (${escape}) in a path, which a path cannot carry, so the rule would never fire`);
+  const hex = (text) => (/^[0-9a-fA-F]+$/.test(text) ? parseInt(text, 16) : null);
+  const isControl = (code) => code !== null && (code < 0x20 || CONTROL_CODES.has(code));
+
+  for (let i = 0; i < source.length; i += 1) {
+    const char = source[i];
+    if (char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f) control(`U+${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
+    if (char !== '\\') continue;
+    const next = source[i + 1];
+    if (next === '\\') {
+      i += 1;
+      continue;
+    }
+    if (CONTROL_ESCAPES.has(next)) control(`\\${next}`);
+    if (next === 'x') {
+      const code = hex(source.slice(i + 2, i + 4));
+      if (isControl(code)) control(source.slice(i, i + 4));
+    } else if (next === 'u') {
+      const braced = source[i + 2] === '{';
+      const end = braced ? source.indexOf('}', i) : i + 6;
+      const text = braced ? source.slice(i + 3, end) : source.slice(i + 2, i + 6);
+      if (isControl(hex(text))) control(source.slice(i, braced ? end + 1 : i + 6));
+    }
+  }
+}
+
 function compileRule(id, rule, index) {
   const where = `${id} rule ${index}`;
   if (!rule || typeof rule !== 'object') refuse('bad_manifest', `${where} is not a rule`);
@@ -100,6 +136,7 @@ function compileRule(id, rule, index) {
   if (rule.pattern.global || rule.pattern.sticky) {
     refuse('bad_manifest', `${where} uses a stateful regex, so it would answer differently on the second call`);
   }
+  assertPrintablePattern(where, rule.pattern);
   if (!OP_CLASSES.includes(rule.class)) refuse('bad_manifest', `${where} has class ${rule.class}`);
   if (typeof rule.why !== 'string' || rule.why.length === 0) refuse('bad_manifest', `${where} does not say why`);
 
