@@ -112,6 +112,10 @@ export const githubRest = createClassifier({
   subject: { kind: 'token', why: 'npm counts per token' }, /* ... */ }
 ```
 
+A merge spends from one row or it is not a merge: a coalesce or a squash whose members name different subject kinds is refused (`bad_event`), because one call cannot charge two budgets. A member that names no subject spends from the default `token` row, so it agrees with a token member rather than disagreeing with it.
+
+A throttle header is capped at an hour before it becomes a deferral, and `retryAfterAsked` carries the number the forge sent when it was larger. A proxy can put any number in `x-ratelimit-reset`, and a queue parked for as long as a header says is a queue that never runs.
+
 `sendPlan(plan, transport, { budgets, subjects })` then takes a value per kind - `{ token, account, address }` - or a function that is handed the call. A single `subject` is still allowed, but only when every call in the plan shares that kind; one value answering for two rows is the engine guessing, so it refuses and says which two kinds it saw.
 
 A provider may also read a *value* off the route when the route carries it:
