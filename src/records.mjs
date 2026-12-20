@@ -100,6 +100,13 @@ const SEVERITY = Object.freeze(['drop', 'defer', 'degrade', 'merge', 'forward'])
 
 export function actionOf(trace) {
   const actions = new Set(trace.entries.filter((entry) => entry.phase === 'plan').map((entry) => entry.action));
+  // A forward that settled as a deferral never made the call: pacing or the
+  // budget said no. The plan names the decision and the settle names the
+  // outcome, and a receipt is a claim about what happened, so a run whose only
+  // forwards deferred is a deferral however the plans read.
+  for (const entry of trace.entries) {
+    if (entry.phase === 'settle' && entry.outcome?.deferred === true) actions.add('defer');
+  }
   return SEVERITY.find((action) => actions.has(action)) ?? 'forward';
 }
 
