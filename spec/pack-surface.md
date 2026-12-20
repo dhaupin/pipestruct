@@ -13,7 +13,7 @@ Two modules, by relative path or by package subpath:
 | `pipestruct/contract` | the verdict and action vocabulary, `decision`, `receipt` |
 | `pipestruct/refusals` | the refusal vocabulary, `refuse` |
 
-A pack in this repository may also reach them by path (`../../../src/contract.mjs`), because a pack that ships with the frame is not installed from a registry.
+A pack in this repository may also reach them by path (`../../../src/contract.mjs`), because a pack that ships with the frame is not installed from a registry. The path is resolved and compared to the engine's own two files (`src/surface.mjs`, the `VOCABULARY` set), so "by path" means those files and not any file with the name: the rule used to match the basename, and a pack shipped beside another pack could import its neighbour's `contract.mjs` - a module that decides - with the scan reporting a clean tree.
 
 Nothing else. Specifically refused:
 

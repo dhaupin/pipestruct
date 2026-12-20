@@ -1,5 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { refuse } from './refusals.mjs';
 
 // A pack decides. It does not act, dial, read the host, or carry its own
@@ -15,7 +17,15 @@ import { refuse } from './refusals.mjs';
 // computes. A pack that assembles a specifier at runtime is refused outright
 // for exactly that reason, and a pack you do not trust belongs out of process
 // behind the worker wire, where the boundary is a process rather than a rule.
-export const PACK_MAY_IMPORT = Object.freeze(['contract.mjs', 'refusals.mjs']);
+// The vocabulary is two files, and they are these two files. The list used to be
+// two basenames, which meant any file called `contract.mjs` anywhere on disk was
+// "the decision vocabulary" and was not read: a pack shipped beside another pack
+// could import its neighbour's module, the one that decides, and the scan
+// reported a clean tree. A path is the thing that names a module.
+const VOCABULARY = Object.freeze(new Set([
+  realpathSync(fileURLToPath(new URL('./contract.mjs', import.meta.url))),
+  realpathSync(fileURLToPath(new URL('./refusals.mjs', import.meta.url))),
+]));
 
 // The same two modules by the names a published pack uses. The package's root
 // entry is the frame (renderings, fabric, trace, worker, ledger), so importing
@@ -137,7 +147,7 @@ function classify(spec, file, packDir) {
       }
       return { follow: target };
     }
-    if (PACK_MAY_IMPORT.includes(basename(target))) return {};
+    if (existsSync(target) && VOCABULARY.has(realpathSync(target))) return {};
     return {
       code: 'layer_capability',
       detail: `imports ${relative(process.cwd(), target)}, which is not the decision vocabulary`,
