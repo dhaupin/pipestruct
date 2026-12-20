@@ -11,6 +11,8 @@ record of what happened: a hook returns nothing, and a return value is refused
 as `hook_rewrite` rather than ignored.
 """
 
+import inspect
+
 from .refusals import Refusal, refuse
 
 HOOK = {
@@ -48,6 +50,30 @@ def assert_hook(value):
     return value
 
 
+def _call_hook(fn, label, context):
+    """Call one hook, and hold the two rules that make a hook a hook.
+
+    A hook is synchronous: the frame has no place to await one, so an async hook
+    is not a slower hook, it is one whose work happens after the run that called
+    it. The coroutine is closed so its body cannot run later and its "never
+    awaited" warning cannot surface as noise, and the refusal names the real
+    mistake rather than calling a coroutine a return value.
+    """
+    try:
+        result = fn(context)
+    except Refusal:
+        raise
+    except Exception as error:  # noqa: BLE001 - any other failure is hook_failed
+        refuse("hook_failed", "%s: %s" % (label, error))
+    if inspect.iscoroutine(result) or inspect.isawaitable(result):
+        if inspect.iscoroutine(result):
+            result.close()
+        refuse("hook_rewrite", "%s returned a coroutine, and a hook is synchronous" % label)
+    if result is not None:
+        refuse("hook_rewrite", "%s returned a value" % label)
+    return True
+
+
 def create_hooks():
     registered = {point: [] for point in HOOKS}
 
@@ -76,14 +102,7 @@ def create_hooks():
     def run(point, context):
         assert_hook(point)
         for hook in registered[point]:
-            try:
-                result = hook["fn"](context)
-            except Refusal:
-                raise
-            except Exception as error:  # noqa: BLE001 - any other failure is hook_failed
-                refuse("hook_failed", "%s at %s: %s" % (hook["id"], point, error))
-            if result is not None:
-                refuse("hook_rewrite", "%s at %s returned a value" % (hook["id"], point))
+            _call_hook(hook["fn"], "%s at %s" % (hook["id"], point), context)
         return True
 
     def listing():
@@ -127,12 +146,4 @@ def run_pack_hooks(pack, point, context):
     fn = declared.get(point)
     if not fn:
         return True
-    try:
-        result = fn(context)
-    except Refusal:
-        raise
-    except Exception as error:  # noqa: BLE001 - any other failure is hook_failed
-        refuse("hook_failed", "%s at %s: %s" % (pack["id"], point, error))
-    if result is not None:
-        refuse("hook_rewrite", "%s at %s returned a value" % (pack["id"], point))
-    return True
+    return _call_hook(fn, "%s at %s" % (pack["id"], point), context)
