@@ -253,12 +253,25 @@ function normalize(raw) {
   if (!Object.values(OP_CLASS).includes(raw.class)) {
     refuse('bad_event', `${raw.id} has unknown class ${raw.class}`);
   }
+  // A key is a merge group, so it is a non-empty string or nothing, and the
+  // check is here because `??` does not mean "or": an empty string is not
+  // nullish, so every write that named `key: ""` landed in one merge group and
+  // two unrelated writes folded into one forward. A number, an object or a
+  // boolean is the same mistake with a worse symptom, since it reaches the
+  // receipt and the srv frame as whatever it is. The same rule `assertDecision`
+  // applies to a decision key, at the door the event comes in by.
+  const key = raw.key ?? null;
+  if (key !== null && (typeof key !== 'string' || key.length === 0)) {
+    const shown = typeof key === 'string' ? JSON.stringify(key) : `a ${typeof key}`;
+    refuse('bad_event', `${raw.id} has key ${shown}, and a key is a non-empty string or nothing`);
+  }
+
   // Frozen before any extension code sees it: a hook that rewrites the event
   // after the decision would be rewriting the receipt's key and the effect's
   // destination, and it would be doing it without returning anything.
   return deepFreeze({
     id: raw.id,
-    key: raw.key ?? null,
+    key,
     class: raw.class,
     op: raw.op ?? null,
     seq: Number.isInteger(raw.seq) ? raw.seq : 0,
