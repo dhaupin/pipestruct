@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -185,4 +185,71 @@ test('a failed write leaves no temp file and no torn ledger', () => {
   assert.equal(readFileSync(path, 'utf8').trim(), '{"schemaVersion":1,"spent":4}');
   const dir = join(path, '..');
   assert.deepEqual(readdirSync(dir).filter((name) => name.includes('.tmp')), [], 'a failed write cleans up after itself');
+});
+
+// The quota is the thing the operator armed to stay under a rate limit, and a
+// matrix of jobs is how it gets spent: every job starts, every job reads zero,
+// every job writes one, and the wire sees the whole matrix. The count has to be
+// read and written as one transaction or the budget is advice.
+//
+// The children wait on stdin for a start line, so every one of them has built
+// its budget - and read the count it will spend against - before any of them
+// spends. Without the barrier the children serialize by startup jitter and the
+// test proves nothing.
+test('runs that share one ledger cannot spend the quota twice', async () => {
+  const path = scratch();
+  writeFileSync(path, `${JSON.stringify({ schemaVersion: 1, spent: 0 })}\n`);
+  const script = `
+    import { createFileLedger, createLedgerBudget } from ${JSON.stringify(join(root, 'src', 'ledger.mjs'))};
+    const budget = createLedgerBudget({ limit: 1, ledger: createFileLedger(${JSON.stringify(path)}) });
+    process.stdout.write('ready\\n');
+    await new Promise((resolve) => process.stdin.once('data', resolve));
+    process.stdout.write(budget.spend(1) ? 'spent' : 'refused');
+  `;
+
+  const run = () => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['--input-type=module', '-e', script], { cwd: root });
+    let out = '';
+    child.stdout.on('data', (chunk) => {
+      out += chunk;
+      if (out.includes('ready\n') && !child.started) {
+        child.started = true;
+        ready.push(child);
+      }
+    });
+    child.on('error', reject);
+    child.on('close', () => resolve(out.replace('ready\n', '')));
+  });
+
+  const ready = [];
+  const runs = Array.from({ length: 6 }, run);
+  while (ready.length < 6) await new Promise((resolve) => setTimeout(resolve, 5));
+  for (const child of ready) child.stdin.end('go\n');
+
+  const outcomes = await Promise.all(runs);
+  assert.equal(outcomes.filter((out) => out === 'spent').length, 1, `exactly one run spends a quota of one: ${outcomes.join(',')}`);
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).spent, 1, 'the count is the number of calls that happened');
+  assert.equal(existsSync(`${path}.lock`), false, 'the lock does not outlive the spend');
+});
+
+test('a lock held by a run that died is broken rather than bricking the ledger', () => {
+  const path = scratch();
+  writeFileSync(path, `${JSON.stringify({ schemaVersion: 1, spent: 0 })}\n`);
+  writeFileSync(`${path}.lock`, '999999');
+  const stale = new Date(Date.now() - 60_000);
+  utimesSync(`${path}.lock`, stale, stale);
+
+  const budget = createLedgerBudget({ limit: 1, ledger: createFileLedger(path, { waitMs: 50, staleMs: 1_000 }) });
+  assert.equal(budget.spend(1), true);
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).spent, 1);
+});
+
+test('a lock that outlasts the wait refuses instead of spending against a count nobody read', () => {
+  const path = scratch();
+  writeFileSync(path, `${JSON.stringify({ schemaVersion: 1, spent: 0 })}\n`);
+  writeFileSync(`${path}.lock`, '999999');
+
+  const budget = createLedgerBudget({ limit: 1, ledger: createFileLedger(path, { waitMs: 20, staleMs: 60_000 }) });
+  assert.throws(() => budget.spend(1), code('ledger_busy'));
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).spent, 0, 'nothing was counted');
 });
