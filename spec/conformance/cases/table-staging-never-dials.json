@@ -8,12 +8,36 @@
     "pack": {
       "id": "table-forwards",
       "rules": [
-        { "when": { "class": "read" }, "then": { "verdict": "HELD", "action": "forward", "reason": "a plain read" } }
-      ]
+        {
+          "when": {
+            "class": "read"
+          },
+          "then": {
+            "verdict": "HELD",
+            "action": "forward",
+            "reason": "a plain read"
+          }
+        }
+      ],
+      "fallback": {
+        "verdict": "HELD",
+        "action": "forward",
+        "reason": "no rule for this event"
+      }
     }
   },
   "events": [
-    { "id": "e1", "key": "a", "class": "read", "seq": 0, "payload": { "v": 1 } }
+    {
+      "id": "e1",
+      "key": "a",
+      "class": "read",
+      "seq": 0,
+      "payload": {
+        "v": 1
+      }
+    }
   ],
-  "expect": { "refuses": "staging_dials" }
+  "expect": {
+    "refuses": "staging_dials"
+  }
 }

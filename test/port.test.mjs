@@ -60,6 +60,7 @@ test('the Python port passes every table case and skips only the module packs', 
 test('the port and this engine produce the same receipts, field for field', () => {
   const spec = {
     id: 'parity-demo',
+    fallback: { verdict: 'HELD', action: 'forward', reason: 'no rule for this event' },
     rules: [
       { when: { class: 'coalescible' }, then: { verdict: 'HELD', action: 'merge', reason: 'writes merge' } },
       { when: { class: 'serial' }, then: { verdict: 'BOUNDED', action: 'forward', reason: 'serial is paced' } },

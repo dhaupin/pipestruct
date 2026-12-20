@@ -1,0 +1,37 @@
+{
+  "id": "table-without-a-fallback-is-refused",
+  "spec": "SPEC v1 section 9, a table that does not say what happens to an event no rule matches is refused as bad_manifest rather than defaulting to forward",
+  "given": {
+    "tier": "private",
+    "budget": 10,
+    "pack": {
+      "id": "table-no-fallback",
+      "rules": [
+        {
+          "when": {
+            "class": "read"
+          },
+          "then": {
+            "verdict": "HELD",
+            "action": "forward",
+            "reason": "a read is forwarded"
+          }
+        }
+      ]
+    }
+  },
+  "events": [
+    {
+      "id": "e1",
+      "key": "a",
+      "class": "serial",
+      "seq": 0,
+      "payload": {
+        "v": 1
+      }
+    }
+  ],
+  "expect": {
+    "refuses": "bad_manifest"
+  }
+}

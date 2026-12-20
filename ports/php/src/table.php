@@ -8,8 +8,6 @@ namespace Pipestruct;
 
 final class Table
 {
-    const FALLBACK = array('verdict' => 'HELD', 'action' => 'forward', 'reason' => 'no rule matched');
-
     public static function packFromTable(array $spec)
     {
         $ident = isset($spec['id']) ? $spec['id'] : null;
@@ -20,6 +18,11 @@ final class Table
         if (!is_array($rules)) {
             Refusals::refuse('bad_manifest', $ident . ': rules must be an array');
         }
+        $fallback = isset($spec['fallback']) ? $spec['fallback'] : null;
+        if (!is_array($fallback)) {
+            Refusals::refuse('bad_manifest', $ident . ': a table must carry a fallback for the events no rule matches');
+        }
+        self::assertAnswer($ident . ': fallback', $fallback);
 
         foreach (array_values($rules) as $index => $rule) {
             if (!is_array($rule)) {
@@ -37,16 +40,11 @@ final class Table
                 Refusals::refuse('bad_manifest', $ident . ': rule ' . $index . ' refuse must be a code');
             }
             if ($hasThen) {
-                foreach (array('verdict', 'action', 'reason') as $field) {
-                    $value = is_array($rule['then']) && isset($rule['then'][$field]) ? $rule['then'][$field] : null;
-                    if (!is_string($value) || $value === '') {
-                        Refusals::refuse('bad_manifest', $ident . ': rule ' . $index . ' then.' . $field . ' must be a non-empty string');
-                    }
-                }
+                self::assertAnswer($ident . ': rule ' . $index . ' then', $rule['then']);
             }
         }
 
-        $decide = function (array $context) use ($rules) {
+        $decide = function (array $context) use ($rules, $fallback) {
             $event = $context['event'];
             foreach ($rules as $rule) {
                 if (!self::matches($rule['when'], $event)) {
@@ -65,7 +63,13 @@ final class Table
                     isset($then['extra']) ? $then['extra'] : null
                 );
             }
-            return Contract::decision(self::FALLBACK['verdict'], self::FALLBACK['action'], self::FALLBACK['reason']);
+            return Contract::decision(
+                $fallback['verdict'],
+                $fallback['action'],
+                $fallback['reason'],
+                isset($fallback['key']) ? $fallback['key'] : null,
+                isset($fallback['extra']) ? $fallback['extra'] : null
+            );
         };
 
         return array(
@@ -77,6 +81,16 @@ final class Table
             },
             'decide' => $decide,
         );
+    }
+
+    private static function assertAnswer($label, $answer)
+    {
+        foreach (array('verdict', 'action', 'reason') as $field) {
+            $value = is_array($answer) && isset($answer[$field]) ? $answer[$field] : null;
+            if (!is_string($value) || $value === '') {
+                Refusals::refuse('bad_manifest', $label . '.' . $field . ' must be a non-empty string');
+            }
+        }
     }
 
     private static function matches(array $when, array $event)

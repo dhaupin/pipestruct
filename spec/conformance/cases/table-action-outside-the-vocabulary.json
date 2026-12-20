@@ -7,12 +7,36 @@
     "pack": {
       "id": "table-bad-action",
       "rules": [
-        { "when": { "class": "read" }, "then": { "verdict": "HELD", "action": "retry", "reason": "the frame does not retry" } }
-      ]
+        {
+          "when": {
+            "class": "read"
+          },
+          "then": {
+            "verdict": "HELD",
+            "action": "retry",
+            "reason": "the frame does not retry"
+          }
+        }
+      ],
+      "fallback": {
+        "verdict": "HELD",
+        "action": "forward",
+        "reason": "no rule for this event"
+      }
     }
   },
   "events": [
-    { "id": "e1", "key": "a", "class": "read", "seq": 0, "payload": { "v": 1 } }
+    {
+      "id": "e1",
+      "key": "a",
+      "class": "read",
+      "seq": 0,
+      "payload": {
+        "v": 1
+      }
+    }
   ],
-  "expect": { "refuses": "unknown_action" }
+  "expect": {
+    "refuses": "unknown_action"
+  }
 }

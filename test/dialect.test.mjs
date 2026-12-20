@@ -43,6 +43,7 @@ const spec = JSON.parse(readFileSync(join(root, 'spec', 'refusals.json'), 'utf8'
 // a port that gets `at` or `attribution` wrong cannot pass by accident.
 const PARITY_PACK = {
   id: 'parity-demo',
+  fallback: { verdict: 'HELD', action: 'forward', reason: 'no rule for this event' },
   rules: [
     { when: { class: 'coalescible' }, then: { verdict: 'HELD', action: 'merge', reason: 'writes merge' } },
     { when: { class: 'serial' }, then: { verdict: 'BOUNDED', action: 'forward', reason: 'serial is paced' } },
