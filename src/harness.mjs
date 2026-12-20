@@ -1,4 +1,4 @@
-import { ACTION, OP_CLASS, VERDICT, decision, deepFreeze, isAction, isVerdict, receipt } from './contract.mjs';
+import { ACTION, OP_CLASS, VERDICT, assertDecision, decision, deepFreeze, receipt } from './contract.mjs';
 import { coalesce, createBudget, deferEvent, squash } from './levers.mjs';
 import { refuse } from './refusals.mjs';
 import { createTrace } from './trace.mjs';
@@ -101,10 +101,9 @@ export function runPipe({
     runHook(hooks, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
     const decided = decide({ event, state, budget, at: clock });
     // A decider may hand back a raw object instead of going through decision(),
-    // so the vocabulary is checked here too. This is the one boundary every
+    // so the whole shape is checked here too. This is the one boundary every
     // decider crosses: in process, in a mash, or in a sandbox.
-    if (!isVerdict(decided?.verdict)) refuse('unknown_verdict', String(decided?.verdict));
-    if (!isAction(decided?.action)) refuse('unknown_action', String(decided?.action));
+    assertDecision(decided);
     runPackHooks(pack, HOOK.AFTER_DECIDE, { pipe: pack.id, event, decided, tier });
     runHook(hooks, HOOK.AFTER_DECIDE, { pipe: pack.id, event, decided, tier });
 

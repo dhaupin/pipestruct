@@ -70,6 +70,14 @@ export default {
 
 `decide` receives the event, the instance state, the live budget and the clock. It returns a decision. It never dials, and it never sleeps. Sleeping and sending are the harness's job, which is what makes the pack testable against a fixed list of events.
 
+A decision is checked at one door, whether it was built with `decision()` or handed back as a plain object, whether the decider ran in process, inside a mash, or in a sandbox. The verdict and the action are a closed vocabulary, and three more rules ride with them:
+
+- **The reason is a string, and there is one.** The reason is the record's answer to why, so a decision without one is refused with `pipestruct_bad_decision` rather than written as a receipt with a hole in it. A missing reason used to reach the trace and be found only by an audit, after the run had reported success.
+- **The key is a string or nothing.** The key becomes the merge group and the map key that groups writes, so a number or an object there is a group nobody can name.
+- **The merge mode is `coalesce` or `squash`.** The two are not the same effect: coalesce keeps the last write per key, squash folds the group into one operation. A typo used to fall through to coalesce, so a pack that meant squash silently discarded writes.
+
+A sandboxed decider gets the same answer under the worker's own name, `pipestruct_worker_protocol`, because the frame cannot tell a pack that is wrong from a pack that is lying. A mash refuses the member that broke the rule and names the rule, rather than letting a member's decision be outranked into silence or its missing reason be filled in by the mash.
+
 ## The operation classes
 
 The class belongs to the operation, not to the pipe. A pipe that receives a class it cannot honor refuses rather than guesses.

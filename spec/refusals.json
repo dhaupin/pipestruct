@@ -23,6 +23,7 @@
     "unsafe_header_policy": "a response would cross the browser boundary with a policy that cannot hold",
     "off_origin_request": "a request would leave the host the connector was pointed at, taking its credential with it",
     "bad_spend": "a lever was asked to spend something other than a positive whole number of calls",
+    "bad_decision": "a decider returned something the contract refuses: no named reason, a key that is not a string, or a merge mode the frame does not have",
     "secret_in_payload": "a payload carries a credential shape and would reach the network or a history",
     "unscannable_payload": "a payload cannot be scanned within the depth and node bounds, so it is not passed",
     "budget_exhausted": "the budget is spent and the event cannot be forwarded",

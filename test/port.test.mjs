@@ -123,3 +123,31 @@ print(json.dumps(out))
   const codes = JSON.parse(result.stdout).map(([code]) => code);
   assert.deepEqual(codes, ['bad_spend', 'bad_spend', 'bad_spend', 'bad_spend', 'bad_spend', 'bad_spend']);
 });
+
+// The decision door is the same in both implementations, or a raw decision is
+// refused in one and recorded in the other.
+test('the port refuses a raw decision the contract does not allow, with the same codes', () => {
+  const script = `
+import json
+from pipestruct.contract import assert_decision
+from pipestruct.refusals import Refusal
+
+out = []
+for decided in [
+    {"verdict": "MAYBE", "action": "forward", "reason": "x"},
+    {"verdict": "HELD", "action": "teleport", "reason": "x"},
+    {"verdict": "HELD", "action": "forward"},
+    {"verdict": "HELD", "action": "forward", "reason": "x", "extra": {"mergeMode": "append"}},
+]:
+    try:
+        assert_decision(decided)
+        out.append("accepted")
+    except Refusal as error:
+        out.append(error.code)
+print(json.dumps(out))
+`;
+  const result = spawnSync('python3', ['-c', script], { cwd: portDir, encoding: 'utf8' });
+  assert.equal(result.error, undefined, 'python3 is not on PATH');
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), ['unknown_verdict', 'unknown_action', 'bad_decision', 'bad_decision']);
+});

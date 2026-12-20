@@ -1,4 +1,4 @@
-import { ACTION, decision } from './contract.mjs';
+import { ACTION, assertDecision, decision } from './contract.mjs';
 import { refuse } from './refusals.mjs';
 
 // Mashing is composition, and composition is where a policy silently loosens.
@@ -43,8 +43,10 @@ export function mash(packs, { id } = {}) {
 
       for (const pack of members) {
         if (pack.appliesTo && !pack.appliesTo(event)) continue;
-        const decided = pack.decide(context);
-        if (!decided || typeof decided !== 'object') refuse('bad_mash', `${pack.id} decided nothing`);
+        // A member is a pack, so its decision crosses the same door. Without
+        // this, an action the contract refuses is merely not the most
+        // restrictive, and a missing reason is laundered into `${pack.id}: `.
+        const decided = assertDecision(pack.decide(context));
         considered.push({ pack: pack.id, action: decided.action });
         if (!winner || RESTRICTIVENESS[decided.action] > RESTRICTIVENESS[winner.decided.action]) {
           winner = { pack, decided };
@@ -63,7 +65,7 @@ export function mash(packs, { id } = {}) {
 
       return decision({
         ...winner.decided,
-        reason: `${winner.pack.id}: ${winner.decided.reason ?? ''}`.trim(),
+        reason: `${winner.pack.id}: ${winner.decided.reason}`.trim(),
         key: winner.decided.key ?? event.key ?? null,
         extra: { ...(winner.decided.extra ?? {}), mash: { decidedBy: winner.pack.id, considered } },
       });

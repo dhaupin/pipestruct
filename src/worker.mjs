@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { isAction, isVerdict } from './contract.mjs';
+import { assertDecision } from './contract.mjs';
 import { PERMISSION } from './fabric.mjs';
 import { runPipe } from './harness.mjs';
 import { LAYER } from './layers.mjs';
@@ -156,10 +156,11 @@ function settle({ name, decisions, events, rendering, budget, tier, at, fabric, 
       const decided = decisions[index];
       index += 1;
       if (!decided) refuse('worker_protocol', `${name}: missing a decision`);
-      if (!isVerdict(decided.decision?.verdict) || !isAction(decided.decision?.action)) {
-        refuse('worker_protocol', `${name}: ${JSON.stringify(decided.decision).slice(0, 200)}`);
+      try {
+        return assertDecision(decided.decision);
+      } catch (error) {
+        refuse('worker_protocol', `${name}: ${error.detail ?? JSON.stringify(decided.decision).slice(0, 200)}`);
       }
-      return decided.decision;
     },
   });
 }
