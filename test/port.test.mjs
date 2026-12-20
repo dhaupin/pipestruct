@@ -354,3 +354,53 @@ for label, call in calls.items():
   assert.match(result.stdout, /registry hook_rewrite \| later at beforeDecide returned a coroutine, and a hook is synchronous/);
   assert.match(result.stdout, /pack hook_rewrite \| async-pack at afterDecide returned a coroutine, and a hook is synchronous/);
 });
+
+// The key rule is the same in both engines, or an event list that folds two
+// writes together here stands apart there. The divergence was real: the engine
+// built its merge group with `event.key ?? event.id`, so `key: ""` was a group,
+// and the port built it with `event["key"] or event["id"]`, so the same `""`
+// was no key at all. One event list, two plans, and the receipts cannot show
+// which one the caller got.
+test('the port and this engine refuse the same event keys, with the same code', () => {
+  const keys = ['', 42, {}, ['a'], 0, false, null, 'k'];
+
+  const script = `
+import json
+from pipestruct.harness import run_pipe
+from pipestruct.levers import create_budget
+from pipestruct.renderings import create_renderings, resolve_rendering
+from pipestruct.table import pack_from_table
+from pipestruct.refusals import Refusal
+
+pack = pack_from_table({"id": "p", "fallback": {"verdict": "HELD", "action": "forward", "reason": "none"}, "rules": []})
+rendering = resolve_rendering(create_renderings(), "virtual", {})
+out = []
+for key in json.loads('${JSON.stringify(keys)}'):
+    try:
+        run_pipe(pack, [{"id": "e1", "class": "serial", "key": key}], rendering, budget=create_budget(5))
+        out.append("accepted")
+    except Refusal as error:
+        out.append(error.code)
+print(json.dumps(out))
+`;
+  const result = spawnSync('python3', ['-c', script], { cwd: portDir, encoding: 'utf8' });
+  assert.equal(result.error, undefined, 'python3 is not on PATH');
+  assert.equal(result.status, 0, result.stderr);
+
+  const here = keys.map((key) => {
+    try {
+      runPipe({
+        pack: packFromTable({ id: 'p', fallback: { verdict: 'HELD', action: 'forward', reason: 'none' }, rules: [] }),
+        events: [{ id: 'e1', class: 'serial', key }],
+        rendering: resolveRendering(createRenderings(), 'virtual', {}),
+        budget: createBudget(5),
+      });
+      return 'accepted';
+    } catch (error) {
+      return error.code;
+    }
+  });
+
+  assert.deepEqual(JSON.parse(result.stdout), here);
+  assert.deepEqual(here, ['bad_event', 'bad_event', 'bad_event', 'bad_event', 'bad_event', 'bad_event', 'accepted', 'accepted']);
+});

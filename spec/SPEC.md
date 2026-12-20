@@ -101,6 +101,7 @@ Two consequences worth stating as rules:
 - **The trace entry is planned before the effect**, never assembled after the run. A record reconstructed at the end is a summary, and a summary is what you get when you could not afford a record (`src/trace.mjs:5-6`).
 - **A budget that runs out defers with a named reason and never drops silently** (`src/harness.mjs:182-194`). A port that drops under budget pressure is not conforming, whatever its receipts say.
 - **The pace is asked before the budget is spent** (`src/harness.mjs:169-180`). A call that never happens must not cost a call. An empty bucket defers with the reason `paced, no token`, and that deferral spends nothing.
+- **An event key is a non-empty string or nothing, checked at the door it arrives by** (`src/harness.mjs:263`). A key is the merge group, and `""` is not "no key": an empty string passed `??` and made one group of every write that named it, so two unrelated writes folded into one forward. A number, an object or a boolean is refused for the same reason, and the port refuses them with the same code.
 - **The frame never sleeps and never retries.** It defers, by name, and leaves retry, timeout and circuit breaking to the transport, which is the caller's code.
 
 Merges flush after the event list, in insertion order of their keys, one settle per key (`src/harness.mjs:109-127`).

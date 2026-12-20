@@ -76,6 +76,8 @@ A decision is checked at one door, whether it was built with `decision()` or han
 - **The key is a string or nothing.** The key becomes the merge group and the map key that groups writes, so a number or an object there is a group nobody can name.
 - **The merge mode is `coalesce` or `squash`.** The two are not the same effect: coalesce keeps the last write per key, squash folds the group into one operation. A typo used to fall through to coalesce, so a pack that meant squash silently discarded writes.
 
+An event's own key is held to that rule where the event arrives, in the frame's normalize step. A key is a merge group, so `""`, a number, an object or a boolean is refused as `pipestruct_bad_event` naming the event, rather than becoming a group nobody can name. The empty string is the one that bit: `event.key ?? event.id` does not treat `""` as absent, so every write that named one folded into a single merge group and the earlier payload was gone with both receipts saying `merge`. The Python port read the same field as `event["key"] or event["id"]`, which does treat it as absent, so the two engines planned different runs from one event list.
+
 A sandboxed decider gets the same answer under the worker's own name, `pipestruct_worker_protocol`, because the frame cannot tell a pack that is wrong from a pack that is lying. A mash refuses the member that broke the rule and names the rule, rather than letting a member's decision be outranked into silence or its missing reason be filled in by the mash.
 
 ## The operation classes

@@ -31,10 +31,14 @@ def normalize(raw):
         refuse("bad_event", "%s has no class" % ident)
     if klass not in OP_CLASS.values():
         refuse("bad_event", "%s has unknown class %s" % (ident, klass))
+    key = raw.get("key")
+    if key is not None and (not isinstance(key, str) or not key):
+        shown = repr(key) if isinstance(key, str) else "a %s" % type(key).__name__
+        refuse("bad_event", "%s has key %s, and a key is a non-empty string or nothing" % (ident, shown))
     seq = raw.get("seq")
     return {
         "id": ident,
-        "key": raw.get("key"),
+        "key": key,
         "class": klass,
         "op": raw.get("op"),
         "seq": seq if isinstance(seq, int) and not isinstance(seq, bool) else 0,

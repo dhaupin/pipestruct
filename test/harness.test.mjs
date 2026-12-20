@@ -5,6 +5,7 @@ import { OP_CLASS } from '../src/contract.mjs';
 import { createBudget } from '../src/levers.mjs';
 import { createRenderings, resolveRendering } from '../src/renderings.mjs';
 import { runPipe } from '../src/harness.mjs';
+import { PipeRefusal } from '../src/refusals.mjs';
 import { audit } from '../src/trace.mjs';
 import coalescePack from '../packs/public/pipe-write-coalesce/index.js';
 import pacePack from '../packs/public/pipe-mutative-pace/index.js';
@@ -140,4 +141,45 @@ test('a tampered trace is caught by the audit', () => {
   const audited = audit(trace);
   assert.equal(audited.verdict, 'LEAKED');
   assert.ok(audited.findings.some((finding) => finding.property === 3));
+});
+
+// `normalize` checked the id and the class and took the key as it came, and the
+// merge group is built with `event.key ?? event.id`. An empty string is not
+// nullish, so every write that named `key: ""` landed in one merge group: two
+// unrelated edits folded into one forward and the earlier payload was gone,
+// with both receipts saying `merge`. A key is a merge group, so it is a
+// non-empty string or nothing, and anything else is the caller's bug named at
+// the door - the same rule `assertDecision` applies to a decision key.
+test('an event key is a non-empty string or nothing', () => {
+  const run = (key) => () => runPipe({
+    pack: coalescePack,
+    events: [{ ...writes(1)[0], key }],
+    rendering: virtual(),
+    budget: createBudget(10),
+  });
+
+  for (const key of ['', 42, {}, ['a'], 0, false]) {
+    assert.throws(
+      run(key),
+      (error) => error instanceof PipeRefusal && error.code === 'bad_event' && /^w1 has key/.test(error.detail),
+      `key ${JSON.stringify(key)} must not reach a merge group`,
+    );
+  }
+
+  // Nothing is still a legitimate answer: the event stands on its own id.
+  const forwards = (result) => result.receipts.filter((row) => row.outcome === 'virtual').length;
+  assert.equal(forwards(run(null)()), 1);
+  assert.equal(forwards(run(undefined)()), 1);
+  assert.equal(forwards(run('repo:a')()), 1);
+});
+
+test('two writes that name no key are two writes, not one merge group', () => {
+  const events = [
+    { id: 'e1', key: null, class: OP_CLASS.COALESCIBLE, seq: 0, payload: { title: 'first' } },
+    { id: 'e2', key: null, class: OP_CLASS.COALESCIBLE, seq: 1, payload: { title: 'second' } },
+  ];
+  const result = runPipe({ pack: coalescePack, events, rendering: virtual(), budget: createBudget(10) });
+  const forwards = result.receipts.filter((row) => row.outcome === 'virtual');
+  assert.equal(forwards.length, 2, 'a null key must not fold two writes together');
+  assert.deepEqual(forwards.map((row) => row.event), ['e1', 'e2']);
 });
