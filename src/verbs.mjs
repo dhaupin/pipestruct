@@ -1,5 +1,5 @@
 import { audit, fromJSON } from './trace.mjs';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { LAYER_PERMISSIONS, OBJECT_KINDS, PERMISSIONS, createFabric } from './fabric.mjs';
@@ -15,7 +15,8 @@ import { loadTraveler, watchTraveler } from './traveler.mjs';
 import { createRenderings, resolveRendering } from './renderings.mjs';
 import { runPipe } from './harness.mjs';
 import { readWorkerSpec, runForeignWorker } from './worker.mjs';
-import { CODES, PREFIX, isRefusal } from './refusals.mjs';
+import { receiptFor } from './records.mjs';
+import { CODES, PREFIX, isRefusal, refuse } from './refusals.mjs';
 import { TIERS } from './tiers.mjs';
 import { AGENT_TOOLS, PERMISSION_MODES, agentFromFile } from './agent.mjs';
 
@@ -70,6 +71,17 @@ export const verbTable = {
     return { ok: verdicts.every((verdict) => verdict.ok), verb: 'agents', dir, verdicts };
   },
 
+  // A trace is the record of what happened; a `.this` receipt is the same claim
+  // in a shape another tree can carry. The verb does the translation and nothing
+  // else: no clock beyond the one stamp, no dial, no state.
+  receipt: ({ file, dir, by, location, out }) => {
+    const path = file ?? dir;
+    if (!path) refuse('bad_usage', 'pipestruct receipt <trace.json>');
+    const record = receiptFor(path, { by: by ?? 'pipestruct', location: location ?? null });
+    if (out) writeFileSync(out, `${JSON.stringify(record, null, 2)}\n`);
+    return { ok: true, verb: 'receipt', out: out ?? null, record };
+  },
+
   agentSchema: () => ({
     ok: true,
     verb: 'agentSchema',
@@ -103,7 +115,7 @@ export const verbTable = {
     };
   },
 
-  run: async ({ packDir, eventsPath, tier = 'staging', budget = 100, rendering = 'virtual', ledger = null, traveler: travelerPath = null }) => {
+  run: async ({ packDir, eventsPath, tier = 'staging', budget = 100, rendering = 'virtual', ledger = null, traveler: travelerPath = null, tracePath = null }) => {
     const manifestPath = join(packDir, 'pack.json');
     if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
     // A pack may be decided elsewhere (`spec/worker.md`). The manifest still
@@ -145,7 +157,10 @@ export const verbTable = {
         budget: spend,
         tier,
       });
-    return { ok: true, verb: 'run', tier, rendering, ...result };
+    // The trace is returned either way; `--trace` writes the same object to a
+    // file so a receipt can point at it. The run does not learn a second clock.
+    if (tracePath) writeFileSync(tracePath, `${JSON.stringify(result.trace, null, 2)}\n`);
+    return { ok: true, verb: 'run', tier, rendering, ...result, tracePath };
   },
 
   replay: async ({ tracePath, packDir }) => {

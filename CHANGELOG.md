@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **`pipestruct receipt <trace.json>`** (`src/records.mjs`, `docs/reference/records.md`): a trace is already a record of what happened, so it can be carried into a `dhaupin/.this` tree as a `receipt` record - content-addressed, closed at every level, and checkable offline by a tool that never heard of pipestruct. `run --trace <file>` writes the trace the verb reads, so the pair works in one pass. `meta.action` is the most severe thing the run did rather than the most frequent, because a receipt that says `forward` for a run that dropped an event is a receipt that lies. The tier ladder and the four `.this` states landed on the same four words independently; the doc records what maps, what is a mapping rather than code, and what is still missing (`origin`/`recipe`).
+
+### Added
 - **A registry provider, and the fourth kind of service** (`classifiers/registry.mjs`): coreforge 1.9.0 publishes to npm, PyPI, crates.io and a container registry from one release, and each of those has a rule the others do not. A published version is immutable; a dist-tag, a crates yank flag and a container tag are pointers, so they coalesce; a container digest is content-addressed, so it is serial; an upload session and its chunks are stateful, so they are serial too.
 - **`immutableKey`** (`src/classify.mjs`, `connectors/github-rest/gate.js`): a serial rule may name the string that makes two operations the same version, and a plan carrying two of them is refused at plan time naming both ids - `second and first are the same immutable write (npm:left-pad@1.0.0)`. Only a serial rule may declare one.
 - **A subject per rule** (`src/classify.mjs`): one provider can be several services, and they do not count the same thing. npm counts per token, PyPI and crates.io per account, a container registry per address, so one release spends from three rows.

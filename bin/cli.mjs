@@ -7,10 +7,11 @@ const USAGE = `pipestruct - the pipe
   pipestruct version
   pipestruct agent <file.md>            # validate an agent definition
   pipestruct agents <dir>               # validate a directory of them
+  pipestruct receipt <trace.json>       # turn a trace into a .this receipt record
   pipestruct agentSchema                # the agent schema as data
   pipestruct lint <packs-dir>
   pipestruct packs <packs-dir>
-  pipestruct run --pack <dir> --events <file.json> [--tier staging] [--budget 100] [--rendering virtual] [--ledger <file>] [--traveler <file>]
+  pipestruct run --pack <dir> --events <file.json> [--tier staging] [--budget 100] [--rendering virtual] [--ledger <file>] [--traveler <file>] [--trace <file>]
   pipestruct replay --trace <file.json> --pack <dir>
   pipestruct audit --trace <file.json>
   pipestruct layers [<root>]
