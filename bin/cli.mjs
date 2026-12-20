@@ -23,7 +23,7 @@ const USAGE = `pipestruct - the pipe
   pipestruct tiers
   pipestruct refusals
 
-Exit codes: 0 held, 1 finding, 2 refusal.`;
+Exit codes: 0 held, 1 finding, 2 refusal, 70 an engine error (a bug in pipestruct itself: the stack is printed, and no CI rule reads it as a decision).`;
 
 const [, , verb, ...rest] = process.argv;
 
@@ -47,7 +47,13 @@ try {
     console.error(JSON.stringify(error.toJSON(), null, 2));
     process.exit(2);
   }
-  throw error;
+  // Anything else is this engine's bug, and it is not a decision: exiting 1
+  // would tell a caller "a finding" and let a broken run pass for a checked
+  // one. 70 is the sysexits code for an internal error, so the crash is loud,
+  // distinguishable, and outside the three codes the contract defines.
+  console.error(`pipestruct: an engine error, not a refusal - this is a bug: ${error?.message ?? error}`);
+  console.error(error?.stack ?? '');
+  process.exit(70);
 }
 
 function parse(argv) {

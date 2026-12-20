@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { refuse } from './refusals.mjs';
+import { readJsonFile, refuse } from './refusals.mjs';
 import { assertSurface, confineEntry } from './surface.mjs';
 
 // Loading a pack is manifest first, entry second, and the entry must exist.
@@ -10,7 +10,7 @@ export async function loadPack(dir) {
   const manifestPath = join(dir, 'pack.json');
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${dir} has no pack.json`);
 
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const manifest = readJsonFile(manifestPath, 'bad_manifest').value;
   const entryPath = confineEntry(dir, manifest.entry);
   if (!existsSync(entryPath)) refuse('missing_entry', `${manifest.name}: ${manifest.entry}`);
 
@@ -52,7 +52,13 @@ export async function loadPack(dir) {
 }
 
 export async function loadPacks(root, names = null) {
-  const dirs = names ?? readdirSync(root, { withFileTypes: true })
+  let entries;
+  try {
+    entries = readdirSync(root, { withFileTypes: true });
+  } catch (error) {
+    refuse('bad_manifest', `${root}: ${error?.code === 'ENOENT' ? 'no such packs directory' : error.message}`);
+  }
+  const dirs = names ?? entries
     // A pack is a directory, and a link to one is a directory too: a linked
     // pack that fell out of the walk would be an empty result where the caller
     // asked for a set, and the one thing this loader does not do is go quiet. A
