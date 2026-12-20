@@ -65,6 +65,10 @@ The guard fails closed in the direction that matters. A document that says `revo
 
 The honest limit: the guard checks on an interval (one second by default), so a document edited just after a check holds for up to that interval. Revocation is bounded, not instant, and the bound is a number you can read.
 
+A read that fails is not a read that happened. The guard only advances its stamp once the document was read and agreed with the handle, so a partial write or a file caught mid-copy refuses `pipestruct_traveler_corrupt` on every event until the file parses again, instead of going quiet after the first failure and running on the grant it already holds.
+
+The stamp is the file's mtime, ctime, size and inode. mtime and size are both settable, so a same-length edit with its mtime restored would otherwise be invisible; ctime moves when anything changes and cannot be set from userland, and the inode moves when the document is replaced by a rename, which is what `saveTraveler` does.
+
 ## The layer caps the group
 
 A group can grant anything the vocabulary allows. A traveler can only hold what its layer may hold, and a group that grants beyond the layer is refused rather than trimmed, because trimming leaves the group author believing in a permission that does not exist.

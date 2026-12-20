@@ -96,14 +96,16 @@ export function watchTraveler({ traveler, path, intervalMs = 1000, clock = () =>
     let next;
     try {
       const stat = statSync(path);
-      next = `${stat.mtimeMs}:${stat.size}`;
+      // ctime is in the stamp because mtime and size are both settable: a
+      // same-length edit with its mtime restored is otherwise invisible, and
+      // that is the shape a quiet revocation takes.
+      next = `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}:${stat.ino}`;
     } catch {
       refuse('traveler_missing', path);
     }
     // The file is only parsed when it changed, so the cost of a guard is a
     // stat per event and a read per edit.
     if (next === stamp) return;
-    stamp = next;
 
     const document = loadTravelerDocument(path);
     if (document.id !== traveler.id || document.layer !== traveler.layer) {
@@ -121,5 +123,13 @@ export function watchTraveler({ traveler, path, intervalMs = 1000, clock = () =>
         refuse('not_granted', `${traveler.id} no longer reaches ${objectKey}`);
       }
     }
+
+    // Stamped last, and only on a read that agreed. Stamping before the read
+    // meant one failed read - a partial write, a file mid-copy - disarmed the
+    // guard for the life of the process: the next event found the stamp
+    // unchanged and returned without looking, so the run went on with a grant
+    // the document no longer carried. A guard that stops verifying is a guard
+    // that fails open, which is the one direction this is not allowed to take.
+    stamp = next;
   };
 }

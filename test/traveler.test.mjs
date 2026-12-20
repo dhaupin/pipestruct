@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, renameSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -200,4 +200,45 @@ test('an unchanged document costs nothing and lets the run finish', () => {
   assert.equal(run.decisions(), 2);
   assert.equal(result.receipts.length, 2);
   assert.ok(result.receipts.every((item) => item.attribution.consumer === 'tenant-a'));
+});
+
+test('a document the guard cannot read is refused every time, not just once', () => {
+  const { path } = scratch(document());
+  const { traveler } = loadTraveler(path);
+  const guard = watchTraveler({ traveler, path, intervalMs: 0 });
+
+  guard();
+  writeFileSync(path, '{ this is not json');
+
+  assert.throws(guard, code('traveler_corrupt'));
+  assert.throws(guard, code('traveler_corrupt'), 'one failed read must not disarm the guard');
+  assert.throws(guard, code('traveler_corrupt'));
+
+  writeFileSync(path, JSON.stringify(document()));
+  guard();
+});
+
+test('a replacement that keeps the size and restores the mtime is still a change', () => {
+  const { dir, path } = scratch(document());
+  const stamp = new Date(1_700_000_000_000);
+  utimesSync(path, stamp, stamp);
+
+  const { traveler } = loadTraveler(path);
+  const guard = watchTraveler({ traveler, path, intervalMs: 0 });
+  guard();
+  const before = statSync(path);
+
+  // A rename over the document keeps the size and the mtime the same and
+  // still replaces what the guard is reading, which is why the stamp carries
+  // the inode and the ctime as well.
+  const next = join(dir, 'next.json');
+  writeFileSync(next, JSON.stringify(document({ id: 'tenant-b' })));
+  utimesSync(next, stamp, stamp);
+  renameSync(next, path);
+
+  const after = statSync(path);
+  assert.equal(after.size, before.size);
+  assert.equal(after.mtimeMs, before.mtimeMs);
+  assert.notEqual(after.ino, before.ino);
+  assert.throws(guard, code('revoked'));
 });
