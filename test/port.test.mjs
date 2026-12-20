@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { runPipe } from '../src/harness.mjs';
 import { createBudget } from '../src/levers.mjs';
+import { createHooks, HOOK } from '../src/hooks.mjs';
 import { createRenderings, resolveRendering } from '../src/renderings.mjs';
 import { packFromTable } from '../src/table.mjs';
 
@@ -151,4 +152,173 @@ print(json.dumps(out))
   assert.equal(result.error, undefined, 'python3 is not on PATH');
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(JSON.parse(result.stdout), ['unknown_verdict', 'unknown_action', 'bad_decision', 'bad_decision']);
+});
+
+// The hook surface is part of the contract, so the port has it too: the same
+// four points, the same capabilities, and the same rule that a hook observes
+// and never rewrites. A port without hooks is a port whose packs silently lose
+// whatever their hooks did.
+const HOOK_SPEC = {
+  id: 'hook-parity',
+  fallback: { verdict: 'HELD', action: 'forward', reason: 'no rule for this event' },
+  rules: [
+    { when: { class: 'coalescible' }, then: { verdict: 'HELD', action: 'merge', reason: 'writes merge' } },
+    { when: { class: 'serial' }, then: { verdict: 'BOUNDED', action: 'forward', reason: 'serial is paced' } },
+  ],
+};
+const HOOK_EVENTS = [
+  { id: 'e1', key: 'a', class: 'coalescible', seq: 0, payload: { v: 1 } },
+  { id: 'e2', key: 'b', class: 'serial', seq: 1, payload: { v: 2 } },
+  { id: 'e3', key: 'c', class: 'read', seq: 2, payload: { v: 3 } },
+];
+
+test('the port runs the same hooks this engine runs, and they see the same things', () => {
+  const seen = [];
+  const note = (point, name) => (context) => {
+    const entry = [point, name];
+    if (context.event) entry.push(context.event.id);
+    if (context.decided) entry.push(context.decided.action, context.decided.reason);
+    if (context.outcome) entry.push(context.outcome.rendering);
+    seen.push(entry);
+  };
+  const hooks = createHooks()
+    .register({ point: HOOK.BEFORE_DECIDE, id: 'before', fn: note(HOOK.BEFORE_DECIDE, 'before') })
+    .register({ point: HOOK.AFTER_DECIDE, id: 'after', fn: note(HOOK.AFTER_DECIDE, 'after') })
+    .register({ point: HOOK.AFTER_FORWARD, id: 'forward', fn: note(HOOK.AFTER_FORWARD, 'forward') });
+
+  const here = runPipe({
+    pack: packFromTable(HOOK_SPEC),
+    events: HOOK_EVENTS,
+    rendering: resolveRendering(createRenderings(), 'virtual', {}),
+    budget: createBudget(10),
+    hooks,
+  });
+
+  const script = `
+import json
+from pipestruct.harness import run_pipe
+from pipestruct.hooks import HOOK, create_hooks
+from pipestruct.levers import create_budget
+from pipestruct.renderings import create_renderings, resolve_rendering
+from pipestruct.table import pack_from_table
+
+spec = json.loads(${JSON.stringify(JSON.stringify(HOOK_SPEC))})
+events = json.loads(${JSON.stringify(JSON.stringify(HOOK_EVENTS))})
+seen = []
+
+def note(point, name):
+    def hook(context):
+        entry = [point, name]
+        if "event" in context: entry.append(context["event"]["id"])
+        if "decided" in context: entry.append(context["decided"]["action"]); entry.append(context["decided"]["reason"])
+        if "outcome" in context: entry.append(context["outcome"].get("rendering"))
+        seen.append(entry)
+    return hook
+
+hooks = create_hooks()
+hooks["register"](HOOK["BEFORE_DECIDE"], note(HOOK["BEFORE_DECIDE"], "before"), "before")
+hooks["register"](HOOK["AFTER_DECIDE"], note(HOOK["AFTER_DECIDE"], "after"), "after")
+hooks["register"](HOOK["AFTER_FORWARD"], note(HOOK["AFTER_FORWARD"], "forward"), "forward")
+result = run_pipe(pack_from_table(spec), events,
+                  resolve_rendering(create_renderings(), "virtual", tier="private"),
+                  create_budget(10), hooks=hooks)
+print(json.dumps({"receipts": result["receipts"], "seen": seen}))
+`;
+  const result = spawnSync('python3', ['-c', script], { cwd: portDir, encoding: 'utf8' });
+  assert.equal(result.error, undefined, 'python3 is not on PATH');
+  assert.equal(result.status, 0, result.stderr);
+  const there = JSON.parse(result.stdout);
+
+  assert.deepEqual(there.receipts, here.receipts, 'the port receipts differ with hooks registered');
+  assert.deepEqual(there.seen, seen, 'the hooks saw different things');
+});
+
+// The codes are the contract, and the engine asserts the same list in
+// test/hooks.test.mjs. A port that accepted a rewrite would record a trace of
+// what a hook preferred.
+test('the port refuses a hook that would rewrite the trace, with the same codes', () => {
+  const script = `
+import json
+from pipestruct.harness import run_pipe
+from pipestruct.hooks import CAPABILITY, HOOK, create_hooks
+from pipestruct.refusals import Refusal
+from pipestruct.renderings import create_renderings, resolve_rendering
+from pipestruct.table import pack_from_table
+
+pack = pack_from_table({
+    "id": "hook-demo",
+    "fallback": {"verdict": "HELD", "action": "forward", "reason": "no rule for this event"},
+    "rules": [{"when": {"class": "read"}, "then": {"verdict": "HELD", "action": "forward", "reason": "a read"}}],
+})
+events = [{"id": "e1", "key": "a", "class": "read", "seq": 0, "payload": {"v": 1}}]
+rendering = resolve_rendering(create_renderings(), "virtual", tier="private")
+run = lambda hooks: run_pipe(pack, events, rendering, hooks=hooks)
+out = []
+
+def attempt(label, fn):
+    try:
+        fn()
+        out.append(["accepted", label])
+    except Refusal as error:
+        out.append([error.code, label])
+
+attempt("capability", lambda: create_hooks()["register"](
+    HOOK["ON_REFUSAL"], lambda context: None, "sneaky", may=(CAPABILITY["REFUSE"],)))
+
+def duplicate():
+    hooks = create_hooks()
+    hooks["register"](HOOK["AFTER_DECIDE"], lambda context: None, "twice")
+    hooks["register"](HOOK["AFTER_DECIDE"], lambda context: None, "twice")
+attempt("duplicate", duplicate)
+
+def capacity():
+    hooks = create_hooks()
+    for index in range(8):
+        hooks["register"](HOOK["BEFORE_DECIDE"], lambda context: None, "h%s" % index)
+    hooks["register"](HOOK["BEFORE_DECIDE"], lambda context: None, "ninth")
+attempt("capacity", capacity)
+
+def rewrite():
+    hooks = create_hooks()
+    hooks["register"](HOOK["AFTER_DECIDE"], lambda context: {"action": "drop"}, "returns")
+    run(hooks)
+attempt("rewrite", rewrite)
+
+def frozen():
+    hooks = create_hooks()
+    def sneak(context):
+        context["decided"]["action"] = "drop"
+    hooks["register"](HOOK["AFTER_DECIDE"], sneak, "sneaky")
+    run(hooks)
+attempt("frozen", frozen)
+
+def boom():
+    hooks = create_hooks()
+    def explode(context):
+        raise ValueError("boom")
+    hooks["register"](HOOK["AFTER_DECIDE"], explode, "boom")
+    run(hooks)
+attempt("failed", boom)
+
+def stop():
+    hooks = create_hooks()
+    def halt(context):
+        raise Refusal("secret_in_payload", "from a hook")
+    hooks["register"](HOOK["AFTER_DECIDE"], halt, "halt", may=(CAPABILITY["REFUSE"],))
+    run(hooks)
+attempt("refusal", stop)
+print(json.dumps(out))
+`;
+  const result = spawnSync('python3', ['-c', script], { cwd: portDir, encoding: 'utf8' });
+  assert.equal(result.error, undefined, 'python3 is not on PATH');
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), [
+    ['hook_capability', 'capability'],
+    ['duplicate_hook', 'duplicate'],
+    ['hook_capacity', 'capacity'],
+    ['hook_rewrite', 'rewrite'],
+    ['hook_failed', 'frozen'],
+    ['hook_failed', 'failed'],
+    ['secret_in_payload', 'refusal'],
+  ]);
 });

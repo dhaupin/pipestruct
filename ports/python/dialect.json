@@ -25,7 +25,8 @@
     "trace",
     "harness",
     "ledger",
-    "worker"
+    "worker",
+    "hooks"
   ],
   "skips": {
     "when": "given.pack is a string",
@@ -33,7 +34,6 @@
   },
   "not_ported": [
     "mash",
-    "hooks",
     "fabric",
     "services"
   ]
