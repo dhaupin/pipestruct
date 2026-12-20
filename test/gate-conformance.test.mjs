@@ -224,3 +224,47 @@ test('a throttle header cannot defer a call for longer than an hour', async () =
   assert.equal(deferred[0].retryAfterAsked, 99999999999 - 1700000000, 'the header is kept, so an operator sees what was asked');
   assert.ok(deferred[0].expiresAt - deferred[0].deferredAt >= 3600 * 1000, 'the deferral still outlives the wait');
 });
+
+// A plan is a JSON wire, and the gate compared payloads by serializing them.
+// A circular payload threw a TypeError out of JSON.stringify on a *named* write,
+// with no operation named and no refusal code; the same payload on a coalescible
+// one was never serialized at all, so it travelled until a transport choked.
+const namedClassifier = () => createClassifier({
+  id: 'named',
+  declaredKey: (operation) => operation.headers?.['idempotency-key'] ?? null,
+  rules: [
+    {
+      methods: ['POST'],
+      pattern: /^\/repos\/[^/]+\/[^/]+\/issues\/\d+\/comments$/,
+      class: OP_CLASS.SERIAL,
+      identity: IDENTITY.DECLARED,
+      why: 'a comment is an artifact, and the client named it',
+    },
+  ],
+});
+
+test('a payload the gate cannot serialize is refused at plan time, naming the operation', () => {
+  const circular = { v: 1 };
+  circular.self = circular;
+  const named = (id) => ({ id, method: 'POST', path: `${R}/issues/7/comments`, payload: circular, headers: { 'idempotency-key': 'k1' } });
+  assert.throws(
+    () => planWrites([named('c0'), named('c1')], { classifier: namedClassifier() }),
+    (error) => error?.code === 'bad_event' && /c0 carries a payload that cannot be serialized/.test(error.detail),
+    'a circular payload used to throw a TypeError out of JSON.stringify',
+  );
+  assert.throws(
+    () => planWrites([{ id: 'c2', method: 'PATCH', path: `${R}/issues/7`, payload: { n: 1n } }]),
+    (error) => error?.code === 'bad_event' && /c2 carries a payload/.test(error.detail),
+    'a coalescible payload was never serialized, so a BigInt reached the transport',
+  );
+});
+
+test('a named write still drops a repeat with the same payload, and keeps a different one', () => {
+  const classifier = namedClassifier();
+  const comment = (id, payload) => ({ id, method: 'POST', path: `${R}/issues/7/comments`, payload, headers: { 'idempotency-key': 'k1' } });
+  const same = planWrites([comment('a', { body: 'x' }), comment('b', { body: 'x' })], { classifier });
+  assert.equal(same.calls.length, 1);
+  assert.deepEqual(same.superseded, ['b'], 'the repeat is named, not lost');
+  const different = planWrites([comment('a', { body: 'x' }), comment('b', { body: 'y' })], { classifier });
+  assert.equal(different.calls.length, 2, 'a different payload is a different write');
+});

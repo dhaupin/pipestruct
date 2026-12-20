@@ -346,6 +346,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] An `async` hook was refused as "returned a value" (wrong mistake) and its promise was never held, so a throw after an `await` was an unhandled rejection that killed the process. `callHook` now names the promise and disowns it; both runners share it.
 - [x] A worker line that parsed to `null`/a number/an array crashed the parent with a TypeError instead of `worker_protocol`. Any foreign executable may speak the wire, so a stray `console.log(null)` was enough. Non-object lines are refused by name now.
 - [x] `retry-after` in its HTTP-date form was read as "no throttle". The reader honours the date now (month-named only, past date = 1s), because the standard allows both forms and a forge that sends one meant it.
+- [x] A payload JSON cannot carry (a cycle, a `BigInt`) crashed `planWrites` on a named write and reached the transport on a coalescible one. Every payload is serialized at plan time now and refused by name.
 - [ ] Open: fan-out guidance is advice, not code. A tool call whose id names the attempt instead of the action is still the caller's bug.
 - [ ] Open: coreforge answered nothing directly (1.9.0 was a site-rig release); the agent schema adopts its `.agents/agents/*.md` shape without waiting.
 ## Queue watch (autopilot)
