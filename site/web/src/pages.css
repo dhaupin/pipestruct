@@ -1,0 +1,11 @@
+/*
+ * pages.css - the site's page styles, imported after the shell styles.
+ *
+ * Site-owned: `update` never overwrites this file.
+ */
+
+/* The landing's definition lists inside cards: a lever or a rendering and the
+   one sentence that says what it does. Tokens only - no values of its own. */
+.card-list { margin: var(--space-7) 0 0; padding-left: var(--space-12); }
+.card-list li { margin-bottom: var(--space-6); color: var(--ink-soft); font-size: var(--text-9); }
+.card-list li:last-child { margin-bottom: 0; }

@@ -1,0 +1,44 @@
+name: site
+# The landing's lane. coreforge owns the shell and the gates; this repository
+# owns the words. The gates run from the site's own install (site/package.json
+# pins the shell), so a build trusts the version the lockfile names rather than
+# whatever npm resolves on the day.
+#
+# `check` runs after the build on purpose: the source gates read the tree, and
+# the shipped gate reads the bytes the build produced (head tags, canonical,
+# sitemap, JSON-LD, the one-h1 rule, the skip link). A green run before the
+# build would be grading a tree that does not exist yet.
+on:
+  push:
+    branches: [main, staging]
+    paths: ['site/**', '.github/workflows/site.yml']
+  pull_request:
+    branches: [main, staging]
+    paths: ['site/**', '.github/workflows/site.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 20 }
+      - name: install the shell
+        run: npm install --no-fund --no-audit
+      # The identity fans out to web/, the web manifest and the theme boot. A
+      # hand-edited derived file is drift, and drift is what this refuses.
+      - name: derived surfaces current
+        run: npm run sync:check
+      - name: install the landing
+        run: npm install --prefix web --no-fund --no-audit
+      - name: build the landing
+        run: npm run build
+      - name: gates
+        run: npm run check

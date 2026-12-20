@@ -1,8 +1,9 @@
 # Cloudflare Pages — pipestruct landing (pipestruct.creadev.org)
-# Deploy: CF Pages Git integration on this repo, or `npx wrangler pages deploy site`
+# Deploy: CF Pages Git integration on this repo, or
+# `npx wrangler pages deploy site/web/dist`
 name = "pipestruct"
 compatibility_date = "2026-10-23"
-pages_build_output_dir = "site"
+pages_build_output_dir = "site/web/dist"
 
 [vars]
 SITE_NAME = "pipestruct"

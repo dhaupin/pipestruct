@@ -74,9 +74,13 @@ Read this before touching anything, then `labs/TASKS.md` for the full history.
 - It lives inside `ports/php/` and not in `adapters/`: `adapters/` is a JS layer with an `index.js` entry gate, and a host wiring is not a second implementation of the contract.
 
 ## Landing & docs
-- Landing: https://pipestruct.creadev.org (Cloudflare Pages; functions under `functions/`)
+- Landing: https://pipestruct.creadev.org (Cloudflare Pages; `site/`, built by coreforge into `site/web/dist`; functions under `functions/`)
 - Docs: docs.creadev.org/pipestruct (Jekyll + Pagefind + Freestruct via docs.yml)
 - The normative contract page is `docs/reference/pipe-contract.md`. Keep it and `src/contract.mjs` in step; the page is what a third party reads before running the code.
+- The landing is the coreforge shell, stamped into `site/` and pinned at 1.9.0 in `site/package.json`. The identity lives in `site/site.config.js`; `npm run sync` fans it out and `npm run sync:check` refuses a hand-edited derived file. The copy is site-owned (`site/web/src/pages/`, `site/web/src/shared/`), so `coreforge update` never overwrites it.
+- `site/` is a *nested* site root: it carries no docs half (`docs.enabled: false`, the real docs are the rig above) and no shell lanes. `coreforge update --check` therefore lists `added:` lines for the files this stamp deliberately did not take - dependabot, `docs-deploy.yml`, `staging-ff-sync.yml`, `packs/`. Read them as intent, not as drift.
+- `site/.github/workflows/site.yml` is a symlink to the real lane at the repo root (GitHub only runs workflows from there). It exists so `coreforge doctor`'s birth-gate can parse the lane that grades this tree; the other repo lanes are not the site's and stay out of that view.
+- `npm run doctor` inside `site/` must be green (30 gates, including the tier-3 legs). `npm run check` is what `.github/workflows/site.yml` runs after the build, because the shipped gate reads the baked bytes.
 
 ## Sibling specs
 - packstruct declares the manifest grammar and the entry profiles. pipestruct's entry shape is the `pipe` profile (draft: dhaupin/packstruct#147, SPEC v1.4.0 row 10). A change to `src/packs.mjs` or the `decide` contract is a change to a published profile, so check the row before moving a rule.
