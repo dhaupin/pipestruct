@@ -5,12 +5,15 @@ name = "pipestruct"
 compatibility_date = "2026-10-23"
 pages_build_output_dir = "site/web/dist"
 
-# The landing is prerendered, so Pages has to build it: the output directory is
-# a build product, not a committed tree. The shell is installed from the site's
-# own pin (site/package.json), which is what makes the deploy reproducible.
-[build]
-cwd = "site"
-command = "npm install --no-fund --no-audit && npm install --prefix web --no-fund --no-audit && npm run build"
+# The landing is prerendered, so the output directory is a build product and not
+# a committed tree. A Git-integrated Pages project reads its build settings from
+# the dashboard, not from this file, so the project needs:
+#   Root directory          /
+#   Build command           npm install --prefix site && npm install --prefix site/web && npm run build --prefix site
+#   Build output directory  site/web/dist
+# The shell comes from the site's own pin (site/package.json), which is what
+# makes the deploy reproducible. `pages_build_output_dir` above is what
+# `wrangler pages deploy` needs for a direct upload.
 
 [vars]
 SITE_NAME = "pipestruct"
