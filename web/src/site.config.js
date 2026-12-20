@@ -11,8 +11,11 @@ const site = {
   "url": "https://pipestruct.creadev.org",
   "docsOnly": false,
   "release": {
-    "publishers": [],
-    "refuseZero": false
+    "publishers": [
+      "npm"
+    ],
+    "refuseZero": false,
+    "tagTrigger": true
   },
   "repo": "https://github.com/dhaupin/pipestruct",
   "npm": "https://www.npmjs.com/package/pipestruct",

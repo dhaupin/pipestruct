@@ -46,7 +46,7 @@ export default {
   // publish lane is rendered from the set.
   // refuseZero: the 0.x publish refusal, opt-in. Off, because most projects
   // start at 0.x and the refusal was a family policy, not a safety property.
-  release: { publishers: [], refuseZero: false },
+  release: { publishers: ['npm'], refuseZero: false, tagTrigger: true },
   repo: 'https://github.com/dhaupin/pipestruct',
   npm: npmUrl,
   author: 'dhaupin',

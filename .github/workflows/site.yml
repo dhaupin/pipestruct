@@ -36,25 +36,18 @@ jobs:
         run: npm run sync:check
       - name: build the landing
         run: npm run build
-      # One surface at this root belongs to another lane and carries its own
-      # gates, so it sits out of the landing's run rather than colour it red:
-      #
-      #   .github/workflows/publish.yml  the release lane. Its artifact shape is
-      #          a hand-written promote ladder, and the shell's 7 findings there
-      #          are the release line's work, not the landing's. It is restored by
-      #          the trap, so the tree is intact after the run. When the release
-      #          lane is rendered from a `publish:` declaration, drop the move and
-      #          let the gate back in.
+      # Every surface at this root is now the shell's, so nothing sits out of
+      # the landing's run: the release lane included. `.github/workflows/
+      # publish.yml` is rendered from `release.publishers` in site.config.js
+      # (`coreforge publish declare`), so the shell's release gate reads the
+      # lane it produced rather than a hand-written one, and `declare --check`
+      # refuses a lane that has drifted from the config.
       #
       # docs/ stays in the run: the docs half is the shell's rig now
       # (`docs.enabled: true`), so the shell's docs gates grade it and this repo's
       # `npm run lint:docs` grades the same tree. They agree on the permalink
       # rule, which is why one tree satisfies both.
       - name: gates
-        run: |
-          set -eu
-          mv .github/workflows/publish.yml .publish-lane.yml
-          trap 'mv .publish-lane.yml .github/workflows/publish.yml' EXIT
-          npx coreforge check
+        run: npx coreforge check
       - name: docs gates of record
         run: npm run lint:docs
