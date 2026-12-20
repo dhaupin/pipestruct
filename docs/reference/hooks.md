@@ -34,6 +34,8 @@ A hook returns nothing.
 
 Not "its return value is ignored". A return value is refused with `hook_rewrite`, because a return value is how a rewrite starts, and the shape of a decision is small enough that somebody will try. The alternative is a hook that returns a different verdict and a trace that records the new one, which turns the trace from a record of what happened into a record of what a hook preferred.
 
+The event is frozen too, to a depth of sixteen. A return value was only one door into the record: a hook that writes `event.key` or `event.payload.path` changes the key the receipt carries and the destination the effect is sent to, without returning anything at all. The normalized event is frozen before any contribution sees it, so that write throws, and `runHook` turns a throw that is not a refusal into `hook_failed` - the same fail-closed answer a hook that raises gets. A pack that rewrites the event in its own `decide` stops the run the same way. Reading the event is unaffected: a hook may hold it, log it, and compare it, and the receipt it inspects is the receipt the run records.
+
 If you need to change an outcome, that is a pack. Packs are tested, they are receipted, and they are the thing the whole design is arranged around. A hook is a witness with a veto.
 
 ## The registry is the gate
