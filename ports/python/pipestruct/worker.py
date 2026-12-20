@@ -35,6 +35,8 @@ def main():
         init = json.loads(lines.pop(0))
     except ValueError:
         die("worker_protocol", "the first message was not JSON")
+    if not isinstance(init, dict):
+        die("worker_protocol", "the first message was not an object")
     if init.get("kind") != "init":
         die("worker_protocol", "the first message was not init")
     if init.get("worker") != 1:
@@ -58,6 +60,8 @@ def main():
             message = json.loads(line)
         except ValueError:
             die("worker_protocol", "an event was not JSON")
+        if not isinstance(message, dict):
+            die("worker_protocol", "an event was not an object")
         if message.get("kind") != "event":
             die("worker_protocol", "unknown message %r" % (message.get("kind"),))
 

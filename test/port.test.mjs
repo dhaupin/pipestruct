@@ -322,3 +322,35 @@ print(json.dumps(out))
     ['secret_in_payload', 'refusal'],
   ]);
 });
+
+// The port's hook runner read a coroutine as a return value: an `async` hook was
+// refused as "returned a value", which names the wrong mistake, and nothing
+// closed the coroutine it had created, so Python raised "coroutine was never
+// awaited" at collection time. `-W error::RuntimeWarning` turns that warning
+// into a failure, so a clean stderr is the proof the coroutine was closed.
+test('the Python port refuses an async hook for being async, and closes the coroutine', () => {
+  const script = `
+from pipestruct.hooks import create_hooks, run_pack_hooks
+from pipestruct.refusals import Refusal
+
+async def later(context):
+    raise RuntimeError('boom')
+
+hooks = create_hooks()
+hooks['register']('beforeDecide', later, 'later')
+calls = {
+    'registry': lambda: hooks['run']('beforeDecide', {}),
+    'pack': lambda: run_pack_hooks({'id': 'async-pack', 'hooks': {'afterDecide': later}}, 'afterDecide', {}),
+}
+for label, call in calls.items():
+    try:
+        call()
+    except Refusal as refusal:
+        print(label, refusal.code, '|', refusal.detail)
+`;
+  const result = spawnSync('python3', ['-W', 'error::RuntimeWarning', '-c', script], { cwd: portDir, encoding: 'utf8' });
+  assert.equal(result.error, undefined, 'python3 is not on PATH');
+  assert.equal(result.stderr, '', 'a coroutine left open is a warning, and a warning here is a failure');
+  assert.match(result.stdout, /registry hook_rewrite \| later at beforeDecide returned a coroutine, and a hook is synchronous/);
+  assert.match(result.stdout, /pack hook_rewrite \| async-pack at afterDecide returned a coroutine, and a hook is synchronous/);
+});

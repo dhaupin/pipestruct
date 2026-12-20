@@ -1,17 +1,17 @@
 ---
-permalink: discussions/announcing-v0.4.0/
+permalink: discussions/announcing-v0.9.0/
 layout: default
-title: Announcing pipestruct v0.4.0
-description: pipestruct v0.4.0 - the classifier becomes an engine with providers, a budget learns whose limit it spends, and a trace becomes a receipt a .this tree can carry.
-version: 0.4.0
+title: Announcing pipestruct v0.9.0
+description: pipestruct v0.9.0 - the classifier becomes an engine with providers, a budget learns whose limit it spends, a trace becomes a receipt a .this tree can carry, and a hardening pass closes the guards that were written and never wired.
+version: 0.9.0
 ---
 
-# Announcing pipestruct v0.4.0
+# Announcing pipestruct v0.9.0
 
-pipestruct is the engine an extension calls when it needs something dangerous done: the frame holds the credential and the rate limit, the extension holds an intent. v0.4.0 makes three of those words load-bearing. A classifier is a provider, not a GitHub function. A budget has an owner, not a number. A run leaves a receipt, not a log line.
+pipestruct is the engine an extension calls when it needs something dangerous done: the frame holds the credential and the rate limit, the extension holds an intent. v0.9.0 makes three of those words load-bearing, and then spends a release finding the places where the words were not load-bearing after all. A classifier is a provider, not a GitHub function. A budget has an owner, not a number. A run leaves a receipt, not a log line.
 
 ```bash
-npx pipestruct@0.4.0 --help
+npx pipestruct@0.9.0 --help
 ```
 
 ## What landed
@@ -30,15 +30,18 @@ npx pipestruct@0.4.0 --help
 
 **A week is 34 blocks of five hours.** The soak replays a seeded burst against a virtual clock with a transport that refuses every seventh call, and checks every block: every operation accounted for, no merged call without a key, no deferral shorter than its retry-after, no call past the forge's hourly ceiling. A week is 1,360 operations to 812 calls, 402 reads, 89 superseded, 235 deferrals.
 
+**A guard that is written and not wired is not a guard.** The hardening pass that closes this release found one shape over and over: a rule the code, the docs and a test all agreed on, sitting one call site short of mattering. `oneSubject` refused a merge across two budgets and was never called. A classifier rule was written `\/-\rev\/`, where `\r` is a carriage return, so it compiled, never fired, and an npm unpublish lost its immutable key. An `async` hook was refused as "returned a value" while the promise it had started was never held, so a late throw was an unhandled rejection that took the process down. A worker that printed `null` crashed the parent on `.kind` instead of being refused. A throttle header could park a call for centuries. Each one is a test now, and each one is a refusal that names the thing that was wrong.
+
 ## Fixed
 
 - `refuse` was never imported in `src/verbs.mjs`, so a missing argument in the `agent` and `agents` guards was a `ReferenceError` instead of a refusal.
 - An agent definition whose file name disagrees with its `name` field is refused, naming both. It is two identities for one agent otherwise.
 - `version:set` is idempotent: a second run at a version that already has a changelog section no longer mints a second, empty heading.
+- A `retry-after` in its HTTP-date form is a wait, not "no throttle". A payload JSON cannot carry is `bad_event` at plan time rather than a `TypeError` later. A child that answers twice for one event is refused instead of shifting every later answer onto the wrong write, and a line that is not an object is refused on both ends of the wire.
 
 ## Verification
 
-- `npm test` passes, including the registry-provider, weight, abort and agent-schema cases.
+- `npm test` passes 481 cases, including the registry-provider, weight, abort and agent-schema cases.
 - `npm run soak` replays the week and checks every block.
 - `npm run check` and `npm run lint:docs` are green on this tree.
 

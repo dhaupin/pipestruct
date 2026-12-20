@@ -145,6 +145,13 @@ function exchange({ command, init, events, name, timeoutMs, maxBuffer }) {
 // Settling is the parent's job whatever language answered, so both entry points
 // end here and a foreign worker produces the receipts this engine would produce.
 function settle({ name, decisions, events, rendering, budget, tier, at, fabric, traveler, guard, mode }) {
+  // The wire is one decision per event, in order, so a surplus is a child that
+  // answered twice - and positional matching means the surplus would land on a
+  // later event rather than being noticed. Refused before a single one is
+  // settled, because a plan built from shifted answers is worse than none.
+  if (decisions.length > events.length) {
+    refuse('worker_protocol', `${name}: ${decisions.length} decisions for ${events.length} events`);
+  }
   let index = 0;
   return runPipe({
     pack: { id: name, decide: () => refuse('worker_protocol', `${name}: no decision`) },

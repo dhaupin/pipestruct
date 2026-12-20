@@ -45,7 +45,8 @@ This is a capability boundary, not a memory sandbox: the child runs as the same 
 | a verdict outside the vocabulary | `worker_protocol`, naming the value |
 | an action outside the vocabulary | `worker_protocol`, naming the value |
 | a line that is not JSON | `worker_protocol` |
-| a line that is JSON but not an object (`null`, a number, a string, an array) | `worker_protocol`, naming the line |
+| a line that is JSON but not an object (`null`, a number, a string, an array) | `worker_protocol`, naming the line, in both directions |
+| more `decided` lines than `event` lines | `worker_protocol`, with both counts |
 | `ready` with another id | `worker_mismatch` |
 | `ready` with another worker version | `worker_protocol` |
 | nothing before the timeout | `worker_timeout` |
@@ -81,5 +82,5 @@ A pack directory declares its child in `worker.json`, beside `pack.json`:
 ## Not covered in `worker: 1`
 
 - **One process per run.** The wire has no pooling and no backpressure beyond the timeout. A long-lived worker that serves many pipes is a later version, and it needs a session id before it needs anything else.
-- **No streaming decisions.** One `decided` per `event`, in order. A child that answers out of order is `worker_protocol`.
+- **No streaming decisions.** One `decided` per `event`, in order. A child that answers out of order is `worker_protocol`, and so is a child that answers more than once per event: the parent matches answers by position, so a surplus would shift every later answer onto the wrong event. The parent refuses the surplus before it settles a single decision.
 - **No child-to-parent calls.** The child cannot ask the frame anything. A decision that needs more than the event is a decision that belongs in the parent.
