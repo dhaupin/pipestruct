@@ -242,3 +242,28 @@ test('a replacement that keeps the size and restores the mtime is still a change
   assert.notEqual(after.ino, before.ino);
   assert.throws(guard, code('revoked'));
 });
+
+// A traveler document is a file, and a file arrives malformed. Every other
+// malformation in this document is refused by name; a group whose lists are
+// null reached a `for...of` and left as a TypeError, which is a stack trace
+// where the caller was promised a refusal code.
+test('a traveler document with a group that is not a list is refused, not a crash', () => {
+  const broken = [
+    { groups: [{ id: 'tenant-a', permissions: null, objects: ['pipe:pipe-write-coalesce'] }] },
+    { groups: [{ id: 'tenant-a', permissions: ['decide'], objects: null }] },
+    { groups: [{ id: 'tenant-a', permissions: ['decide'], objects: ['pipe:pipe-write-coalesce'], includes: null }] },
+    { schemas: [{ id: 'pack', required: null }] },
+    { schemas: [{ id: 'pack', fields: null }] },
+    { groups: {} },
+    { objects: 'pipe' },
+  ];
+  for (const registryOverride of broken) {
+    const doc = document({ registry: { ...registry, ...registryOverride } });
+    assert.throws(() => initTraveler(doc), code('schema_violation'),
+      `${JSON.stringify(registryOverride)} should be a schema_violation`);
+  }
+});
+
+test('a traveler document whose group list is not a list is refused, not a crash', () => {
+  assert.throws(() => initTraveler(document({ groups: null })), code('schema_violation'));
+});

@@ -67,7 +67,14 @@ export function loadTravelerDocument(path) {
 // not allow, because it is loaded by the code that refuses those.
 export function initTraveler(document) {
   const fabric = createFabric().load({ document: document.registry });
-  const traveler = fabric.init({ id: document.id, layer: document.layer, groups: document.groups ?? [] });
+  // A document that omits its groups holds none; a document that writes
+  // `"groups": null` is malformed, and the fabric refuses it by name rather
+  // than reading a broken field as an empty one.
+  const traveler = fabric.init({
+    id: document.id,
+    layer: document.layer,
+    groups: document.groups === undefined ? [] : document.groups,
+  });
   return { fabric, traveler };
 }
 

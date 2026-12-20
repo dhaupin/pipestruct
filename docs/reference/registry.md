@@ -161,7 +161,7 @@ This repository publishes through it: `pipestruct stage publish before` loads `p
 | `revoked` | a traveler was stopped |
 | `unknown_schema` | a value is checked against a schema the registry does not hold |
 | `duplicate_schema` | a schema is registered twice at the same version |
-| `schema_violation` | a value does not match the loaded shape, or a schema contradicts itself |
+| `schema_violation` | a value does not match the loaded shape, a schema contradicts itself, or a field that must be a list or an object is neither. A registry is a document, so a malformed one is refused by name rather than left to throw: `"permissions": null` in a group is this code, not a stack trace |
 | `unknown_type` | a schema declares a type outside the structural vocabulary |
 
 ## What it is not
