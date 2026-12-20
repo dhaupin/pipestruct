@@ -154,3 +154,13 @@ A dialing rendering takes an optional `pace` lever, and `services/token-bucket` 
 The frame never sleeps and never retries. A sleeping frame is a blocked process with no receipt, and a retrying frame is a hidden policy. Retry, timeout and circuit breaking belong to the transport, which is the caller's code. What the frame guarantees is narrower and more useful: it decides once, it records why, and it never sends more than the pace allows.
 
 `examples/github-forge` is the whole path in one file: the `github-rest` connector shapes the request, the bucket paces it, a pipe decides, and `flush` is the only part that touches a socket.
+
+## The connector's request
+
+The `github-rest` connector builds the URL, so it is where a caller's `path` stops being a string and starts being a destination. The token travels with that request, which makes the path a place a credential can be sent. Three rules, all refusals:
+
+- **The path is relative or it is not sent.** `https://evil.example/x` and `//evil.example/x` both resolve off the base and carry the `Authorization` header with them, so a path that does not start with a single `/` refuses `pipestruct_off_origin_request`. So does a path that normalises out of the base's own prefix: a GitHub Enterprise API lives under `/api/v3`, and `..` segments would climb out of it.
+- **The method is one of seven.** A method carrying a space or a CR is a request line, not a method, and it refuses `pipestruct_bad_event`. The connector upper-cases what it accepts, so `patch` and `PATCH` are the same request.
+- **A header value is a value.** The `etag` becomes `If-None-Match`, so a non-string or one carrying a control character refuses `pipestruct_bad_event` instead of splitting the request.
+
+The base path is kept rather than replaced, which is what makes an Enterprise base work: `https://ghe.example/api/v3` with `/repos/acme/widgets` is `https://ghe.example/api/v3/repos/acme/widgets`, not `https://ghe.example/repos/acme/widgets`.

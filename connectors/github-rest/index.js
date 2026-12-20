@@ -1,19 +1,60 @@
 import { refuse } from '../../src/refusals.mjs';
 
+// The methods a GitHub REST request may carry. Anything else - a method with a
+// space in it, a method that is really a request line - is refused rather than
+// handed to a transport that might be literal about it.
+const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
+// A field value carrying CR, LF or NUL ends the header it is in, and what
+// follows arrives as a header nobody asked for.
+const UNSENDABLE = /[\u0000-\u001f\u007f]/;
+
 export default {
   id: 'github-rest',
   title: 'GitHub REST request shape',
   dials: true,
 
   build({ event, base = 'https://api.github.com', token = null }) {
+    const baseUrl = new URL(base);
     const path = event.payload?.path ?? '/';
-    const url = new URL(path, base);
+    if (typeof path !== 'string') {
+      refuse('bad_event', `${event.id}: path must be a string`);
+    }
+    // The token travels with this request, so the request may not name a host.
+    // An absolute URL or a protocol-relative one resolves off the base and the
+    // credential follows it, which is the whole of the attack.
+    if (!path.startsWith('/') || path.startsWith('//')) {
+      refuse('off_origin_request', `${event.id}: path ${JSON.stringify(path)} does not start with a single /`);
+    }
+    // The base's own path is kept: a GitHub Enterprise API lives under one
+    // (/api/v3), and a leading / in the event path would otherwise replace it.
+    const prefix = baseUrl.pathname.replace(/\/+$/, '');
+    const url = new URL(`${prefix}${path}`, baseUrl.origin);
+    if (url.origin !== baseUrl.origin) {
+      refuse('off_origin_request', `${event.id}: path ${JSON.stringify(path)} resolves to ${url.origin}`);
+    }
+    // `..` segments normalise, and a path that climbs out of the prefix is a
+    // request to a route the connector was not pointed at.
+    if (prefix && !url.pathname.startsWith(`${prefix}/`) && url.pathname !== prefix) {
+      refuse('off_origin_request', `${event.id}: path ${JSON.stringify(path)} climbs out of ${prefix}`);
+    }
+
+    const method = String(event.payload?.method ?? 'GET').toUpperCase();
+    if (!METHODS.has(method)) {
+      refuse('bad_event', `${event.id}: method ${JSON.stringify(method)} is not a GitHub REST method`);
+    }
+
     const headers = { accept: 'application/vnd.github+json' };
     if (token) headers.authorization = `Bearer ${token}`;
-    if (event.payload?.etag) headers['if-none-match'] = event.payload.etag;
+    const etag = event.payload?.etag;
+    if (etag !== undefined && etag !== null) {
+      if (typeof etag !== 'string' || UNSENDABLE.test(etag)) {
+        refuse('bad_event', `${event.id}: etag cannot be sent as If-None-Match`);
+      }
+      if (etag.length > 0) headers['if-none-match'] = etag;
+    }
 
     return {
-      method: event.payload?.method ?? 'GET',
+      method,
       url: url.toString(),
       headers,
       body: event.payload?.body ?? null,
