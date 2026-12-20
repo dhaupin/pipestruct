@@ -39,6 +39,11 @@ export function runWorker({
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
   const manifest = readJsonFile(manifestPath, 'bad_manifest').value;
   const name = manifest.name;
+  // A nameless manifest used to surface as `undefined announced itself as p`,
+  // which sends the reader to the child instead of to the file that is wrong.
+  if (typeof name !== 'string' || name.length === 0) {
+    refuse('bad_pack', `${manifestPath}: no name`);
+  }
   const entry = confineEntry(packDir, manifest.entry);
   if (!existsSync(entry)) refuse('missing_entry', `${name}: ${manifest.entry}`);
 
