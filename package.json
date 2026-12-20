@@ -18,6 +18,7 @@
     "./levers": "./src/levers.mjs",
     "./refusals": "./src/refusals.mjs",
     "./stages": "./src/stages.mjs",
+    "./src/worker-child": null,
     "./src/*": "./src/*.mjs",
     "./classifiers/*": "./classifiers/*.mjs",
     "./connectors/github-rest/gate": "./connectors/github-rest/gate.js",
