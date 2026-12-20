@@ -331,6 +331,12 @@ export function createClassifier(manifest = {}) {
   return Object.freeze({ id, classify, subject, explain, backoff, rules: compiled.length });
 }
 
+// `retry-after` is either delta-seconds or an HTTP-date (RFC 9110), and a date
+// is only read when it names a month. Date.parse is loose enough to accept
+// `2015` as a year, and a reader that guessed at those would invent waits that
+// no forge sent.
+const MONTH = /(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/;
+
 /**
  * The generic reader for a throttle. `retry-after` is standard, and the
  * `x-ratelimit-*` pair is the shape most forges use for a primary limit.
@@ -352,6 +358,10 @@ export function backoffFromHeaders(response = {}, now = Math.floor(Date.now() / 
 
   const direct = pick('retry-after');
   if (direct !== null && /^\d+$/.test(direct.trim())) return Math.max(1, Number(direct.trim()));
+  if (direct !== null && MONTH.test(direct)) {
+    const at = Date.parse(direct);
+    if (Number.isFinite(at)) return Math.max(1, Math.ceil((at - Number(now) * 1000) / 1000));
+  }
 
   const remaining = pick('x-ratelimit-remaining');
   const reset = pick('x-ratelimit-reset');

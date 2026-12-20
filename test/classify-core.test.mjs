@@ -153,3 +153,16 @@ test('a pattern with an escaped backslash is not a control character', () => {
   const classifier = createClassifier({ id: 'backslash', rules: [rule({ pattern: /^\/a\\r\/([^/]+)$/ })] });
   assert.equal(classifier.classify({ method: 'PATCH', path: '/a\\r/7' }).class, OP_CLASS.COALESCIBLE);
 });
+
+// RFC 9110 allows `retry-after` to be delta-seconds OR an HTTP-date, and a forge
+// that says "come back at 07:28" was answered with null: the reader only knew
+// the digits, so the wait fell to whatever the caller's policy was. A date is
+// only honoured when it names a month, because Date.parse reads loose strings -
+// `2015` is a year, and a reader that guessed at those would invent waits.
+test('a retry-after that is an HTTP-date is a wait, and a past one is one second', () => {
+  const at = Date.parse('Wed, 21 Oct 2015 07:28:00 GMT') / 1000;
+  assert.equal(backoffFromHeaders({ status: 429, headers: { 'retry-after': 'Wed, 21 Oct 2015 07:28:00 GMT' } }, at - 60), 60);
+  assert.equal(backoffFromHeaders({ status: 503, headers: { 'Retry-After': 'Sun, 06 Nov 1994 08:49:37 GMT' } }, at), 1);
+  assert.equal(backoffFromHeaders({ status: 429, headers: { 'retry-after': 'not a date' } }), null);
+  assert.equal(backoffFromHeaders({ status: 429, headers: { 'retry-after': '0' } }), 1, 'delta-seconds still wins');
+});
