@@ -53,7 +53,9 @@ A hook attaches to a named point through a registry, and the registry is what ma
 import { CAPABILITY, HOOK, createHooks } from 'pipestruct';
 
 const hooks = createHooks()
-  .register({ point: HOOK.AFTER_DECIDE, id: 'metrics', fn: ({ decided }) => count(decided.verdict) })
+  // The body returns nothing on purpose: a hook that returns a value is
+  // refused as a rewrite, and `() => count(...)` returns whatever count does.
+  .register({ point: HOOK.AFTER_DECIDE, id: 'metrics', fn: ({ decided }) => { count(decided.verdict); } })
   .register({
     point: HOOK.BEFORE_DECIDE,
     id: 'kill-switch',
@@ -67,6 +69,8 @@ runPipe({ pack, events, rendering, hooks });
 ```
 
 A pipe with no hooks is unchanged: `hooks` defaults to null, the frame does not call anything, and the receipts are identical.
+
+A mash runs its members' hooks in member order at each point, and each one answers to the same rules: a return value is `hook_rewrite`, and a throw that is not a refusal is `hook_failed`. Both name the member rather than the mash, because a mash called `mash(a+b)` sends the reader to two files.
 
 ## What a hook cannot do
 
