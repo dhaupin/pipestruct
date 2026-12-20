@@ -11,8 +11,6 @@ import { refuse } from './refusals.mjs';
 // a primitive, so matching is equality and nothing else; a richer predicate
 // would be a language, and a language is what a port would get wrong.
 
-const FALLBACK = Object.freeze({ verdict: 'HELD', action: 'forward', reason: 'no rule matched' });
-
 function assertPrimitive(field, value) {
   const kind = typeof value;
   if (kind === 'string' || kind === 'number' || kind === 'boolean' || value === null) return;
@@ -26,9 +24,26 @@ function matches(when, event) {
   });
 }
 
-export function packFromTable({ id, title = null, properties = [], rules }) {
+// The fallback is required rather than defaulted, because the default would be
+// the engine's policy and not the author's. A table that says nothing about the
+// events it has no rule for is a table that forwards everything it forgot, and
+// the receipt would carry the engine's words instead of the author's. One line
+// per table buys a default somebody chose.
+const assertAnswer = (label, answer) => {
+  for (const field of ['verdict', 'action', 'reason']) {
+    if (typeof answer?.[field] !== 'string' || answer[field].length === 0) {
+      refuse('bad_manifest', `${label}.${field} must be a non-empty string`);
+    }
+  }
+};
+
+export function packFromTable({ id, title = null, properties = [], rules, fallback }) {
   if (typeof id !== 'string' || id.length === 0) refuse('bad_manifest', 'a table pack needs an id');
   if (!Array.isArray(rules)) refuse('bad_manifest', `${id}: rules must be an array`);
+  if (!fallback || typeof fallback !== 'object') {
+    refuse('bad_manifest', `${id}: a table must carry a fallback for the events no rule matches`);
+  }
+  assertAnswer(`${id}: fallback`, fallback);
 
   for (const [index, rule] of rules.entries()) {
     if (!rule || typeof rule !== 'object') refuse('bad_manifest', `${id}: rule ${index} is not an object`);
@@ -41,13 +56,7 @@ export function packFromTable({ id, title = null, properties = [], rules }) {
     if (hasRefuse && typeof rule.refuse !== 'string') {
       refuse('bad_manifest', `${id}: rule ${index} refuse must be a code`);
     }
-    if (hasThen) {
-      for (const field of ['verdict', 'action', 'reason']) {
-        if (typeof rule.then?.[field] !== 'string' || rule.then[field].length === 0) {
-          refuse('bad_manifest', `${id}: rule ${index} then.${field} must be a non-empty string`);
-        }
-      }
-    }
+    if (hasThen) assertAnswer(`${id}: rule ${index} then`, rule.then);
   }
 
   return {
@@ -67,7 +76,13 @@ export function packFromTable({ id, title = null, properties = [], rules }) {
           extra: rule.then.extra ?? null,
         });
       }
-      return decision(FALLBACK);
+      return decision({
+        verdict: fallback.verdict,
+        action: fallback.action,
+        reason: fallback.reason,
+        key: fallback.key ?? null,
+        extra: fallback.extra ?? null,
+      });
     },
   };
 }

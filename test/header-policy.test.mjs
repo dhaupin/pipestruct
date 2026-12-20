@@ -75,6 +75,43 @@ test('a complete policy is left alone, and a weak one is named without being rew
   assert.match(weak.extra.headers['content-security-policy'], /unsafe-inline/);
 });
 
+// A response is a list of headers, and the pack is the last place that still
+// knows the difference between one header and two. Each of these forwarded
+// cleanly before the guard: the duplicate-case pair defeated the wildcard check
+// itself, because the check reads one spelling and the transport may send the
+// other.
+const refuses = (headers, code = 'unsafe_header_policy') => assert.throws(
+  () => headerPack.decide({ event: response('r10', headers), state: new Map() }),
+  (error) => error instanceof PipeRefusal && error.code === code,
+);
+
+test('two spellings of one name are refused, because the policy would be read from the wrong one', () => {
+  refuses({
+    'Access-Control-Allow-Origin': '*',
+    'access-control-allow-origin': 'https://ok.example',
+    'access-control-allow-credentials': 'true',
+  });
+  refuses({ 'X-Content-Type-Options': 'sniff', 'x-content-type-options': 'nosniff' });
+});
+
+test('a value that would split the response is refused, never forwarded', () => {
+  refuses({ 'x-a': 'v\r\nSet-Cookie: pwn=1' });
+  refuses({ 'x-a': 'v\nSet-Cookie: pwn=1' });
+  refuses({ 'x-a': 'v\0z' });
+});
+
+test('a name that cannot be a header is refused', () => {
+  refuses({ 'x-a: b': 'v' });
+  refuses({ 'x a': 'v' });
+  refuses({ '': 'v' });
+});
+
+test('headers that are not a map are a bad event, not a policy', () => {
+  refuses('abc', 'bad_event');
+  refuses([['x-a', 'v']], 'bad_event');
+  refuses({ 'x-a': { nested: true } }, 'bad_event');
+});
+
 test('the pack only claims responses, not requests', () => {
   assert.equal(headerPack.appliesTo(response('r8', {})), true);
   assert.equal(headerPack.appliesTo({ id: 'x', class: OP_CLASS.READ, payload: {} }), false);

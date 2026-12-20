@@ -3,12 +3,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { isAction, isVerdict } from './contract.mjs';
+import { assertDecision } from './contract.mjs';
 import { PERMISSION } from './fabric.mjs';
 import { runPipe } from './harness.mjs';
 import { LAYER } from './layers.mjs';
-import { refuse } from './refusals.mjs';
-import { assertSurface } from './surface.mjs';
+import { readJsonFile, refuse } from './refusals.mjs';
+import { assertSurface, confineEntry } from './surface.mjs';
 
 const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
 
@@ -37,9 +37,14 @@ export function runWorker({
 }) {
   const manifestPath = join(packDir, 'pack.json');
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const manifest = readJsonFile(manifestPath, 'bad_manifest').value;
   const name = manifest.name;
-  const entry = join(packDir, manifest.entry ?? 'index.js');
+  // A nameless manifest used to surface as `undefined announced itself as p`,
+  // which sends the reader to the child instead of to the file that is wrong.
+  if (typeof name !== 'string' || name.length === 0) {
+    refuse('bad_pack', `${manifestPath}: no name`);
+  }
+  const entry = confineEntry(packDir, manifest.entry);
   if (!existsSync(entry)) refuse('missing_entry', `${name}: ${manifest.entry}`);
 
   // The surface is read here, in the parent, before the child is spawned: the
@@ -151,10 +156,11 @@ function settle({ name, decisions, events, rendering, budget, tier, at, fabric, 
       const decided = decisions[index];
       index += 1;
       if (!decided) refuse('worker_protocol', `${name}: missing a decision`);
-      if (!isVerdict(decided.decision?.verdict) || !isAction(decided.decision?.action)) {
-        refuse('worker_protocol', `${name}: ${JSON.stringify(decided.decision).slice(0, 200)}`);
+      try {
+        return assertDecision(decided.decision);
+      } catch (error) {
+        refuse('worker_protocol', `${name}: ${error.detail ?? JSON.stringify(decided.decision).slice(0, 200)}`);
       }
-      return decided.decision;
     },
   });
 }

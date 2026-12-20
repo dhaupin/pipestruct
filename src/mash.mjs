@@ -1,5 +1,5 @@
-import { ACTION, decision } from './contract.mjs';
-import { refuse } from './refusals.mjs';
+import { ACTION, assertDecision, decision } from './contract.mjs';
+import { isRefusal, refuse } from './refusals.mjs';
 
 // Mashing is composition, and composition is where a policy silently loosens.
 // So a mash takes the strictest decision its members reached, never the last
@@ -43,8 +43,10 @@ export function mash(packs, { id } = {}) {
 
       for (const pack of members) {
         if (pack.appliesTo && !pack.appliesTo(event)) continue;
-        const decided = pack.decide(context);
-        if (!decided || typeof decided !== 'object') refuse('bad_mash', `${pack.id} decided nothing`);
+        // A member is a pack, so its decision crosses the same door. Without
+        // this, an action the contract refuses is merely not the most
+        // restrictive, and a missing reason is laundered into `${pack.id}: `.
+        const decided = assertDecision(pack.decide(context));
         considered.push({ pack: pack.id, action: decided.action });
         if (!winner || RESTRICTIVENESS[decided.action] > RESTRICTIVENESS[winner.decided.action]) {
           winner = { pack, decided };
@@ -63,7 +65,7 @@ export function mash(packs, { id } = {}) {
 
       return decision({
         ...winner.decided,
-        reason: `${winner.pack.id}: ${winner.decided.reason ?? ''}`.trim(),
+        reason: `${winner.pack.id}: ${winner.decided.reason}`.trim(),
         key: winner.decided.key ?? event.key ?? null,
         extra: { ...(winner.decided.extra ?? {}), mash: { decidedBy: winner.pack.id, considered } },
       });
@@ -72,13 +74,30 @@ export function mash(packs, { id } = {}) {
     // A mash's hooks are its members' hooks, run in order at each point. The
     // harness scopes the whole set to this mash's own runs, which is the same
     // scope each member would have had on its own.
+    //
+    // The loop answers to the same rule the harness applies to one pack's hook:
+    // a return value is how a rewrite starts, so any value is refused, and a
+    // failure that is not a refusal is `hook_failed`. Calling `fn(context)` and
+    // dropping the result let a member return `{action: 'drop'}` and hear
+    // nothing, which is the silence this rule exists to end.
     hooks: Object.freeze(
       Object.fromEntries(
         ['beforeDecide', 'afterDecide', 'afterForward', 'onRefusal']
           .map((point) => {
-            const fns = members.map((pack) => pack.hooks?.[point]).filter(Boolean);
+            const fns = members
+              .filter((pack) => typeof pack.hooks?.[point] === 'function')
+              .map((pack) => ({ id: pack.id, fn: pack.hooks[point] }));
             return [point, fns.length === 0 ? undefined : (context) => {
-              for (const fn of fns) fn(context);
+              for (const { id, fn } of fns) {
+                let result;
+                try {
+                  result = fn(context);
+                } catch (error) {
+                  if (isRefusal(error)) throw error;
+                  refuse('hook_failed', `${id} at ${point}: ${error?.message ?? error}`);
+                }
+                if (result !== undefined) refuse('hook_rewrite', `${id} at ${point} returned a value`);
+              }
             }];
           })
           .filter(([, fn]) => fn),

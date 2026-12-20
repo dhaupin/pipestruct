@@ -4,9 +4,10 @@ The harness owns the order of operations: plan the trace entry, apply the
 pack's decision, then settle. The trace is therefore never behind the effect.
 """
 
-from .contract import ACTION, OP_CLASS, VERDICT, decision, is_action, is_verdict, receipt
+from .contract import ACTION, OP_CLASS, VERDICT, assert_decision, decision, is_action, is_verdict, readonly, receipt
+from .hooks import HOOK, pack_hooks, run_hook, run_pack_hooks
 from .levers import coalesce, create_budget, defer_event, squash
-from .refusals import refuse
+from .refusals import Refusal, refuse
 from .trace import create_trace
 
 
@@ -42,9 +43,26 @@ def normalize(raw):
 
 
 def run_pipe(pack, events, rendering, budget=None, tier="private", at=0, trace=None,
-             traveler=None, mode="live", pace=None):
+             traveler=None, mode="live", pace=None, hooks=None):
     if budget is None:
         budget = create_budget(100)
+    # A pack's own hooks are validated before the first event, so a bad hook
+    # cannot fail halfway through a run.
+    pack_hooks(pack)
+    try:
+        return _run(pack, events, rendering, budget, tier, at, trace, traveler, mode, pace, hooks)
+    except Refusal as refusal:
+        # A hook may record a refusal, and may not replace one. A failure inside
+        # the hook is swallowed here so the original refusal is what a caller
+        # sees.
+        try:
+            run_hook(hooks, HOOK["ON_REFUSAL"], {"pipe": pack["id"], "error": refusal, "tier": tier})
+        except Exception:  # noqa: BLE001 - the original refusal outranks the observer
+            pass
+        raise
+
+
+def _run(pack, events, rendering, budget, tier, at, trace, traveler, mode, pace, hooks):
     t = trace if trace is not None else create_trace(pipe=pack["id"], tier=tier, mode=mode, budget=budget.limit)
     receipts = []
     pending = {}
@@ -54,12 +72,17 @@ def run_pipe(pack, events, rendering, budget=None, tier="private", at=0, trace=N
 
     for raw in events:
         event = normalize(raw)
+        run_pack_hooks(pack, HOOK["BEFORE_DECIDE"], {"pipe": pack["id"], "event": readonly(event), "tier": tier})
+        run_hook(hooks, HOOK["BEFORE_DECIDE"], {"pipe": pack["id"], "event": readonly(event), "tier": tier})
         decided = pack["decide"]({"event": event, "state": state, "budget": budget, "at": clock})
         # The one boundary every decider crosses, in process or in a sandbox.
-        if not is_verdict(decided.get("verdict")):
-            refuse("unknown_verdict", str(decided.get("verdict")))
-        if not is_action(decided.get("action")):
-            refuse("unknown_action", str(decided.get("action")))
+        assert_decision(decided)
+        # A decision and an outcome are frozen for the same reason the event is:
+        # a hook that could rewrite either would make the trace a record of what
+        # a hook preferred.
+        seen = {"pipe": pack["id"], "event": readonly(event), "decided": readonly(decided), "tier": tier}
+        run_pack_hooks(pack, HOOK["AFTER_DECIDE"], seen)
+        run_hook(hooks, HOOK["AFTER_DECIDE"], seen)
 
         t["plan"]({
             "event": event["id"],
@@ -86,7 +109,7 @@ def run_pipe(pack, events, rendering, budget=None, tier="private", at=0, trace=N
                                     attribution=_attribute_for(traveler, pack, budget)))
         elif action in (ACTION["FORWARD"], ACTION["DEGRADE"]):
             outcome = _settle_forward(pack, event, decided, rendering, budget, t, receipts,
-                                      clock, pace, traveler)
+                                      clock, pace, traveler, hooks, tier)
             if outcome["deferred"]:
                 queue.append(defer_event(event, at=clock, max_age_ms=outcome["maxAgeMs"]))
         elif action == ACTION["DROP"]:
@@ -109,7 +132,8 @@ def run_pipe(pack, events, rendering, budget=None, tier="private", at=0, trace=N
                     else "coalesced %s writes of %s" % (len(slot["events"]), key)),
             key=key,
         )
-        outcome = _settle_forward(pack, merged, decided, rendering, budget, t, receipts, clock, pace, traveler)
+        outcome = _settle_forward(pack, merged, decided, rendering, budget, t, receipts, clock, pace,
+                                  traveler, hooks, tier)
         if outcome["deferred"]:
             queue.append(defer_event(merged, at=clock, max_age_ms=outcome["maxAgeMs"]))
         clock += 1
@@ -117,7 +141,7 @@ def run_pipe(pack, events, rendering, budget=None, tier="private", at=0, trace=N
     return {"receipts": receipts, "trace": t["to_dict"](), "state": state, "queue": queue}
 
 
-def _settle_forward(pack, event, decided, rendering, budget, t, receipts, at, pace, traveler):
+def _settle_forward(pack, event, decided, rendering, budget, t, receipts, at, pace, traveler, hooks, tier):
     # Pacing is the outside world's limit and the budget is the frame's own, so
     # pacing is asked first: a call that never happens must not spend a budget.
     if rendering["dials"] and pace is not None and not pace.take(1):
@@ -138,6 +162,10 @@ def _settle_forward(pack, event, decided, rendering, budget, t, receipts, at, pa
         return {"deferred": True, "maxAgeMs": bounded["extra"]["maxAgeMs"]}
 
     outcome = rendering["send"](event)
+    seen = {"pipe": pack["id"], "event": readonly(event), "decided": readonly(decided),
+            "outcome": readonly(outcome), "tier": tier}
+    run_pack_hooks(pack, HOOK["AFTER_FORWARD"], seen)
+    run_hook(hooks, HOOK["AFTER_FORWARD"], seen)
     t["settle"](event["id"], outcome)
     receipts.append(receipt(pack["id"], event, decided, outcome=outcome["rendering"], at=at,
                             attribution=_attribute_for(traveler, pack, budget)))

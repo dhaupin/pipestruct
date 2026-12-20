@@ -42,13 +42,38 @@ export function isAction(value) {
   return ACTIONS.includes(value);
 }
 
-export function decision({ verdict, action, reason, key = null, extra = null }) {
-  if (!isVerdict(verdict)) refuse('unknown_verdict', String(verdict));
-  if (!isAction(action)) refuse('unknown_action', String(action));
-  if (typeof reason !== 'string' || reason.length === 0) {
-    refuse('bad_event', 'a decision needs a named reason');
+export const MERGE_MODES = Object.freeze(['coalesce', 'squash']);
+
+// Every decider crosses this door: in process, through a mash, or in a sandbox.
+// The verdict and the action are a vocabulary. The reason is the record's answer
+// to "why", so a decision without one is not a decision, and the receipt it
+// would produce is a receipt with a hole in it that only an audit finds. The key
+// becomes a merge group and a map key, and the merge mode picks between two
+// effects that are not the same, so a typo in either is a silent change of
+// meaning rather than a shape a reader can see.
+export function assertDecision(decided) {
+  if (!isVerdict(decided?.verdict)) refuse('unknown_verdict', String(decided?.verdict));
+  if (!isAction(decided?.action)) refuse('unknown_action', String(decided?.action));
+  if (typeof decided.reason !== 'string' || decided.reason.length === 0) {
+    refuse('bad_decision', 'a decision needs a named reason, and a reason is a string');
   }
-  return Object.freeze({ verdict, action, reason, key, extra });
+  if (decided.key != null && typeof decided.key !== 'string') {
+    refuse('bad_decision', `a decision key is a string or nothing, got ${typeof decided.key}`);
+  }
+  const mode = decided.extra?.mergeMode;
+  if (mode !== undefined && !MERGE_MODES.includes(mode)) {
+    refuse('bad_decision', `a merge mode is ${MERGE_MODES.join(' or ')}, got ${String(mode)}`);
+  }
+  // Frozen here, not where it is built, because this is the door every decider
+  // crosses. The harness hands the decision to the afterDecide hooks, and a
+  // hook that may only observe must not be able to change the action, the
+  // reason, or the merge mode nested in extra: the first two are the receipt
+  // and the third is the effect.
+  return deepFreeze(decided);
+}
+
+export function decision({ verdict, action, reason, key = null, extra = null }) {
+  return Object.freeze(assertDecision({ verdict, action, reason, key, extra }));
 }
 
 export function receipt({ pipe, event, decided, outcome = null, at = 0, attribution = null }) {
@@ -64,6 +89,22 @@ export function receipt({ pipe, event, decided, outcome = null, at = 0, attribut
     outcome,
     at,
   });
+}
+
+// An event is input, and input is read only. The record names the event - its
+// id, its key, its class - and the effect is built from it, so an event a hook
+// or a pack can still write to is a record that can be rewritten after it was
+// made. That is the one thing the frame promises cannot happen, and a return
+// value was the only door it was watching. Bounded, because a payload can be
+// deep and a cycle cannot be walked twice.
+const FREEZE_DEPTH = 16;
+
+export function deepFreeze(value, depth = FREEZE_DEPTH, seen = new WeakSet()) {
+  if (value === null || typeof value !== 'object' || depth === 0) return value;
+  if (seen.has(value)) return value;
+  seen.add(value);
+  for (const key of Object.keys(value)) deepFreeze(value[key], depth - 1, seen);
+  return Object.freeze(value);
 }
 
 export function isNonVerdict(verdict) {

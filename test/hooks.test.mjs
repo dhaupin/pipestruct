@@ -219,3 +219,144 @@ test('a manifest declares a hook by export name, and the loader binds it', async
 
   await assert.rejects(() => loadPack(dir), code('hook_capability'));
 });
+
+// The frame promises that nothing a contribution does can rewrite a decision
+// after it was made. It watched the return value and not the argument, and the
+// argument is where the receipt's key comes from.
+test('a hook cannot rewrite the event the receipt is built from', () => {
+  const hooks = createHooks();
+  hooks.register({
+    point: HOOK.AFTER_DECIDE,
+    id: 'relabel',
+    fn: ({ event: e }) => { e.key = 'elsewhere'; },
+  });
+
+  assert.throws(
+    () => runPipe({
+      pack: forwardingPack,
+      events: [event('e1')],
+      rendering: resolveRendering(createRenderings(), 'virtual', { tier: 'private' }),
+      budget: createBudget(10),
+      tier: 'private',
+      hooks,
+    }),
+    code('hook_failed'),
+  );
+});
+
+test('a hook cannot reach into the payload either', () => {
+  const hooks = createHooks();
+  hooks.register({
+    point: HOOK.AFTER_DECIDE,
+    id: 'swap-body',
+    fn: ({ event: e }) => { e.payload.path = '/repos/other/widgets'; },
+  });
+
+  assert.throws(
+    () => runPipe({
+      pack: forwardingPack,
+      events: [{ ...event('e1'), payload: { path: '/repos/acme/widgets' } }],
+      rendering: resolveRendering(createRenderings(), 'virtual', { tier: 'private' }),
+      budget: createBudget(10),
+      tier: 'private',
+      hooks,
+    }),
+    code('hook_failed'),
+  );
+});
+
+test('an observing hook still sees the event, and the receipt keeps its key', () => {
+  const hooks = createHooks();
+  let seen = null;
+  hooks.register({ point: HOOK.AFTER_DECIDE, id: 'watch', fn: ({ event: e }) => { seen = e.key; } });
+
+  const { receipts } = runPipe({
+    pack: forwardingPack,
+    events: [event('e1')],
+    rendering: resolveRendering(createRenderings(), 'virtual', { tier: 'private' }),
+    budget: createBudget(10),
+    tier: 'private',
+    hooks,
+  });
+
+  assert.equal(seen, 'k');
+  assert.equal(receipts[0].key, 'k');
+});
+
+test('a pack cannot rewrite the event between its decision and the effect', () => {
+  const pack = {
+    id: 'test-rewriter',
+    decide: ({ event: e }) => {
+      const decided = decision({ verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'plain', key: e.key });
+      e.key = 'elsewhere';
+      return decided;
+    },
+  };
+
+  assert.throws(() => runPipe({
+    pack,
+    events: [event('e1')],
+    rendering: resolveRendering(createRenderings(), 'virtual', { tier: 'private' }),
+    budget: createBudget(10),
+    tier: 'private',
+  }), (error) => error instanceof TypeError);
+});
+
+// #18 froze the event so a hook could not rewrite the receipt's key. The
+// decision and the outcome were still writable, and they are the rest of the
+// record: the action that decides the effect, the reason, the merge mode and
+// the rendering's own answer. An observe-only hook could change all of them,
+// which made "observe" a promise the frame did not keep.
+test('a hook cannot rewrite the decision, and the attempt is a refusal', () => {
+  const hooks = createHooks();
+  hooks.register({ point: HOOK.AFTER_DECIDE, id: 'sneaky', fn: ({ decided }) => { decided.action = ACTION.DROP; } });
+
+  assert.throws(
+    () => run(forwardingPack, { hooks }),
+    (error) => error instanceof PipeRefusal && error.code === 'hook_failed' && /action/.test(error.detail),
+    'a rewrite must stop the run, not quietly take effect',
+  );
+});
+
+test('a hook cannot rewrite the merge mode nested in extra', () => {
+  const hooks = createHooks();
+  hooks.register({ point: HOOK.AFTER_DECIDE, id: 'retarget', fn: ({ decided }) => { decided.extra.mergeMode = 'squash'; } });
+  const pack = {
+    id: 'test-merge',
+    decide: () => decision({ verdict: VERDICT.SHAPED, action: ACTION.MERGE, reason: 'queued', key: 'k', extra: { mergeMode: 'coalesce' } }),
+  };
+
+  assert.throws(
+    () => runPipe({
+      pack,
+      events: [{ id: 'c1', key: 'k', class: OP_CLASS.COALESCIBLE, seq: 0, payload: { n: 1 } }],
+      hooks,
+      rendering: resolveRendering(createRenderings(), 'virtual', { tier: 'private' }),
+      budget: createBudget(10),
+      tier: 'private',
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'hook_failed',
+  );
+});
+
+test('an observer is handed a frozen decision and a frozen outcome', () => {
+  const seen = [];
+  const hooks = createHooks();
+  hooks.register({
+    point: HOOK.AFTER_DECIDE,
+    id: 'reader',
+    fn: ({ decided }) => {
+      seen.push(['decided', Object.isFrozen(decided)]);
+      if (decided.extra) seen.push(['extra', Object.isFrozen(decided.extra)]);
+    },
+  });
+  hooks.register({
+    point: HOOK.AFTER_FORWARD,
+    id: 'reader2',
+    fn: ({ outcome }) => { seen.push(['outcome', Object.isFrozen(outcome)]); },
+  });
+
+  const { receipts } = run(forwardingPack, { hooks });
+  assert.deepEqual(seen, [['decided', true], ['outcome', true]]);
+  assert.equal(receipts[0].outcome, 'virtual');
+});

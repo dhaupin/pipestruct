@@ -49,9 +49,12 @@ test('there are conformance cases, and each one names what it proves', () => {
 
 for (const item of cases) {
   test(`conformance: ${item.id}`, async () => {
-    const pack = await resolvePack(item.given.pack);
     const renderings = createRenderings();
-    const run = () => {
+    // The pack is resolved inside the run, so a table that is refused at load
+    // is a case outcome. Resolving it outside made a load-time refusal an
+    // uncaught throw, which meant the suite could not state that rule at all.
+    const run = async () => {
+      const pack = await resolvePack(item.given.pack);
       const rendering = resolveRendering(renderings, item.given.rendering ?? 'virtual', {
         tier: item.given.tier,
         armedKey: item.given.rendering && item.given.rendering !== 'virtual' ? 'conformance' : null,
@@ -66,12 +69,12 @@ for (const item of cases) {
     };
 
     if (item.expect.refuses) {
-      assert.throws(run, (error) => error instanceof PipeRefusal && error.code === item.expect.refuses,
+      await assert.rejects(run, (error) => error instanceof PipeRefusal && error.code === item.expect.refuses,
         `${item.id} should refuse with ${item.expect.refuses}`);
       return;
     }
 
-    const { receipts } = run();
+    const { receipts } = await run();
     assert.equal(receipts.length, item.expect.receipts.length, `${item.id} receipt count`);
     item.expect.receipts.forEach((expected, index) => {
       for (const [field, value] of Object.entries(expected)) {

@@ -29,7 +29,20 @@ export default {
       });
     }
 
-    if (event.payload?.etag) state.set(event.key, event.payload.etag);
+    // The etag is stored and later echoed into a request as `If-None-Match`, so
+    // it is checked here: a value carrying CR or LF would split that request the
+    // same way a header value splits a response, and the state would replay it
+    // for every later read of this key.
+    const offered = event.payload?.etag;
+    if (offered !== undefined && offered !== null) {
+      if (typeof offered !== 'string') {
+        refuse('bad_event', `${event.id} carries a non-string etag`);
+      }
+      if (/[\u0000-\u001f\u007f]/.test(offered)) {
+        refuse('bad_event', `${event.id} carries a control character in its etag`);
+      }
+      if (offered.length > 0) state.set(event.key, offered);
+    }
 
     return decision({
       verdict: VERDICT.HELD,

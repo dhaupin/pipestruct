@@ -42,7 +42,7 @@ Every pack directory holds a `pack.json` that satisfies SPEC v1.
 }
 ```
 
-The name must be kebab case and must match the directory. The entry must exist. Two packs may not claim one id. `pipestruct lint <tree>` enforces all four rules, walks a tiered tree, and exits non-zero on any refusal.
+The name must be kebab case and must match the directory. The entry must exist and must be a string: there is no `index.js` default, because a default is a second opinion about a manifest the lint already refuses. Two packs may not claim one id. `pipestruct lint <tree>` enforces all four rules, walks a tiered tree, and exits non-zero on any refusal, and the loader and the sandboxed runner refuse the same manifest rather than reading it more generously.
 
 ## The pack module
 
@@ -69,6 +69,14 @@ export default {
 ```
 
 `decide` receives the event, the instance state, the live budget and the clock. It returns a decision. It never dials, and it never sleeps. Sleeping and sending are the harness's job, which is what makes the pack testable against a fixed list of events.
+
+A decision is checked at one door, whether it was built with `decision()` or handed back as a plain object, whether the decider ran in process, inside a mash, or in a sandbox. The verdict and the action are a closed vocabulary, and three more rules ride with them:
+
+- **The reason is a string, and there is one.** The reason is the record's answer to why, so a decision without one is refused with `pipestruct_bad_decision` rather than written as a receipt with a hole in it. A missing reason used to reach the trace and be found only by an audit, after the run had reported success.
+- **The key is a string or nothing.** The key becomes the merge group and the map key that groups writes, so a number or an object there is a group nobody can name.
+- **The merge mode is `coalesce` or `squash`.** The two are not the same effect: coalesce keeps the last write per key, squash folds the group into one operation. A typo used to fall through to coalesce, so a pack that meant squash silently discarded writes.
+
+A sandboxed decider gets the same answer under the worker's own name, `pipestruct_worker_protocol`, because the frame cannot tell a pack that is wrong from a pack that is lying. A mash refuses the member that broke the rule and names the rule, rather than letting a member's decision be outranked into silence or its missing reason be filled in by the mash.
 
 ## The operation classes
 
@@ -151,6 +159,18 @@ A rendering that dials refuses while unarmed with `pipestruct_unarmed_rendering`
 
 A dialing rendering takes an optional `pace` lever, and `services/token-bucket` is the one that ships. The frame asks the bucket before it spends the budget, because a call that never happens must not cost a call. An empty bucket defers the event with the reason `paced, no token` and a `BOUNDED` verdict, and the deferral carries a `maxAgeMs` like any other.
 
+The bucket is a ceiling, so both halves of it are checked. `take(n)` is a positive whole number of calls, refused with `pipestruct_bad_spend` otherwise: a negative count used to mint tokens above the ceiling, so one call bought a burst, and a burst is the one thing a bucket exists to prevent. A capacity is a non-negative whole number and a refill rate is a finite number, refused with `pipestruct_bad_event` otherwise. Zero is a real answer on both: a bucket that starts closed and opens as it refills is how a kill switch is built.
+
 The frame never sleeps and never retries. A sleeping frame is a blocked process with no receipt, and a retrying frame is a hidden policy. Retry, timeout and circuit breaking belong to the transport, which is the caller's code. What the frame guarantees is narrower and more useful: it decides once, it records why, and it never sends more than the pace allows.
 
 `examples/github-forge` is the whole path in one file: the `github-rest` connector shapes the request, the bucket paces it, a pipe decides, and `flush` is the only part that touches a socket.
+
+## The connector's request
+
+The `github-rest` connector builds the URL, so it is where a caller's `path` stops being a string and starts being a destination. The token travels with that request, which makes the path a place a credential can be sent. Three rules, all refusals:
+
+- **The path is relative or it is not sent.** `https://evil.example/x` and `//evil.example/x` both resolve off the base and carry the `Authorization` header with them, so a path that does not start with a single `/` refuses `pipestruct_off_origin_request`. So does a path that normalises out of the base's own prefix: a GitHub Enterprise API lives under `/api/v3`, and `..` segments would climb out of it.
+- **The method is one of seven.** A method carrying a space or a CR is a request line, not a method, and it refuses `pipestruct_bad_event`. The connector upper-cases what it accepts, so `patch` and `PATCH` are the same request.
+- **A header value is a value.** The `etag` becomes `If-None-Match`, so a non-string or one carrying a control character refuses `pipestruct_bad_event` instead of splitting the request.
+
+The base path is kept rather than replaced, which is what makes an Enterprise base work: `https://ghe.example/api/v3` with `/repos/acme/widgets` is `https://ghe.example/api/v3/repos/acme/widgets`, not `https://ghe.example/repos/acme/widgets`.

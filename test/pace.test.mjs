@@ -123,3 +123,37 @@ test('a bucket that is not started does not leave a timer behind', () => {
   bucket.stop();
   assert.equal(bucket.running, false);
 });
+
+// A take is an increment, the same rule the budget keeps. A negative count
+// mints tokens above the ceiling, so one call buys a burst, and a burst is the
+// one thing a bucket exists to prevent.
+test('a take cannot be a refund, so the bucket keeps its ceiling', () => {
+  let clock = 0;
+  const bucket = createTokenBucket({ capacity: 2, refillPerSecond: 0, now: () => clock });
+
+  for (const n of [-100, 0, 0.5, NaN, '1', null]) {
+    assert.throws(() => bucket.take(n), (error) => error instanceof PipeRefusal && error.code === 'bad_spend',
+      `a take of ${String(n)} is not a number of calls`);
+  }
+  assert.equal(bucket.tokens, 2, 'the refused takes did not touch the ceiling');
+
+  let granted = 0;
+  while (bucket.take(1)) granted += 1;
+  assert.equal(granted, 2, 'a capacity of two grants two calls and not a burst');
+});
+
+test('a bucket refuses a configuration that is not a pace', () => {
+  for (const bad of [
+    { capacity: -1 },
+    { capacity: 2.5 },
+    { capacity: '2' },
+    { refillPerSecond: -1 },
+    { refillPerSecond: NaN },
+    { refillPerSecond: Infinity },
+    { now: 5 },
+  ]) {
+    assert.throws(() => createTokenBucket(bad), (error) => error instanceof PipeRefusal && error.code === 'bad_event',
+      `expected a refusal for ${JSON.stringify(bad)}`);
+  }
+  assert.equal(createTokenBucket({ capacity: 0, refillPerSecond: 0 }).take(1), false, 'a closed bucket is a real bucket');
+});

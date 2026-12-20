@@ -24,6 +24,10 @@ class Budget:
         return self.spent >= self.limit
 
     def spend(self, n=1):
+        # A spend only ever moves the counter up. A negative or fractional count
+        # is a refund or a guess, and the budget is handed to every pack.
+        if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+            refuse("bad_spend", "a spend is a positive whole number of calls, got %s" % n)
         if self.spent + n > self.limit:
             return False
         self.spent += n

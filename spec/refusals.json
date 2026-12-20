@@ -21,6 +21,9 @@
     "layer_capability": "an extension imports authority its layer does not grant",
     "service_unmanaged": "a service that runs inside the frame cannot be started, stopped or tiered",
     "unsafe_header_policy": "a response would cross the browser boundary with a policy that cannot hold",
+    "off_origin_request": "a request would leave the host the connector was pointed at, taking its credential with it",
+    "bad_spend": "a lever was asked to spend something other than a positive whole number of calls",
+    "bad_decision": "a decider returned something the contract refuses: no named reason, a key that is not a string, or a merge mode the frame does not have",
     "secret_in_payload": "a payload carries a credential shape and would reach the network or a history",
     "unscannable_payload": "a payload cannot be scanned within the depth and node bounds, so it is not passed",
     "budget_exhausted": "the budget is spent and the event cannot be forwarded",
@@ -70,6 +73,7 @@
     "worker_mismatch": "the sandboxed pack announced an id other than the one the registry allowed",
     "ledger_corrupt": "a spend ledger that cannot be read is not a fresh ledger, so the budget refuses instead of refunding",
     "ledger_unwritable": "a spend that cannot be recorded is a spend the next process would repeat, so the budget refuses",
+    "ledger_busy": "a ledger shared by two runs is locked while one of them counts a spend, and a lock that outlasts the wait refuses rather than spending against a count nobody read",
     "traveler_missing": "a traveler document that is not there is not a traveler, so the run refuses rather than running unmanaged",
     "traveler_corrupt": "a traveler document that cannot be read or is the wrong schema refuses instead of falling back to an anonymous run"
   }

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 const spec = JSON.parse(
   readFileSync(new URL('../spec/refusals.json', import.meta.url), 'utf8'),
@@ -30,6 +30,51 @@ export class PipeRefusal extends Error {
 
 export function refuse(code, detail) {
   throw new PipeRefusal(code, detail);
+}
+
+// A file the caller named is input, not a bug. A missing path, a directory
+// where a file was asked for, and text that is not JSON are the three ways a
+// named file fails, and all three are refusals with the code the verb owns -
+// never a stack trace out of node:fs, which would leave the CLI exiting 1 and
+// a caller reading "a finding" where nothing was decided. The bytes ride along
+// because a receipt hashes the file it read.
+export function readJsonFile(path, code) {
+  let bytes;
+  try {
+    bytes = readFileSync(path);
+  } catch (error) {
+    const why = error?.code === 'ENOENT'
+      ? 'no such file'
+      : error?.code === 'EISDIR'
+        ? 'is a directory'
+        : error?.code === 'EACCES'
+          ? 'is not readable'
+          : error?.message ?? 'cannot be read';
+    refuse(code, `${path}: ${why}`);
+  }
+  try {
+    return { bytes, value: JSON.parse(bytes.toString('utf8')) };
+  } catch (error) {
+    refuse(code, `${path}: ${error.message}`);
+  }
+}
+
+// The same law on the way out: a path the caller named and this engine cannot
+// write is a refusal, not an ENOENT that escapes as an engine error after the
+// decision was already made and printed.
+export function writeJsonFile(path, value, code = 'bad_usage') {
+  try {
+    writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+  } catch (error) {
+    const why = error?.code === 'ENOENT'
+      ? 'no such directory'
+      : error?.code === 'EISDIR'
+        ? 'is a directory'
+        : error?.code === 'EACCES'
+          ? 'is not writable'
+          : error?.message ?? 'cannot be written';
+    refuse(code, `${path}: ${why}`);
+  }
 }
 
 export function isRefusal(value) {

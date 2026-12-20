@@ -1,4 +1,5 @@
-import { closeSync, existsSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { closeSync, existsSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import { PipeRefusal, refuse } from './refusals.mjs';
 
 // A budget that survives a restart. The in-memory lever is the default and the
@@ -16,8 +17,70 @@ const SCHEMA = 1;
 // A ledger that cannot be read is not a fresh ledger. Every failure mode here
 // refuses rather than starting at zero, because the zero case is the one an
 // attacker wants and the one a crash produces.
-export function createFileLedger(path) {
+// Two runs that share one ledger is the case a quota has to survive: ten
+// matrix jobs each holding their own count spend the quota ten times over, and
+// the wire sees every one of them. A lock is what makes the count shared, and
+// the wait is bounded so a holder that died mid-spend refuses as `ledger_busy`
+// instead of hanging the run.
+const LOCK_WAIT_MS = 2_000;
+const LOCK_STALE_MS = 5_000;
+const LOCK_POLL_MS = 5;
+
+const sleep = (ms) => {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    // The spend is synchronous, so the wait is too. It is microseconds of a
+    // lock held around one read and one rename.
+  }
+};
+
+function acquire(lock, { waitMs, staleMs }) {
+  const deadline = Date.now() + waitMs;
+  for (;;) {
+    try {
+      const fd = openSync(lock, 'wx');
+      try {
+        writeSync(fd, String(process.pid));
+      } finally {
+        closeSync(fd);
+      }
+      return;
+    } catch (error) {
+      if (error.code !== 'EEXIST') refuse('ledger_unwritable', `${lock}: ${error.code ?? error.message}`);
+    }
+    // A holder that died leaves its lock behind, and a lock nobody may break
+    // is a ledger bricked by one crash.
+    try {
+      if (Date.now() - statSync(lock).mtimeMs > staleMs) {
+        unlinkSync(lock);
+        continue;
+      }
+    } catch {
+      continue;
+    }
+    if (Date.now() >= deadline) refuse('ledger_busy', `${lock}: another run held the ledger for ${waitMs}ms`);
+    sleep(LOCK_POLL_MS);
+  }
+}
+
+export function createFileLedger(path, { waitMs = LOCK_WAIT_MS, staleMs = LOCK_STALE_MS } = {}) {
+  const lock = `${path}.lock`;
   return {
+    // The count is read and written inside one lock, so the pair is a
+    // transaction rather than two runs reading zero and both writing one.
+    transaction(fn) {
+      acquire(lock, { waitMs, staleMs });
+      try {
+        return fn();
+      } finally {
+        try {
+          unlinkSync(lock);
+        } catch {
+          // the work is done; a stray lock is the smaller problem
+        }
+      }
+    },
+
     read() {
       if (!existsSync(path)) return 0;
       let raw;
@@ -45,7 +108,9 @@ export function createFileLedger(path) {
     // than a half-written file that would read as corrupt on the next start.
     write(spent) {
       const body = `${JSON.stringify({ schemaVersion: SCHEMA, spent })}\n`;
-      const temp = `${path}.tmp`;
+      // A temp path per writer, because two runs can share one ledger file and
+      // a fixed `.tmp` is a file they take turns tearing in half.
+      const temp = `${path}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
       try {
         const fd = openSync(temp, 'w');
         try {
@@ -55,6 +120,11 @@ export function createFileLedger(path) {
         }
         renameSync(temp, path);
       } catch (error) {
+        try {
+          unlinkSync(temp);
+        } catch {
+          // the write failed; a stray temp file is the second problem
+        }
         refuse('ledger_unwritable', `${path}: ${error.code ?? error.message}`);
       }
     },
@@ -83,20 +153,37 @@ export function createLedgerBudget({ limit, ledger }) {
       return spent >= limit;
     },
     spend(n = 1) {
-      if (spent + n > limit) return false;
-      // The write comes first. A spend that is counted in memory but not on
-      // disk is a spend the next process will repeat, so a ledger that cannot
-      // record it refuses instead of overspending. The wrapping lives here
-      // rather than in the file ledger so the promise holds for any ledger an
-      // operator supplies.
-      try {
-        ledger.write(spent + n);
-      } catch (error) {
-        if (error instanceof PipeRefusal) throw error;
-        refuse('ledger_unwritable', `${error.code ?? error.message}`);
-      }
-      spent += n;
-      return true;
+      // The file records a count, so a count that is not a whole number of
+      // calls writes a ledger the next read refuses as corrupt. That is a
+      // quota bricked by one call, so the shape is checked before the write.
+      if (!Number.isInteger(n) || n < 1) refuse('bad_spend', `a spend is a positive whole number of calls, got ${n}`);
+
+      // The count is re-read inside the transaction, because a cached count is
+      // this process's memory of the ledger rather than the ledger. Two runs
+      // sharing a file both read zero at start; without this they both write
+      // one, and the quota they agreed to hold is spent twice.
+      const commit = () => {
+        const current = ledger.read();
+        if (current + n > limit) {
+          spent = current;
+          return false;
+        }
+        // The write comes first. A spend that is counted in memory but not on
+        // disk is a spend the next process will repeat, so a ledger that cannot
+        // record it refuses instead of overspending. The wrapping lives here
+        // rather than in the file ledger so the promise holds for any ledger an
+        // operator supplies.
+        try {
+          ledger.write(current + n);
+        } catch (error) {
+          if (error instanceof PipeRefusal) throw error;
+          refuse('ledger_unwritable', `${error.code ?? error.message}`);
+        }
+        spent = current + n;
+        return true;
+      };
+
+      return typeof ledger.transaction === 'function' ? ledger.transaction(commit) : commit();
     },
   };
 }

@@ -12,6 +12,7 @@ import { LAYER } from '../src/layers.mjs';
 import { createBudget } from '../src/levers.mjs';
 import { PipeRefusal } from '../src/refusals.mjs';
 import { createRenderings, resolveRendering } from '../src/renderings.mjs';
+import { loadPack } from '../src/packs.mjs';
 import { runWorker } from '../src/worker.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -113,6 +114,21 @@ export default {
   );
 });
 
+test('a sandboxed decision with no named reason is refused too, not just a bad verdict', () => {
+  const packDir = makePack('pipe-mute', `
+export default {
+  id: 'pipe-mute',
+  decide() { return { verdict: 'HELD', action: 'forward' }; },
+};
+`);
+
+  assert.throws(
+    () => runWorker({ packDir, events: [event()], rendering: rendering(), budget: createBudget(10) }),
+    (error) => error.code === 'worker_protocol' && /named reason/.test(error.detail),
+    'the boundary checked the verdict and the action and let the reason through',
+  );
+});
+
 test('a pack that hangs is killed and named, rather than hanging the frame', () => {
   const packDir = makePack('pipe-hangs', `
 export default {
@@ -162,4 +178,41 @@ export default { id: 'pipe-role', decide() { return { verdict: 'HELD', action: '
 
   const ok = run({ kind: 'init', worker: 1, role: 'packs', permissions: ['observe', 'decide'] });
   assert.match(ok.stdout, /"kind":"ready"/);
+});
+
+// The manifest is input, and the worker reads it before it spawns anything, so
+// a manifest the lint would refuse cannot reach the child by another door. Each
+// of these used to answer about the child - `undefined announced itself as p`,
+// or a TypeError out of `resolve` that arrived as an engine error.
+test('a manifest with no name is refused before the child exists', () => {
+  const packDir = makePack('pipe-nameless', `
+export default { id: 'pipe-nameless', decide() { return { verdict: 'HELD', action: 'forward', reason: 'ok' }; } };
+`, { name: undefined });
+
+  assert.throws(
+    () => runWorker({ packDir, events: [event()], rendering: rendering(), budget: createBudget(10) }),
+    code('bad_pack'),
+  );
+});
+
+test('a manifest with no entry is refused, not defaulted to index.js', () => {
+  for (const entry of [undefined, '', 42, ['index.js']]) {
+    const packDir = makePack('pipe-no-entry', `
+export default { id: 'pipe-no-entry', decide() { return { verdict: 'HELD', action: 'forward', reason: 'ok' }; } };
+`, { entry });
+
+    assert.throws(
+      () => runWorker({ packDir, events: [event()], rendering: rendering(), budget: createBudget(10) }),
+      code('missing_entry'),
+      `entry ${JSON.stringify(entry)} is refused`,
+    );
+  }
+});
+
+test('the same manifest rule holds for the in-process loader', async () => {
+  const packDir = makePack('pipe-loader-entry', `
+export default { id: 'pipe-loader-entry', decide() { return { verdict: 'HELD', action: 'forward', reason: 'ok' }; } };
+`, { entry: 42 });
+
+  await assert.rejects(loadPack(packDir), code('missing_entry'));
 });

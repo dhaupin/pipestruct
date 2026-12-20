@@ -144,3 +144,27 @@ test('a record kind with no shape here is refused, not guessed', () => {
     (error) => code('schema_violation')(error) && /no shape here/.test(error.detail),
   );
 });
+
+// A forward that settled as a deferral never made the call: pacing or the
+// budget said no. The receipt is the audit trail for a throttler, so it must
+// not report a call that did not happen — that is the lie `actionOf` exists to
+// stop, and reading plans alone told it.
+test('a forward that settled as a deferral is a deferral in the receipt', () => {
+  const path = traceFile(
+    [{ event: { id: 'e1' }, key: 'a', action: ACTION.FORWARD }, { event: { id: 'e2' }, key: 'b', action: ACTION.FORWARD }],
+    [
+      [{ id: 'e1' }, { deferred: true, reason: 'budget exhausted, deferred' }],
+      [{ id: 'e2' }, { rendering: 'virtual', ok: true }],
+    ],
+  );
+  assert.equal(actionOf(JSON.parse(readFileSync(path, 'utf8'))), 'defer');
+  assert.equal(receiptFor(path, { at: '2026-12-19T00:00:00.000Z' }).meta.action, 'defer');
+});
+
+test('a run that only forwarded is still a forward', () => {
+  const path = traceFile(
+    [{ event: { id: 'e1' }, key: 'a', action: ACTION.FORWARD }],
+    [[{ id: 'e1' }, { rendering: 'virtual', ok: true }]],
+  );
+  assert.equal(receiptFor(path, { at: '2026-12-19T00:00:00.000Z' }).meta.action, 'forward');
+});

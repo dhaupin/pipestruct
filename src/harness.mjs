@@ -1,4 +1,4 @@
-import { ACTION, OP_CLASS, VERDICT, decision, isAction, isVerdict, receipt } from './contract.mjs';
+import { ACTION, OP_CLASS, VERDICT, assertDecision, decision, deepFreeze, receipt } from './contract.mjs';
 import { coalesce, createBudget, deferEvent, squash } from './levers.mjs';
 import { refuse } from './refusals.mjs';
 import { createTrace } from './trace.mjs';
@@ -101,10 +101,9 @@ export function runPipe({
     runHook(hooks, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
     const decided = decide({ event, state, budget, at: clock });
     // A decider may hand back a raw object instead of going through decision(),
-    // so the vocabulary is checked here too. This is the one boundary every
+    // so the whole shape is checked here too. This is the one boundary every
     // decider crosses: in process, in a mash, or in a sandbox.
-    if (!isVerdict(decided?.verdict)) refuse('unknown_verdict', String(decided?.verdict));
-    if (!isAction(decided?.action)) refuse('unknown_action', String(decided?.action));
+    assertDecision(decided);
     runPackHooks(pack, HOOK.AFTER_DECIDE, { pipe: pack.id, event, decided, tier });
     runHook(hooks, HOOK.AFTER_DECIDE, { pipe: pack.id, event, decided, tier });
 
@@ -183,7 +182,10 @@ export function runPipe({
     // the hook is swallowed here so the original refusal is what a caller sees.
     if (hooks) {
       try {
-        runHook(hooks, HOOK.ON_REFUSAL, { pipe: pack.id, error, tier });
+        // The refusal is the frame's answer, so an observer reads it and does
+        // not edit it: a hook that renamed the code would be renaming the
+        // reason the caller sees.
+        runHook(hooks, HOOK.ON_REFUSAL, { pipe: pack.id, error: deepFreeze(error), tier });
       } catch {
         // deliberately empty: the original refusal outranks the observer
       }
@@ -223,7 +225,11 @@ function settleForward({ pack, event, decided, rendering, budget, t, receipts, p
     return { deferred: true, maxAgeMs: bounded.extra.maxAgeMs };
   }
 
-  const outcome = rendering.send(event);
+  // The outcome is the effect's own record, and it is what the trace settles
+  // and the receipt names. Frozen before a hook sees it, for the same reason
+  // the event is: an observer that can rewrite it can report a call that did
+  // not happen, or a status the wire never returned.
+  const outcome = deepFreeze(rendering.send(event));
   runPackHooks(pack, HOOK.AFTER_FORWARD, { pipe, event, decided, outcome, tier });
   runHook(hooks, HOOK.AFTER_FORWARD, { pipe, event, decided, outcome, tier });
   t.settle(event.id, outcome);
@@ -247,12 +253,15 @@ function normalize(raw) {
   if (!Object.values(OP_CLASS).includes(raw.class)) {
     refuse('bad_event', `${raw.id} has unknown class ${raw.class}`);
   }
-  return {
+  // Frozen before any extension code sees it: a hook that rewrites the event
+  // after the decision would be rewriting the receipt's key and the effect's
+  // destination, and it would be doing it without returning anything.
+  return deepFreeze({
     id: raw.id,
     key: raw.key ?? null,
     class: raw.class,
     op: raw.op ?? null,
     seq: Number.isInteger(raw.seq) ? raw.seq : 0,
     payload: raw.payload ?? null,
-  };
+  });
 }

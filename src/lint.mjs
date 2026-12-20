@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, join, resolve, sep } from 'node:path';
 import { scanSurface } from './surface.mjs';
 
 const SEMVER = /^\d+\.\d+\.\d+/;
@@ -44,7 +44,14 @@ export function lintPacks(root) {
     if (typeof manifest.version !== 'string' || !SEMVER.test(manifest.version)) {
       problems.push('version must be semver');
     }
-    if (typeof manifest.entry !== 'string' || !existsSync(join(dir, manifest.entry))) {
+    // The pack's directory is the unit of trust, and lint is where an author
+    // reads that first: an entry that climbs out of it is refused here rather
+    // than at the load that would have run it.
+    if (typeof manifest.entry !== 'string') {
+      problems.push('entry must name an existing file');
+    } else if (!resolve(dir, manifest.entry).startsWith(`${resolve(dir)}${sep}`)) {
+      problems.push('entry must stay inside the pack directory');
+    } else if (!existsSync(join(dir, manifest.entry))) {
       problems.push('entry must name an existing file');
     }
     if (manifest.hooks !== undefined) {
@@ -98,7 +105,11 @@ function findPackDirs(root, found = [], depth = 0) {
     return found;
   }
   for (const entry of entries) {
-    if (entry.isDirectory()) findPackDirs(join(root, entry.name), found, depth + 1);
+    // A linked pack is a pack: skipping the link would leave it unlinted while
+    // the loader refused it, which is the drift this walk exists to avoid.
+    if (entry.isDirectory() || entry.isSymbolicLink()) {
+      findPackDirs(join(root, entry.name), found, depth + 1);
+    }
   }
   return found;
 }

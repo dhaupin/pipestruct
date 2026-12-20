@@ -34,6 +34,10 @@ A hook returns nothing.
 
 Not "its return value is ignored". A return value is refused with `hook_rewrite`, because a return value is how a rewrite starts, and the shape of a decision is small enough that somebody will try. The alternative is a hook that returns a different verdict and a trace that records the new one, which turns the trace from a record of what happened into a record of what a hook preferred.
 
+The event is frozen too, to a depth of sixteen. A return value was only one door into the record: a hook that writes `event.key` or `event.payload.path` changes the key the receipt carries and the destination the effect is sent to, without returning anything at all. The normalized event is frozen before any contribution sees it, so that write throws, and `runHook` turns a throw that is not a refusal into `hook_failed` - the same fail-closed answer a hook that raises gets. A pack that rewrites the event in its own `decide` stops the run the same way. Reading the event is unaffected: a hook may hold it, log it, and compare it, and the receipt it inspects is the receipt the run records.
+
+The decision and the outcome are frozen the same way, because they are the rest of the record. A decision carries the action that decides the effect, the reason the receipt quotes, and the merge mode nested in `extra` that decides whether two writes coalesce or squash. An outcome carries what the rendering answered: which rendering ran, what it reported, and what the trace settles. An `observe` capability that could write any of those is not an observe capability, so `assertDecision` freezes the decision where every decider crosses it, and the harness freezes the outcome before a hook sees it. In an ES module the write throws, `runHook` refuses with `hook_failed`, and the run stops; in sloppy code the write is a no-op and the record keeps the truth either way. The refusal handed to `onRefusal` is frozen for the same reason: a hook that renamed its code would be renaming the reason the caller sees.
+
 If you need to change an outcome, that is a pack. Packs are tested, they are receipted, and they are the thing the whole design is arranged around. A hook is a witness with a veto.
 
 ## The registry is the gate
@@ -49,7 +53,9 @@ A hook attaches to a named point through a registry, and the registry is what ma
 import { CAPABILITY, HOOK, createHooks } from 'pipestruct';
 
 const hooks = createHooks()
-  .register({ point: HOOK.AFTER_DECIDE, id: 'metrics', fn: ({ decided }) => count(decided.verdict) })
+  // The body returns nothing on purpose: a hook that returns a value is
+  // refused as a rewrite, and `() => count(...)` returns whatever count does.
+  .register({ point: HOOK.AFTER_DECIDE, id: 'metrics', fn: ({ decided }) => { count(decided.verdict); } })
   .register({
     point: HOOK.BEFORE_DECIDE,
     id: 'kill-switch',
@@ -63,6 +69,8 @@ runPipe({ pack, events, rendering, hooks });
 ```
 
 A pipe with no hooks is unchanged: `hooks` defaults to null, the frame does not call anything, and the receipts are identical.
+
+A mash runs its members' hooks in member order at each point, and each one answers to the same rules: a return value is `hook_rewrite`, and a throw that is not a refusal is `hook_failed`. Both name the member rather than the mash, because a mash called `mash(a+b)` sends the reader to two files.
 
 ## What a hook cannot do
 

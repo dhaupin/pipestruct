@@ -1,11 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+
+// A load, not a resolution: `import.meta.resolve` maps a wildcard without
+// checking the file exists, which is how a path to nothing looked fine.
+const importSync = (specifier) => createRequire(join(root, 'package.json')).resolve(specifier);
 
 // The package surface is what a consumer can import, and a release that
 // documents an import the package does not ship is a release that lies. 0.3.0
@@ -101,4 +107,35 @@ test('the specifiers the docs write actually resolve', () => {
     assert.ok(resolved.startsWith('file://'), `${specifier} did not resolve to a file`);
     assert.ok(existsSync(fileURLToPath(resolved)), `${specifier} resolved to a missing file`);
   }
+});
+
+// A module a consumer can import must come back. `worker-child` is a program:
+// it reads stdin at import and never returns, so the `./src/*` wildcard handed
+// an importer a hang instead of an error, which is worse than a refusal because
+// it looks like a slow build. It is spawned by path, never by specifier, so
+// blocking it costs nothing.
+test('a shipped path that is a program is not importable, and everything else is', () => {
+  assert.equal(pkg.exports['./src/worker-child'], null, 'worker-child must be blocked, not wildcarded');
+  assert.throws(() => import.meta.resolve('pipestruct/src/worker-child'), (error) => error.code === 'ERR_PACKAGE_PATH_NOT_EXPORTED');
+  // The extension form maps through the wildcard to `worker-child.mjs.mjs`,
+  // so it fails to load rather than hanging. It must not reach the program.
+  assert.throws(
+    () => importSync('pipestruct/src/worker-child.mjs'),
+    (error) => /worker-child\.mjs\.mjs/.test(error.message),
+  );
+});
+
+test('every module the wildcard exposes imports without hanging', () => {
+  const names = readdirSync(join(root, 'src'))
+    .filter((name) => name.endsWith('.mjs') && name !== 'worker-child.mjs')
+    .map((name) => name.replace(/\.mjs$/, ''));
+
+  // One child, one import at a time, the name printed first: if it hangs, the
+  // last line of output is the module that did it.
+  const script = names.map((name) => `process.stdout.write(${JSON.stringify(name + '\n')}); await import('pipestruct/src/${name}');`).join('\n');
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], { cwd: root, encoding: 'utf8', timeout: 60_000 });
+
+  assert.equal(result.error?.code, undefined, `a module hung on import; last one reached:\n${result.stdout}`);
+  assert.equal(result.status, 0, `${result.stderr}\nlast module reached:\n${result.stdout}`);
+  assert.equal(result.stdout.trim().split('\n').length, names.length, 'every module was reached');
 });

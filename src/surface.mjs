@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { basename, dirname, relative, resolve } from 'node:path';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { refuse } from './refusals.mjs';
 
 // A pack decides. It does not act, dial, read the host, or carry its own
@@ -191,16 +191,36 @@ export function scanSurface(entryPath, { limit = 200 } = {}) {
       }
     }
 
+    // A dynamic import with a literal specifier is an import, and it has no
+    // `from`, so the patterns above cannot see it: `await import('node:fs')`
+    // reaches the host in one line and reads as no import at all. The literal
+    // is classified like any other specifier. Only a specifier that is not a
+    // literal is refused for being unreadable, because that one cannot be
+    // classified at all.
     for (const match of noComments.matchAll(DYNAMIC_RE)) {
       const after = noComments.slice(match.index + match[0].length).replace(/^\s+/, '');
-      if (after[0] !== "'" && after[0] !== '"') {
+      const quote = after[0];
+      const end = quote === "'" || quote === '"' ? after.indexOf(quote, 1) : -1;
+      if (end === -1) {
         record(file, 'a computed import cannot be audited, so the pack is not loaded');
+        continue;
       }
+      const verdict = classify(after.slice(1, end), file, packDir);
+      if (verdict.follow) queue.push(verdict.follow);
+      else if (verdict.code) record(file, verdict.detail, verdict.code);
     }
 
     for (const [pattern, name, why] of HOST_GLOBALS) {
       if (pattern.test(noStrings)) record(file, `${name}: ${why}`);
     }
+  }
+
+  // A scan that stopped before the queue emptied did not pass, it ran out of
+  // budget. The limit exists so one pack cannot make the gate read a tree
+  // forever, and a pack can bury the import it wants past any file count, so
+  // running out is a refusal rather than a clean report.
+  if (queue.length > 0) {
+    record(start, `the scan stopped after ${files.length} file(s) with ${queue.length} still to read`);
   }
 
   return { ok: findings.length === 0, findings, files };
@@ -213,4 +233,31 @@ export function assertSurface(entryPath, { name = null } = {}) {
   const rest = report.findings.length > 1 ? ` (and ${report.findings.length - 1} more)` : '';
   refuse(first.code, `${name ?? basename(dirname(entryPath))}: ${first.detail}${rest}`);
   return report;
+}
+
+// The pack's own directory is the unit of trust, so the entry the manifest
+// names is read inside it. `entry: "../../src/ledger.mjs"` would otherwise hand
+// the scan a different root and the pack would be the frame; a symlink in the
+// pack that points out is the same escape with a file's blessing, so the check
+// is on where the file really is. A missing entry is not refused here: the
+// caller owns that message, and it has the manifest in hand.
+export function confineEntry(dir, entry) {
+  const base = resolve(dir);
+  // SPEC v1 makes the entry required, and the lint already refuses a manifest
+  // without one. A default here would be a second opinion: a pack the lint
+  // rejects would still run, under a name it never chose.
+  if (typeof entry !== 'string' || entry.length === 0) {
+    refuse('missing_entry', `${basename(base)}: pack.json names no entry`);
+  }
+  const target = resolve(base, entry);
+  if (!target.startsWith(`${base}${sep}`)) {
+    refuse('bad_manifest', `entry ${entry} is outside ${basename(base)}`);
+  }
+  if (!existsSync(target)) return target;
+  const realBase = realpathSync(base);
+  const realTarget = realpathSync(target);
+  if (!realTarget.startsWith(`${realBase}${sep}`)) {
+    refuse('bad_manifest', `entry ${entry} resolves outside ${basename(base)}`);
+  }
+  return target;
 }

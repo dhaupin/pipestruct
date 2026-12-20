@@ -24,13 +24,14 @@ No dependencies, no install step, Python 3.8 or newer. Run it from this director
 - **Table packs** (`pack_from_table`), which is how a case file names a pack a port can run.
 - **A durable budget** (`FileLedger`), in the same file format as the JavaScript engine, so one quota can be shared across two processes in two languages.
 - **Renderings** `virtual`, `file` and `srv`; `http` and `forge` refuse `unimplemented_transport` until a transport is injected.
+- **Hooks** (`create_hooks`), the same four points with the same capabilities: `observe` is a call, `refuse` is a call plus the right to raise, and `onRefusal` allows only `observe` because the refusal is already leaving. A hook returns nothing — a return value is refused as `hook_rewrite` — and the event, the decision and the outcome reach it read-only, so a write is `hook_failed` rather than a rewrite. A pack may carry its own hooks, scoped to its own runs.
 
 ## What it does not do, and says so
 
 | gap | why |
 |---|---|
 | load a JavaScript pack | the port runs data, not `import()`. That is the point: a case that needs this engine's packs cannot be run by any other engine |
-| mash, hooks, worker isolation, fabric and travelers | unported. A mash is composition over members, and a hook is a call point; neither is needed to prove the case files |
+| mash, worker isolation, fabric and travelers | unported. A mash is composition over members; the fabric is a registry; a traveler is a file. None of them is needed to prove the case files |
 | the CLI verbs beyond `run` and `conformance` | `lint`, `layers`, `core`, `audit` and the stage gates are this repository's own checks, not the contract |
 
 The skip list in the conformance report is the honest measure of that table: those cases name a pack the port cannot load, and they are reported as skipped rather than counted as passing.

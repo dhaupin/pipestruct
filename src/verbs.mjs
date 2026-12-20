@@ -1,6 +1,6 @@
 import { audit, fromJSON } from './trace.mjs';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { accessSync, constants, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 import { LAYER_PERMISSIONS, OBJECT_KINDS, PERMISSIONS, createFabric } from './fabric.mjs';
 import { STAGE_NAMES, createStage } from './stages.mjs';
@@ -16,7 +16,7 @@ import { createRenderings, resolveRendering } from './renderings.mjs';
 import { runPipe } from './harness.mjs';
 import { readWorkerSpec, runForeignWorker } from './worker.mjs';
 import { recordsFor } from './records.mjs';
-import { CODES, PREFIX, isRefusal, refuse } from './refusals.mjs';
+import { CODES, PREFIX, isRefusal, readJsonFile, refuse, writeJsonFile } from './refusals.mjs';
 import { TIERS } from './tiers.mjs';
 import { AGENT_TOOLS, PERMISSION_MODES, agentFromFile } from './agent.mjs';
 
@@ -50,7 +50,12 @@ export const verbTable = {
   // bad one. Exit 1 is a finding (some file is wrong); exit 2 stays a refusal.
   agents: ({ dir }) => {
     if (!dir) refuse('bad_usage', 'pipestruct agents <dir>');
-    const files = readdirSync(dir).filter((file) => file.endsWith('.md')).sort();
+    let files;
+    try {
+      files = readdirSync(dir).filter((file) => file.endsWith('.md')).sort();
+    } catch (error) {
+      refuse('bad_usage', `${dir}: ${error?.code === 'ENOENT' ? 'no such directory' : error.message}`);
+    }
     if (files.length === 0) refuse('bad_manifest', `${dir} has no .md agent definitions`);
     const verdicts = files.map((file) => {
       try {
@@ -88,7 +93,7 @@ export const verbTable = {
     // One body, three claims. `--pack` is what turns a receipt into a forging
     // anybody can repeat, so the file carries all three when it is given.
     const written = records.origin ? records : records.receipt;
-    if (out) writeFileSync(out, `${JSON.stringify(written, null, 2)}\n`);
+    if (out) writeJsonFile(out, written);
     return { ok: true, verb: 'receipt', out: out ?? null, ...records, record: records.receipt };
   },
 
@@ -132,7 +137,22 @@ export const verbTable = {
     // names the pipe, so the registry gate and the id check are unchanged.
     const foreign = existsSync(join(packDir, 'worker.json')) ? readWorkerSpec(packDir) : null;
     const pack = foreign ? null : await loadPack(packDir);
-    const events = JSON.parse(readFileSync(eventsPath, 'utf8'));
+    const events = readJsonFile(eventsPath, 'bad_event').value;
+    // A file that parses but is not a list of events is the same mistake as one
+    // that does not parse: the run has nothing to decide, and saying so is a
+    // refusal rather than a TypeError out of the for-of in the harness.
+    if (!Array.isArray(events)) refuse('bad_event', `${eventsPath}: expected an array of events`);
+    // The trace is the record of the run, so a run whose record cannot be
+    // written must not happen: the path is checked here, before the pipe is
+    // given an event, rather than discovered after the decisions are made.
+    if (tracePath) {
+      try {
+        accessSync(dirname(tracePath), constants.W_OK);
+      } catch (error) {
+        refuse('bad_usage', `${tracePath}: ${error?.code === 'ENOENT' ? 'no such directory' : 'is not writable'}`);
+      }
+      if (existsSync(tracePath) && statSync(tracePath).isDirectory()) refuse('bad_usage', `${tracePath}: is a directory`);
+    }
     const renderings = createRenderings();
     const resolved = resolveRendering(renderings, rendering, { tier, armedKey: null });
     // A traveler document is how a receipt names a tenant across a restart.
@@ -144,7 +164,7 @@ export const verbTable = {
       : createBudget(budget);
     const result = foreign
       ? runForeignWorker({
-        id: JSON.parse(readFileSync(manifestPath, 'utf8')).name,
+        id: readJsonFile(manifestPath, 'bad_manifest').value.name,
         command: foreign.command,
         label: foreign.label,
         events,
@@ -169,12 +189,12 @@ export const verbTable = {
       });
     // The trace is returned either way; `--trace` writes the same object to a
     // file so a receipt can point at it. The run does not learn a second clock.
-    if (tracePath) writeFileSync(tracePath, `${JSON.stringify(result.trace, null, 2)}\n`);
+    if (tracePath) writeJsonFile(tracePath, result.trace);
     return { ok: true, verb: 'run', tier, rendering, ...result, tracePath };
   },
 
   replay: async ({ tracePath, packDir }) => {
-    const trace = fromJSON(JSON.parse(readFileSync(tracePath, 'utf8')));
+    const trace = fromJSON(readJsonFile(tracePath, 'trace_missing').value);
     // A pack decided elsewhere replays the same way it runs: the child answers
     // the recorded events and this engine settles them, so the determinism
     // claim covers the wire rather than only the in-process path.
@@ -194,7 +214,7 @@ export const verbTable = {
     const budget = createBudget(trace.budget ?? 100);
     const result = foreign
       ? runForeignWorker({
-        id: JSON.parse(readFileSync(join(packDir, 'pack.json'), 'utf8')).name,
+        id: readJsonFile(join(packDir, 'pack.json'), 'bad_manifest').value.name,
         command: foreign.command,
         label: foreign.label,
         events,
@@ -220,7 +240,7 @@ export const verbTable = {
   },
 
   audit: ({ tracePath }) => {
-    const trace = JSON.parse(readFileSync(tracePath, 'utf8'));
+    const trace = readJsonFile(tracePath, 'trace_missing').value;
     const result = audit(trace);
     return { ...result, verb: 'audit', tracePath };
   },
@@ -291,7 +311,7 @@ export const verbTable = {
         for (const name of readdirSync(packs)) {
           const manifest = join(packs, name, 'pack.json');
           if (!existsSync(manifest)) continue;
-          registry.validate({ schema: 'pack/1', value: JSON.parse(readFileSync(manifest, 'utf8')) });
+          registry.validate({ schema: 'pack/1', value: readJsonFile(manifest, 'bad_pack').value });
         }
       },
     });

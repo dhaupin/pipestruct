@@ -74,8 +74,10 @@ test('a refusal in any member stops the mash, and the refusal is the member\'s',
 
 test('member hooks run through the mash, in member order', () => {
   const seen = [];
-  const a = { ...pack('a', ACTION.FORWARD), hooks: { afterDecide: () => seen.push('a') } };
-  const b = { ...pack('b', ACTION.FORWARD), hooks: { afterDecide: () => seen.push('b') } };
+  // A hook returns nothing: `() => seen.push('a')` returns a length, which the
+  // rule refuses as a rewrite.
+  const a = { ...pack('a', ACTION.FORWARD), hooks: { afterDecide: () => { seen.push('a'); } } };
+  const b = { ...pack('b', ACTION.FORWARD), hooks: { afterDecide: () => { seen.push('b'); } } };
   run(mash([a, b]));
   assert.deepEqual(seen, ['a', 'b']);
 });
@@ -104,4 +106,55 @@ test('a mash cannot hide a member the registry never approved', () => {
   // The same mash without the smuggled member runs, so the refusal was the
   // member and not the mash.
   assert.equal(run(mash([approved], { id: 'mash:all' }), { fabric, traveler })[0].action, ACTION.FORWARD);
+});
+
+// The mash compared actions and then built its answer with decision(), which
+// fills in a reason. A member that named none became "pipe: " and the audit
+// called it named, so the frame wrote a reason nobody gave.
+test('a member that cannot name its reason stops the mash', () => {
+  const mute = mash([{ id: 'pipe-mute', decide: () => ({ verdict: VERDICT.HELD, action: ACTION.FORWARD }) }], { id: 'mash-mute' });
+
+  assert.throws(() => runPipe({
+    pack: mute,
+    events: [event('e1')],
+    rendering: resolveRendering(createRenderings(), 'virtual', { tier: 'private' }),
+    budget: createBudget(5),
+    tier: 'private',
+  }), code('bad_decision'), 'a mash must not invent the reason a member omitted');
+});
+
+// An action the contract refuses is not "less restrictive". It used to be
+// outranked into silence by a member that decided properly.
+test('a member with an action outside the vocabulary stops the mash', () => {
+  const typo = mash([
+    { id: 'pipe-a', decide: () => decision({ verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'plain' }) },
+    { id: 'pipe-b', decide: () => ({ verdict: VERDICT.HELD, action: 'forwrd', reason: 'typo' }) },
+  ], { id: 'mash-typo' });
+
+  assert.throws(() => runPipe({
+    pack: typo,
+    events: [event('e1')],
+    rendering: resolveRendering(createRenderings(), 'virtual', { tier: 'private' }),
+    budget: createBudget(5),
+    tier: 'private',
+  }), code('unknown_action'), 'a typo must not become a forward');
+});
+
+// A mash is a composition, not a laundering surface. A member's hook answers to
+// the same rule a pack's does — a return value is how a rewrite starts, so any
+// value is refused — and the refusal names the member, because "the mash
+// returned a value" sends the reader to the wrong file.
+test('a member hook that returns a value is refused, not ignored', () => {
+  const a = { ...pack('a', ACTION.FORWARD), hooks: { afterDecide: () => ({ action: 'drop' }) } };
+  assert.throws(() => run(mash([pack('b', ACTION.FORWARD), a])), code('hook_rewrite'));
+});
+
+test('a member hook that throws is hook_failed, and names the member', () => {
+  const a = { ...pack('member-a', ACTION.FORWARD), hooks: { afterDecide: () => { throw new Error('boom'); } } };
+  assert.throws(
+    () => run(mash([pack('member-b', ACTION.FORWARD), a])),
+    // The mash's own id is `mash(member-b+member-a)`, so a substring match
+    // would pass on the wrong name. The member comes first or it is not named.
+    (error) => error instanceof PipeRefusal && error.code === 'hook_failed' && /^member-a at afterDecide/.test(error.detail),
+  );
 });
