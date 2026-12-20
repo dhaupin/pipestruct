@@ -66,6 +66,22 @@ export function receipt({ pipe, event, decided, outcome = null, at = 0, attribut
   });
 }
 
+// An event is input, and input is read only. The record names the event - its
+// id, its key, its class - and the effect is built from it, so an event a hook
+// or a pack can still write to is a record that can be rewritten after it was
+// made. That is the one thing the frame promises cannot happen, and a return
+// value was the only door it was watching. Bounded, because a payload can be
+// deep and a cycle cannot be walked twice.
+const FREEZE_DEPTH = 16;
+
+export function deepFreeze(value, depth = FREEZE_DEPTH, seen = new WeakSet()) {
+  if (value === null || typeof value !== 'object' || depth === 0) return value;
+  if (seen.has(value)) return value;
+  seen.add(value);
+  for (const key of Object.keys(value)) deepFreeze(value[key], depth - 1, seen);
+  return Object.freeze(value);
+}
+
 export function isNonVerdict(verdict) {
   return NON_VERDICT.has(verdict);
 }

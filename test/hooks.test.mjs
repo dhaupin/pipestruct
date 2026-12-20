@@ -219,3 +219,85 @@ test('a manifest declares a hook by export name, and the loader binds it', async
 
   await assert.rejects(() => loadPack(dir), code('hook_capability'));
 });
+
+// The frame promises that nothing a contribution does can rewrite a decision
+// after it was made. It watched the return value and not the argument, and the
+// argument is where the receipt's key comes from.
+test('a hook cannot rewrite the event the receipt is built from', () => {
+  const hooks = createHooks();
+  hooks.register({
+    point: HOOK.AFTER_DECIDE,
+    id: 'relabel',
+    fn: ({ event: e }) => { e.key = 'elsewhere'; },
+  });
+
+  assert.throws(
+    () => runPipe({
+      pack: forwardingPack,
+      events: [event('e1')],
+      rendering: resolveRendering(createRenderings(), 'virtual', { tier: 'private' }),
+      budget: createBudget(10),
+      tier: 'private',
+      hooks,
+    }),
+    code('hook_failed'),
+  );
+});
+
+test('a hook cannot reach into the payload either', () => {
+  const hooks = createHooks();
+  hooks.register({
+    point: HOOK.AFTER_DECIDE,
+    id: 'swap-body',
+    fn: ({ event: e }) => { e.payload.path = '/repos/other/widgets'; },
+  });
+
+  assert.throws(
+    () => runPipe({
+      pack: forwardingPack,
+      events: [{ ...event('e1'), payload: { path: '/repos/acme/widgets' } }],
+      rendering: resolveRendering(createRenderings(), 'virtual', { tier: 'private' }),
+      budget: createBudget(10),
+      tier: 'private',
+      hooks,
+    }),
+    code('hook_failed'),
+  );
+});
+
+test('an observing hook still sees the event, and the receipt keeps its key', () => {
+  const hooks = createHooks();
+  let seen = null;
+  hooks.register({ point: HOOK.AFTER_DECIDE, id: 'watch', fn: ({ event: e }) => { seen = e.key; } });
+
+  const { receipts } = runPipe({
+    pack: forwardingPack,
+    events: [event('e1')],
+    rendering: resolveRendering(createRenderings(), 'virtual', { tier: 'private' }),
+    budget: createBudget(10),
+    tier: 'private',
+    hooks,
+  });
+
+  assert.equal(seen, 'k');
+  assert.equal(receipts[0].key, 'k');
+});
+
+test('a pack cannot rewrite the event between its decision and the effect', () => {
+  const pack = {
+    id: 'test-rewriter',
+    decide: ({ event: e }) => {
+      const decided = decision({ verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'plain', key: e.key });
+      e.key = 'elsewhere';
+      return decided;
+    },
+  };
+
+  assert.throws(() => runPipe({
+    pack,
+    events: [event('e1')],
+    rendering: resolveRendering(createRenderings(), 'virtual', { tier: 'private' }),
+    budget: createBudget(10),
+    tier: 'private',
+  }), (error) => error instanceof TypeError);
+});

@@ -1,4 +1,4 @@
-import { ACTION, OP_CLASS, VERDICT, decision, isAction, isVerdict, receipt } from './contract.mjs';
+import { ACTION, OP_CLASS, VERDICT, decision, deepFreeze, isAction, isVerdict, receipt } from './contract.mjs';
 import { coalesce, createBudget, deferEvent, squash } from './levers.mjs';
 import { refuse } from './refusals.mjs';
 import { createTrace } from './trace.mjs';
@@ -247,12 +247,15 @@ function normalize(raw) {
   if (!Object.values(OP_CLASS).includes(raw.class)) {
     refuse('bad_event', `${raw.id} has unknown class ${raw.class}`);
   }
-  return {
+  // Frozen before any extension code sees it: a hook that rewrites the event
+  // after the decision would be rewriting the receipt's key and the effect's
+  // destination, and it would be doing it without returning anything.
+  return deepFreeze({
     id: raw.id,
     key: raw.key ?? null,
     class: raw.class,
     op: raw.op ?? null,
     seq: Number.isInteger(raw.seq) ? raw.seq : 0,
     payload: raw.payload ?? null,
-  };
+  });
 }
