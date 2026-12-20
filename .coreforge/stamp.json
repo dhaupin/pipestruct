@@ -1,9 +1,31 @@
 {
   "coreforge": "1.9.0",
   "files": {
+    ".github/dependabot.yml": "423af5848825db834fdcf314feec50dbcec8354213a5bf085cb503ad18a25bb1",
+    ".github/workflows/docs-deploy.yml": "e5904aa242ddb1828d34dd31c077aa999544b37b0b09f498edacfe36785b2683",
+    ".github/workflows/publish.yml": "b6ec784d0106175d2ab1a6ab06a36376f702d94dea6c797f5e8f082a1ad45921",
+    ".github/workflows/staging-ff-sync.yml": "d438b51951f3a12af0222e187aa0d52d1a437c4784411103d27f5a9d44235993",
+    ".github/workflows/test.yml": "dd4202f60c638a41990977d6d8ef41e024e12529ca0bbfbb1d15868215ea19b1",
     ".gitignore": "8bd1c5e0ada9fa14d2d6a87f5d74c52ac3650629c6d7f16d0f83d8fba58622e6",
+    "AGENTS.md": "bd517c5d57e4b68f4ea6d93a83291dc53c9e1700a5962e1831d84a4161dc51f4",
+    "CHANGELOG.md": "4b859f124e92785a28ffd3cf213ddd263f9da911a19374f0854319391f750e4a",
+    "DEPLOY.md": "3f0138735fa38af0780cba632d40dfaa432039d6391c1d80d64fd378d9975e7f",
+    "LICENSE": "3addd30b399395eed855779558c839158279f16203dba5fb006d1ab7156d75d7",
+    "README.md": "d84dae6454279a925f84678a6c1dda79b937de201b9dfa277714dd17f099a61f",
+    "docs/Gemfile": "da1acbc5df9ed956d4d12395fa8a2cca4a410ad23f394fe7dd349d0f84259ba9",
+    "docs/_freestruct/inject-brand.html": "14b2ef584e8b5ff9e484b8242c47a4b47976442fd476a6d580ff0b0f65f96e05",
+    "docs/_includes/apps-menu.html": "4600f896ac627240542e57541acb19b9ceef85ba3fea4cead2ffb95cf74a427d",
+    "docs/_layouts/default.html": "5eac2a3c363a0349e15e3a809bb1d0875c61f51e296be12473e7cc756a2148c8",
+    "docs/connectors.md": "faa77634f473b32eedcaacb1361f41f75462bd06078a8d289610111a43a2b178",
+    "docs/index.md": "da273ef475038906cee3b19c5a8dc757e9e24836c215b8f73274057a9d422a98",
+    "docs/release-lanes.md": "f595b615067f9459d44283cda78402be36e79817c0db3eb57b25e518b414a0ab",
+    "docs/shell-cli.md": "1a08241b18cbc9cab0fd9b8393c212ca2e001a23c0ea14cdb482120994bcca42",
+    "docs/theme.md": "cb5a013819940d1364ba5f269758553fdba5db854af5fc9756d4f850067a8a2e",
+    "labs/TASKS.md": "7f3fe04c10fa72cfcee6e7203fdecbea8aa00ab7fd9c661f10fccbc70b94cd0e",
     "package.json": "d8b3ae3775da862593cb89c2357c720742393285e9702dc6c5ff1e4c59c0e741",
-    "site.config.js": "2baa47e97707ccec18c36b6161c41e6dc34b10c9ad9b6fa9e1e154acc45fc361",
+    "packs/README.md": "90347d545ae8eba09cf342ce8625c3d12a6bca0dc5fc79ce88762cb78e0dc7c1",
+    "packs/public/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "site.config.js": "10ca8a9e797c44a2d206990ef5509b029831efca123db3584c5ab11aaf82afd7",
     "web/.gitignore": "d7ebb32c29b352960c900921be36af35d5176802dd8fa1bdee18647c3802968e",
     "web/head.html": "5b39386d770c6d107cd92ab60833117572cfcf19f251861b2ededaad470c72f2",
     "web/index.html": "762a617d7e89537c6baa6d781d8dafd7f7ba87df135f5021864669b93fe8dfb6",
@@ -64,6 +86,5 @@
     "web/src/themes/default.css": "56c968b7aeae2eee560bf0034ac601c2f6b0d14a9491fdd33c829c3fa293a93e",
     "web/ssr.config.js": "e408c174aafe7500ee3cd0353dd6196d6a39a9d014013940b42e5bbd9c63af27",
     "web/vite.config.js": "41dd237c9986e8f35dfead6aad0b6a4c6300794122cab1437204dfed1d3de288"
-  },
-  "pruned": "the docs half, the shell workflows and the shell root files are not part of this stamp: pipestruct ships its own docs rig and its own lanes"
+  }
 }

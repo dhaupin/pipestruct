@@ -38,7 +38,7 @@ const site = {
     "mode": "root"
   },
   "docs": {
-    "enabled": false,
+    "enabled": true,
     "title": "pipestruct docs",
     "url": "https://docs.creadev.org/pipestruct",
     "host": "https://docs.creadev.org",
@@ -116,7 +116,155 @@ const site = {
       "href": "/privacy"
     }
   ],
-  "apps": [],
+  "apps": [
+    {
+      "order": 10,
+      "id": "vant",
+      "name": "Vant",
+      "url": "https://vant.creadev.org",
+      "blurb": "The agent OS that remembers its own work: a git-backed brain served over MCP, governed like any member."
+    },
+    {
+      "order": 20,
+      "id": "coreforge",
+      "name": "Coreforge",
+      "url": "https://coreforge.creadev.org",
+      "blurb": "The site rig: one config file, four verbs, two surfaces, zero hand-editing of brand data."
+    },
+    {
+      "order": 25,
+      "id": "pipestruct",
+      "name": "Pipestruct",
+      "url": "https://pipestruct.creadev.org",
+      "blurb": "The engine for extensions that do dangerous things: a broker of privileged operations, with a receipt for every decision."
+    },
+    {
+      "order": 30,
+      "id": "monoforge",
+      "name": "Monoforge",
+      "url": "https://monoforge.creadev.org",
+      "blurb": "The stamp: new, cut, doctor, and lock, so a repo is born from proven blocks with its truth slots filled."
+    },
+    {
+      "order": 40,
+      "id": "crashtest",
+      "name": "Crashtest",
+      "url": "https://crashtest.creadev.org",
+      "blurb": "Adversarial in-process QA: seeded campaigns whose verdicts refuse new exploits by name."
+    },
+    {
+      "order": 50,
+      "id": "eyestruct",
+      "name": "Eyestruct",
+      "url": "https://eyestruct.creadev.org",
+      "blurb": "Deterministic look and diff over the rendered surface, with committed visual memory in labs/.eyes/."
+    },
+    {
+      "order": 60,
+      "id": "poststruct",
+      "name": "Poststruct",
+      "url": "https://poststruct.creadev.org",
+      "blurb": "Audit what shipped: baked HTML, links, i18n, and feeds, plus the family voice module."
+    },
+    {
+      "order": 70,
+      "id": "govstruct",
+      "name": "Govstruct",
+      "url": "https://govstruct.creadev.org",
+      "blurb": "The controller layer: one manifest of members, one render surface per shape, one doctor that verifies suite truth."
+    },
+    {
+      "order": 80,
+      "id": "memstruct",
+      "name": "Memstruct",
+      "url": "https://memstruct.creadev.org",
+      "blurb": "The memory interchange: one record format and one merge contract, so any two memory systems exchange memory without a rewrite."
+    },
+    {
+      "order": 90,
+      "id": "gamestruct",
+      "name": "Gamestruct",
+      "url": "https://gamestruct.creadev.org",
+      "blurb": "One semantic tree, two lanes: the same named, role-tagged nodes serve a human on a screen reader and a machine agent, with one event stream."
+    },
+    {
+      "order": 100,
+      "id": "prestruct",
+      "name": "Prestruct",
+      "url": "https://prestruct.creadev.org",
+      "blurb": "Build-time prerendering and structured-data injection: one baked page per route, one sitemap."
+    },
+    {
+      "order": 110,
+      "id": "freestruct",
+      "name": "Freestruct",
+      "url": "https://freestruct.creadev.org",
+      "blurb": "The after-build SEO layer: runs and injects over the baked output, basePath aware."
+    },
+    {
+      "order": 120,
+      "id": "gistory",
+      "name": "Gistory",
+      "url": "https://gistory.creadev.org",
+      "blurb": "The prompt keeper and the prototype factory: staging trees plus the ferry that lands proven blocks."
+    },
+    {
+      "order": 130,
+      "id": "stegoframe",
+      "name": "Stegoframe",
+      "url": "https://stegoframe.creadev.org",
+      "blurb": "A steganography frame for carrying payloads inside images."
+    },
+    {
+      "order": 140,
+      "id": "audithole",
+      "name": "Audithole",
+      "url": "https://audithole.creadev.org",
+      "blurb": "A hole to drop an audit through: inspect what a build shipped."
+    },
+    {
+      "order": 150,
+      "id": "migrare",
+      "name": "Migrare",
+      "url": "https://migrare.creadev.org",
+      "blurb": "A migration tool, parked: the work is on hold and the rebrand is deferred, so it stays a status, not a removal."
+    },
+    {
+      "order": 160,
+      "id": "packstruct",
+      "name": "Packstruct",
+      "url": "https://packstruct.creadev.org",
+      "blurb": "The shared /packs spec and its zero-dependency lint CLI; one manifest, entry, and lifecycle contract."
+    },
+    {
+      "order": 170,
+      "id": "creadev",
+      "name": "Creadev.org",
+      "url": "https://creadev.org",
+      "blurb": "The shop and the home site: the reference deployment every other member is proven against."
+    },
+    {
+      "order": 180,
+      "id": "synmergia",
+      "name": "Synmergia",
+      "url": "https://synmergia.com",
+      "blurb": "The reference deployment: 55 families, 344 edges; the runtime loader, the authoring baseline and the public Codex all read the declaration."
+    },
+    {
+      "order": 190,
+      "id": "tresridge",
+      "name": "Tresridge",
+      "url": "https://tresridge.creadev.org",
+      "blurb": "The .tres relation standard: one edge grammar, one resolution contract, many hosts. Speaks packstruct v1 as both host and producer."
+    },
+    {
+      "order": 200,
+      "id": "railyard",
+      "name": "Railyard",
+      "url": "https://railyard.creadev.org",
+      "blurb": "The composer and the real factory: declares the suite, holds the mount registry, dispatches work across it."
+    }
+  ],
   "routes": [
     {
       "path": "/",

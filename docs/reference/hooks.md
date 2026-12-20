@@ -6,7 +6,7 @@ lang: "en"
 date: 2026-12-17
 last_modified_at: 2026-12-17
 nav_order: 5
-permalink: /reference/hooks
+permalink: reference/hooks
 layout: default
 version: 0.4.0
 ---

@@ -6,7 +6,7 @@ lang: "en"
 date: 2026-12-19
 last_modified_at: 2026-12-19
 nav_order: 13
-permalink: /reference/records
+permalink: reference/records
 layout: default
 version: 0.4.0
 ---
@@ -99,3 +99,11 @@ The `origin` is the only record whose `meta` is objects rather than strings, bec
 The trace is an **output** and never an input: an origin that listed it in both would describe a run that consumed itself. Without `--pack` there is no forging to claim, so a run is still a receipt and the verb returns one record - which is the honest answer, because a receipt without a recipe is evidence, not a repeatable build.
 
 `assertRecord` dispatches on `kind`: the three meta shapes are closed tables, and a kind with no table here is refused by name rather than accepted on trust.
+
+## This tree's own `.this`
+
+A record is only half the contract. `.this` also names where records live and who may read them, so this repo carries the container it asks a consumer to carry: `.this/this.json` declares spec `3.0.0`, the four states, and the three kinds this engine emits, each pointing at [`schemas/record.json`](https://github.com/dhaupin/pipestruct/blob/staging/schemas/record.json). `.this/private/` holds the three documents the spec expects a tree to carry about itself: `identity.md`, `guidance.md` (a pointer to `AGENTS.md`, which stays the long form) and `scope.md`.
+
+Two readers of one vocabulary, so a test keeps them honest: `test/record-schema.test.mjs` refuses a schema that admits a kind `assertRecord` does not know, a `meta` block whose keys disagree with `META_KEYS`, or a manifest that names a kind with no schema on disk. The schema is not a second implementation of the validator - it is the same tables, published for tools that will never run this code.
+
+What is still a mapping, not code: a `grant` record for the registry's grants and travelers, and an `escalation` for a `before` stage that refuses. Neither is emitted today, so neither is declared in the manifest. A kind declared before it is emitted is a promise the engine does not keep.
