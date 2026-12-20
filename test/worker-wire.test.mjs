@@ -222,3 +222,45 @@ test('a line that parses but is not a message is refused, not crashed on', () =>
     );
   }
 });
+
+// The wire is one decision per event, in order, and the parent matched them by
+// position. A child that answered twice for one event had its surplus ignored,
+// which sounds harmless and is not: the surplus shifts every later answer onto
+// the wrong event, so the plan is built from decisions that belong to other
+// writes. The surplus is refused before a single decision is settled.
+const greedy = (ready) => ['node', '-e', `
+const lines = require('node:fs').readFileSync(0, 'utf8').split('\\n').filter((line) => line.trim());
+process.stdout.write(JSON.stringify(${JSON.stringify(ready)}) + '\\n');
+for (const _ of lines.slice(1)) {
+  for (const n of [1, 2]) process.stdout.write(JSON.stringify({ kind: 'decided', decision: { verdict: 'HELD', action: 'forward' } }) + '\\n');
+}
+`];
+
+test('a child that answers twice for one event is refused, not lined up by position', () => {
+  assert.throws(
+    () => runForeignWorker({
+      id: 'wire-demo',
+      command: greedy({ kind: 'ready', worker: 1, id: 'wire-demo' }),
+      events: [events[0], events[1]],
+      rendering: rendering(),
+      budget: createBudget(2),
+    }),
+    (error) => error.code === 'worker_protocol' && /4 decisions for 2 events/.test(error.detail),
+  );
+});
+
+// The Python child read the first line and called `.get` on it. A line that was
+// `null` was an AttributeError with a traceback and an empty stdout, which is
+// neither a refusal nor a decision: the parent sees exit 1 and nothing to read.
+test('the Python child refuses a line that is not an object instead of crashing', () => {
+  const run = (input) => spawnSync('python3', [child], { input, encoding: 'utf8' });
+  for (const [label, input] of [
+    ['init', 'null\n'],
+    ['event', `${JSON.stringify({ kind: 'init', worker: 1, role: 'packs', permissions: ['decide'], pack: scratch(spec) })}\nnull\n`],
+  ]) {
+    const result = run(input);
+    assert.notEqual(result.status, 0, `${label}: a refusal exits non-zero`);
+    assert.match(result.stdout, /worker_protocol/, `${label}: the child says why`);
+    assert.equal(result.stderr, '', `${label}: a traceback is not a refusal`);
+  }
+});
