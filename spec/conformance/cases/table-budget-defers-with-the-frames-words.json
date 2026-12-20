@@ -7,16 +7,44 @@
     "pack": {
       "id": "table-forwards",
       "rules": [
-        { "when": { "class": "read" }, "then": { "verdict": "HELD", "action": "forward", "reason": "a plain read" } }
-      ]
+        {
+          "when": {
+            "class": "read"
+          },
+          "then": {
+            "verdict": "HELD",
+            "action": "forward",
+            "reason": "a plain read"
+          }
+        }
+      ],
+      "fallback": {
+        "verdict": "HELD",
+        "action": "forward",
+        "reason": "no rule for this event"
+      }
     }
   },
   "events": [
-    { "id": "e1", "key": "a", "class": "read", "seq": 0, "payload": { "v": 1 } }
+    {
+      "id": "e1",
+      "key": "a",
+      "class": "read",
+      "seq": 0,
+      "payload": {
+        "v": 1
+      }
+    }
   ],
   "expect": {
     "receipts": [
-      { "event": "e1", "action": "defer", "verdict": "BOUNDED", "reason": "budget exhausted, deferred", "outcome": null }
+      {
+        "event": "e1",
+        "action": "defer",
+        "verdict": "BOUNDED",
+        "reason": "budget exhausted, deferred",
+        "outcome": null
+      }
     ]
   }
 }

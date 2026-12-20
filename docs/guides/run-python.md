@@ -28,6 +28,7 @@ The port runs table packs, which are rules rather than code. That is what makes 
 ```json
 {
   "id": "pipe-demo",
+  "fallback": { "verdict": "HELD", "action": "forward", "reason": "no rule for this event" },
   "rules": [
     { "when": { "class": "coalescible" }, "then": { "verdict": "HELD", "action": "merge", "reason": "writes merge" } },
     { "when": { "class": "serial" }, "then": { "verdict": "BOUNDED", "action": "forward", "reason": "serial is paced" } }
@@ -40,6 +41,8 @@ python3 -m pipestruct run --pack ./rules.json --events ./events.json --budget 10
 ```
 
 Matching is equality on primitives and nothing else. A richer predicate would be a language, and a language is what a port gets wrong.
+
+`fallback` is the answer for an event no rule matches, and it is required. The engine will not choose it for you: a table that says nothing about the events it has no rule for is a table that forwards everything it forgot, and the receipt would carry the engine's words instead of yours. A table without one refuses as `bad_manifest` before a single event is read. The field is a decision like any other, so `{ "verdict": "LEAKED", "action": "drop", "reason": "no rule covers this event" }` is as available as a forward.
 
 ## A pack decided in Python
 

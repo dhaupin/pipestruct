@@ -7,12 +7,36 @@
     "pack": {
       "id": "table-bad-verdict",
       "rules": [
-        { "when": { "class": "read" }, "then": { "verdict": "PROBABLY_FINE", "action": "forward", "reason": "a word the vocabulary does not carry" } }
-      ]
+        {
+          "when": {
+            "class": "read"
+          },
+          "then": {
+            "verdict": "PROBABLY_FINE",
+            "action": "forward",
+            "reason": "a word the vocabulary does not carry"
+          }
+        }
+      ],
+      "fallback": {
+        "verdict": "HELD",
+        "action": "forward",
+        "reason": "no rule for this event"
+      }
     }
   },
   "events": [
-    { "id": "e1", "key": "a", "class": "read", "seq": 0, "payload": { "v": 1 } }
+    {
+      "id": "e1",
+      "key": "a",
+      "class": "read",
+      "seq": 0,
+      "payload": {
+        "v": 1
+      }
+    }
   ],
-  "expect": { "refuses": "unknown_verdict" }
+  "expect": {
+    "refuses": "unknown_verdict"
+  }
 }

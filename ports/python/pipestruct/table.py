@@ -7,7 +7,6 @@ be a language, and a language is what a port gets wrong.
 from .contract import decision
 from .refusals import refuse
 
-FALLBACK = {"verdict": "HELD", "action": "forward", "reason": "no rule matched"}
 _PRIMITIVES = (str, int, float, bool, type(None))
 
 
@@ -21,6 +20,13 @@ def _matches(when, event):
     return True
 
 
+def _assert_answer(label, answer):
+    for field in ("verdict", "action", "reason"):
+        value = answer.get(field) if isinstance(answer, dict) else None
+        if not isinstance(value, str) or not value:
+            refuse("bad_manifest", "%s.%s must be a non-empty string" % (label, field))
+
+
 def pack_from_table(spec):
     ident = spec.get("id")
     if not isinstance(ident, str) or not ident:
@@ -28,6 +34,10 @@ def pack_from_table(spec):
     rules = spec.get("rules")
     if not isinstance(rules, list):
         refuse("bad_manifest", "%s: rules must be an array" % ident)
+    fallback = spec.get("fallback")
+    if not isinstance(fallback, dict):
+        refuse("bad_manifest", "%s: a table must carry a fallback for the events no rule matches" % ident)
+    _assert_answer("%s: fallback" % ident, fallback)
 
     for index, rule in enumerate(rules):
         if not isinstance(rule, dict):
@@ -41,10 +51,7 @@ def pack_from_table(spec):
         if has_refuse and not isinstance(rule["refuse"], str):
             refuse("bad_manifest", "%s: rule %s refuse must be a code" % (ident, index))
         if has_then:
-            for field in ("verdict", "action", "reason"):
-                value = rule["then"].get(field) if isinstance(rule["then"], dict) else None
-                if not isinstance(value, str) or not value:
-                    refuse("bad_manifest", "%s: rule %s then.%s must be a non-empty string" % (ident, index, field))
+            _assert_answer("%s: rule %s then" % (ident, index), rule["then"])
 
     def decide(context):
         event = context["event"]
@@ -61,7 +68,13 @@ def pack_from_table(spec):
                 key=then.get("key"),
                 extra=then.get("extra"),
             )
-        return decision(**FALLBACK)
+        return decision(
+            verdict=fallback["verdict"],
+            action=fallback["action"],
+            reason=fallback["reason"],
+            key=fallback.get("key"),
+            extra=fallback.get("extra"),
+        )
 
     return {
         "id": ident,

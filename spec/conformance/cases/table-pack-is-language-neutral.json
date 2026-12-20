@@ -27,7 +27,12 @@
             "reason": "serial writes go one at a time"
           }
         }
-      ]
+      ],
+      "fallback": {
+        "verdict": "HELD",
+        "action": "forward",
+        "reason": "no rule for this event"
+      }
     }
   },
   "events": [
@@ -92,7 +97,7 @@
         "event": "e4",
         "action": "forward",
         "verdict": "HELD",
-        "reason": "no rule matched"
+        "reason": "no rule for this event"
       },
       {
         "event": "e1",

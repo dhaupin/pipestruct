@@ -7,16 +7,44 @@
     "pack": {
       "id": "table-drops",
       "rules": [
-        { "when": { "class": "read" }, "then": { "verdict": "BOUNDED", "action": "drop", "reason": "hard: the read is stale" } }
-      ]
+        {
+          "when": {
+            "class": "read"
+          },
+          "then": {
+            "verdict": "BOUNDED",
+            "action": "drop",
+            "reason": "hard: the read is stale"
+          }
+        }
+      ],
+      "fallback": {
+        "verdict": "HELD",
+        "action": "forward",
+        "reason": "no rule for this event"
+      }
     }
   },
   "events": [
-    { "id": "e1", "key": "a", "class": "read", "seq": 0, "payload": { "v": 1 } }
+    {
+      "id": "e1",
+      "key": "a",
+      "class": "read",
+      "seq": 0,
+      "payload": {
+        "v": 1
+      }
+    }
   ],
   "expect": {
     "receipts": [
-      { "event": "e1", "action": "drop", "verdict": "BOUNDED", "reason": "hard: the read is stale", "outcome": null }
+      {
+        "event": "e1",
+        "action": "drop",
+        "verdict": "BOUNDED",
+        "reason": "hard: the read is stale",
+        "outcome": null
+      }
     ]
   }
 }

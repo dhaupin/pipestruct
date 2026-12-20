@@ -20,6 +20,7 @@ const child = join(root, 'ports', 'python', 'pipestruct', 'worker.py');
 
 const spec = {
   id: 'wire-demo',
+  fallback: { verdict: 'HELD', action: 'forward', reason: 'no rule for this event' },
   rules: [
     { when: { class: 'coalescible' }, then: { verdict: 'HELD', action: 'merge', reason: 'writes merge' } },
     { when: { class: 'serial' }, then: { verdict: 'BOUNDED', action: 'forward', reason: 'serial is paced' } },
