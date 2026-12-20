@@ -1,5 +1,6 @@
 import { ACTION, assertDecision, decision } from './contract.mjs';
-import { isRefusal, refuse } from './refusals.mjs';
+import { callHook } from './hooks.mjs';
+import { refuse } from './refusals.mjs';
 
 // Mashing is composition, and composition is where a policy silently loosens.
 // So a mash takes the strictest decision its members reached, never the last
@@ -88,16 +89,7 @@ export function mash(packs, { id } = {}) {
               .filter((pack) => typeof pack.hooks?.[point] === 'function')
               .map((pack) => ({ id: pack.id, fn: pack.hooks[point] }));
             return [point, fns.length === 0 ? undefined : (context) => {
-              for (const { id, fn } of fns) {
-                let result;
-                try {
-                  result = fn(context);
-                } catch (error) {
-                  if (isRefusal(error)) throw error;
-                  refuse('hook_failed', `${id} at ${point}: ${error?.message ?? error}`);
-                }
-                if (result !== undefined) refuse('hook_rewrite', `${id} at ${point} returned a value`);
-              }
+              for (const { id, fn } of fns) callHook(fn, `${id} at ${point}`, context);
             }];
           })
           .filter(([, fn]) => fn),

@@ -7,6 +7,7 @@ import { runPipe } from '../src/harness.mjs';
 import { LAYER } from '../src/layers.mjs';
 import { RESTRICTIVENESS, mash } from '../src/mash.mjs';
 import { createBudget } from '../src/levers.mjs';
+import { createHooks } from '../src/hooks.mjs';
 import { PipeRefusal, refuse } from '../src/refusals.mjs';
 import { createRenderings, resolveRendering } from '../src/renderings.mjs';
 
@@ -157,4 +158,58 @@ test('a member hook that throws is hook_failed, and names the member', () => {
     // would pass on the wrong name. The member comes first or it is not named.
     (error) => error instanceof PipeRefusal && error.code === 'hook_failed' && /^member-a at afterDecide/.test(error.detail),
   );
+});
+
+// The registry runner and the pack runner disown a promise, so an async hook's
+// rejection cannot surface as an unhandled one and take the process down. The
+// mash kept its own copy of the loop, so it did not: a member's `async` hook was
+// refused as "returned a value" - true, and the wrong mistake - while the
+// promise it had already started was dropped, and its rejection became an
+// unhandled one. One rule, one implementation, or the copies drift.
+test('a member hook that is async is refused for being async, and its rejection is disowned', async () => {
+  const seen = [];
+  const onUnhandled = (reason) => seen.push(reason);
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    const a = { ...pack('member-a', ACTION.FORWARD), hooks: { afterDecide: async () => { throw new Error('boom'); } } };
+    assert.throws(
+      () => run(mash([pack('member-b', ACTION.FORWARD), a])),
+      (error) => error instanceof PipeRefusal
+        && error.code === 'hook_rewrite'
+        && /^member-a at afterDecide returned a promise, and a hook is synchronous$/.test(error.detail),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.deepEqual(seen, [], 'a disowned promise must not reach the process as an unhandled rejection');
+  } finally {
+    process.off('unhandledRejection', onUnhandled);
+  }
+});
+
+test('a member hook and a registered hook answer the same way to the same return', () => {
+  const answers = (label, fn) => {
+    const hooks = createHooks();
+    hooks.register({ point: 'beforeDecide', id: label, fn });
+    try {
+      hooks.run('beforeDecide', {});
+      return 'allowed';
+    } catch (error) {
+      return `${error.code}: ${error.detail.replace(/^[^ ]+ at beforeDecide /, '')}`;
+    }
+  };
+  const mashes = (label, fn) => {
+    try {
+      mash([{ ...pack(label, ACTION.FORWARD), hooks: { beforeDecide: fn } }]).hooks.beforeDecide({});
+      return 'allowed';
+    } catch (error) {
+      return `${error.code}: ${error.detail.replace(/^[^ ]+ at beforeDecide /, '')}`;
+    }
+  };
+  for (const [label, fn] of [
+    ['returns-nothing', () => undefined],
+    ['returns-a-value', () => ({ action: 'drop' })],
+    ['returns-null', () => null],
+    ['throws', () => { throw new Error('boom'); }],
+  ]) {
+    assert.equal(mashes(label, fn), answers(label, fn), `${label} must answer the same in a mash as in the registry`);
+  }
 });
