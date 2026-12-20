@@ -64,7 +64,12 @@ export function assertDecision(decided) {
   if (mode !== undefined && !MERGE_MODES.includes(mode)) {
     refuse('bad_decision', `a merge mode is ${MERGE_MODES.join(' or ')}, got ${String(mode)}`);
   }
-  return decided;
+  // Frozen here, not where it is built, because this is the door every decider
+  // crosses. The harness hands the decision to the afterDecide hooks, and a
+  // hook that may only observe must not be able to change the action, the
+  // reason, or the merge mode nested in extra: the first two are the receipt
+  // and the third is the effect.
+  return deepFreeze(decided);
 }
 
 export function decision({ verdict, action, reason, key = null, extra = null }) {
