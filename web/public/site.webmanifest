@@ -1,0 +1,30 @@
+{
+  "name": "pipestruct",
+  "short_name": "pipestruct",
+  "description": "A broker of privileged operations for extensions: throttle, coalesce, pace and render a pipe, with a receipt for every decision.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#edf3f2",
+  "theme_color": "#edf3f2",
+  "lang": "en",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

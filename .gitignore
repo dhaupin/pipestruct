@@ -11,3 +11,12 @@ pagefind-*.tar.gz
 # the Python port is stdlib only, so its bytecode is not source
 __pycache__/
 *.pyc
+
+# coreforge shell surfaces this tree builds in-tree
+packs/local/
+..coreforge/updates/
+docs/.bundle/
+docs/vendor/
+docs/.jekyll-cache/
+docs/.jekyll-metadata
+.pytest_cache/

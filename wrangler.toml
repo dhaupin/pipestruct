@@ -1,8 +1,19 @@
 # Cloudflare Pages — pipestruct landing (pipestruct.creadev.org)
-# Deploy: CF Pages Git integration on this repo, or `npx wrangler pages deploy site`
+# Deploy: CF Pages Git integration on this repo, or
+# `npx wrangler pages deploy web/dist`
 name = "pipestruct"
 compatibility_date = "2026-10-23"
-pages_build_output_dir = "site"
+pages_build_output_dir = "web/dist"
+
+# The landing is prerendered, so the output directory is a build product and not
+# a committed tree. A Git-integrated Pages project reads its build settings from
+# the dashboard, not from this file, so the project needs:
+#   Root directory          /
+#   Build command           npm install && npm run build
+#   Build output directory  web/dist
+# The shell comes from the devDependency pin in package.json, which is what
+# makes the deploy reproducible. `pages_build_output_dir` above is what
+# `wrangler pages deploy` needs for a direct upload.
 
 [vars]
 SITE_NAME = "pipestruct"

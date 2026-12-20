@@ -56,7 +56,16 @@
     "lint:core": "node bin/cli.mjs core .",
     "soak": "node scripts/soak.mjs",
     "version:check": "node scripts/version.mjs check",
-    "version:set": "node scripts/version.mjs set"
+    "version:set": "node scripts/version.mjs set",
+    "sync": "coreforge sync",
+    "sync:check": "coreforge sync --check",
+    "build": "coreforge build",
+    "build:web": "npm run build --prefix web",
+    "build:verify": "coreforge build --verify",
+    "doctor": "coreforge doctor",
+    "update:check": "coreforge update --check",
+    "docs": "cd docs && bundle exec jekyll build",
+    "update": "coreforge update"
   },
   "keywords": [
     "transport",
@@ -77,5 +86,10 @@
     "url": "https://github.com/dhaupin/pipestruct/issues"
   },
   "homepage": "https://github.com/dhaupin/pipestruct#readme",
-  "sideEffects": false
+  "sideEffects": false,
+  "devDependencies": {
+    "coreforge": "1.9.0",
+    "packstruct": "1.1.5",
+    "poststruct": "1.6.0"
+  }
 }

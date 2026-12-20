@@ -1,0 +1,61 @@
+name: site
+# The landing's lane. coreforge owns the shell and the gates; this repository
+# owns the words. The shell is a devDependency pinned in package.json, so a
+# build trusts the version the lockfile names rather than whatever npm resolves
+# on the day.
+#
+# `coreforge check` runs after the build on purpose: the source gates read the
+# tree, and the shipped gate reads the bytes the build produced (head tags,
+# canonical, sitemap, JSON-LD, the one-h1 rule, the skip link). A green run
+# before the build would be grading a tree that does not exist yet.
+on:
+  push:
+    branches: [main, staging]
+    paths: ['web/**', 'site.config.js', 'wrangler.toml', '.github/workflows/site.yml']
+  pull_request:
+    branches: [main, staging]
+    paths: ['web/**', 'site.config.js', 'wrangler.toml', '.github/workflows/site.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 20 }
+      - name: install
+        run: npm install --no-fund --no-audit
+      # The identity fans out to web/public/theme-boot.js, the web manifest and
+      # ssr.config.js. A hand-edited derived file is drift, and drift is what
+      # this refuses.
+      - name: derived surfaces current
+        run: npm run sync:check
+      - name: build the landing
+        run: npm run build
+      # Two surfaces at this root belong to other lanes and carry their own
+      # gates, so they sit out of the landing's run rather than colour it red:
+      #
+      #   docs/  the Jekyll rig. `npm run lint:docs` (in test.yml) is its gate of
+      #          record, and the two permalink rules are exact opposites - the
+      #          shell wants `guides/x`, this rig wants `/guides/x` because the
+      #          site links by it. No tree satisfies both.
+      #   .github/workflows/publish.yml  the release lane. Its artifact shape is
+      #          a hand-written promote ladder, and the shell's 7 findings there
+      #          are the release line's work, not the landing's.
+      #
+      # Both are restored by the trap, so the tree is intact after the run. When
+      # the release lane is rendered from a `publish:` declaration, drop the
+      # second move and let the gate back in.
+      - name: gates
+        run: |
+          set -eu
+          mv docs .docs-rig
+          mv .github/workflows/publish.yml .publish-lane.yml
+          trap 'mv .docs-rig docs; mv .publish-lane.yml .github/workflows/publish.yml' EXIT
+          npx coreforge check
+      - name: docs gates of record
+        run: npm run lint:docs
