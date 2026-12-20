@@ -100,6 +100,7 @@ The manifest is the same shape in every layer, with the same three required fiel
 |---|---|
 | `unknown_layer` | an extension names a layer outside the five |
 | `missing_layer` | a required layer is absent or empty |
-| `layer_capability` | an extension imports authority its layer does not grant |
+| `layer_capability` | an extension imports authority its layer does not grant, by `import`, `export ... from`, `require` or a literal `import()` |
 | `service_unmanaged` | a service cannot be started, stopped or tiered |
 | `missing_entry` | a layer directory has no entry point |
+| `bad_manifest` | the manifest is unreadable, or its `entry` climbs out of the layer directory |

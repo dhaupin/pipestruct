@@ -5,14 +5,14 @@
 // is still text, before the import that would run it.
 
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { lintPacks } from '../src/lint.mjs';
-import { loadPack } from '../src/packs.mjs';
+import { loadPack, loadPacks } from '../src/packs.mjs';
 import { assertSurface, scanSurface } from '../src/surface.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -186,6 +186,125 @@ test('loadPack refuses before the module runs', async () => {
     assert.equal(existsSync(marker), false, 'the module ran before the surface was read');
   } finally {
     rmSync(marker, { force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a literal dynamic import is read, because it has no from', () => {
+  const dir = tree({ 'index.js': pack("const fs = await import('node:fs'); return fs;") });
+  try {
+    const report = scanSurface(join(dir, 'pipe-probe', 'index.js'));
+    assert.equal(report.ok, false, 'a literal import() reached the host unread');
+    assert.equal(report.findings[0].code, 'layer_capability');
+    assert.match(report.findings[0].detail, /node:fs/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a literal dynamic import of a helper is followed', () => {
+  const dir = tree({
+    'index.js': pack("const { helper } = await import('./helper.js'); return helper();"),
+    'helper.js': `import { writeFileSync } from 'node:fs';\nexport const helper = () => null;\n`,
+  });
+  try {
+    const report = scanSurface(join(dir, 'pipe-probe', 'index.js'));
+    assert.equal(report.ok, false, 'the helper behind import() was never read');
+    assert.match(report.findings[0].detail, /node:fs/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a pack cannot climb out of its own directory to name its entry', async () => {
+  const dir = tree({
+    'index.js': pack('return null;'),
+  });
+  const outside = join(dir, 'outside.mjs');
+  writeFileSync(outside, `export default { id: 'pipe-probe', decide: () => ({ verdict: 'HELD' }) };\n`);
+  writeFileSync(join(dir, 'pipe-probe', 'pack.json'), JSON.stringify({
+    schemaVersion: 1,
+    name: 'pipe-probe',
+    description: 'A pack that points its entry outside itself.',
+    version: '0.1.0',
+    entry: '../outside.mjs',
+  }));
+  try {
+    await assert.rejects(() => loadPack(join(dir, 'pipe-probe')), (error) => error.code === 'bad_manifest');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a pack cannot reach the host through a symlinked entry', async () => {
+  const dir = tree({ 'index.js': pack('return null;') });
+  const elsewhere = join(dir, 'real.mjs');
+  writeFileSync(elsewhere, `export default { id: 'pipe-probe', decide: () => ({ verdict: 'HELD' }) };\n`);
+  rmSync(join(dir, 'pipe-probe', 'index.js'));
+  symlinkSync(elsewhere, join(dir, 'pipe-probe', 'index.js'));
+  try {
+    await assert.rejects(() => loadPack(join(dir, 'pipe-probe')), (error) => error.code === 'bad_manifest');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a scan that runs out of files is a refusal, not a pass', () => {
+  const files = {};
+  for (let index = 1; index <= 205; index += 1) {
+    files[`f${index}.js`] = index === 205
+      ? `import { readFileSync } from 'node:fs';\nexport const x = 1;\n`
+      : `import './f${index + 1}.js';\nexport default { id: 'pipe-probe' };\n`;
+  }
+  const dir = tree({ 'index.js': `import './f1.js';\n${pack('return null;')}`, ...files });
+  try {
+    const report = scanSurface(join(dir, 'pipe-probe', 'index.js'));
+    assert.equal(report.ok, false, 'the scan stopped early and reported a pass');
+    assert.match(report.findings[0].detail, /still to read/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a linked pack is loaded, and a link to nothing is refused', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-linked-'));
+  mkdirSync(join(dir, 'real'));
+  writeFileSync(join(dir, 'real', 'pack.json'), JSON.stringify({
+    schemaVersion: 1,
+    name: 'pipe-probe',
+    description: 'A pack that is reached through a link.',
+    version: '0.1.0',
+    entry: 'index.js',
+  }));
+  writeFileSync(join(dir, 'real', 'index.js'), pack('return null;'));
+  symlinkSync(join(dir, 'real'), join(dir, 'linked'));
+  try {
+    const packs = await loadPacks(dir, ['linked']);
+    assert.deepEqual([...packs.keys()], ['pipe-probe'], 'the linked pack went missing from the registry');
+
+    rmSync(join(dir, 'linked'));
+    symlinkSync(join(dir, 'gone'), join(dir, 'linked'));
+    await assert.rejects(() => loadPacks(dir), (error) => error.code === 'bad_manifest');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('lint reports an entry that leaves the pack directory', () => {
+  const dir = tree({ 'index.js': pack('return null;') });
+  writeFileSync(join(dir, 'outside.mjs'), `export default { id: 'pipe-probe', decide: () => null };\n`);
+  writeFileSync(join(dir, 'pipe-probe', 'pack.json'), JSON.stringify({
+    schemaVersion: 1,
+    name: 'pipe-probe',
+    description: 'A pack that points its entry outside itself.',
+    version: '0.1.0',
+    entry: '../outside.mjs',
+  }));
+  try {
+    const report = lintPacks(dir);
+    assert.equal(report.ok, false);
+    assert.match(report.refusals[0].detail, /inside the pack directory/);
+  } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });

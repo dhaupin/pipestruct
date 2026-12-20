@@ -8,7 +8,7 @@ import { PERMISSION } from './fabric.mjs';
 import { runPipe } from './harness.mjs';
 import { LAYER } from './layers.mjs';
 import { refuse } from './refusals.mjs';
-import { assertSurface } from './surface.mjs';
+import { assertSurface, confineEntry } from './surface.mjs';
 
 const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
 
@@ -39,7 +39,7 @@ export function runWorker({
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   const name = manifest.name;
-  const entry = join(packDir, manifest.entry ?? 'index.js');
+  const entry = confineEntry(packDir, manifest.entry);
   if (!existsSync(entry)) refuse('missing_entry', `${name}: ${manifest.entry}`);
 
   // The surface is read here, in the parent, before the child is spawned: the
