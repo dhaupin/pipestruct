@@ -63,6 +63,15 @@ $ pipestruct layers .
 }
 ```
 
+## What a shipped pack refuses
+
+A pack is the extension surface, so its input is hostile by assumption. The rule the shipped packs share is that a value they cannot read as their default is refused rather than defaulted, because every default in a pack is the less safe branch. Four cases, each a refusal with a registered code:
+
+- `pipe-header-policy` refuses a header name that is not an RFC 9110 token and a value carrying CR, LF or NUL (`unsafe_header_policy`). Those are not headers, they are attempts to write one. It also refuses two spellings of one name under different casing, because the policy check reads one and a transport may send the other: `Access-Control-Allow-Origin: *` next to `access-control-allow-origin: https://ok` defeated the wildcard-with-credentials refusal itself before that rule existed.
+- `pipe-conditional-cache` refuses an etag that is not a string or carries a control character, because the value is stored and replayed into `If-None-Match` on every later read of the key.
+- `pipe-write-coalesce` refuses a `force` that is neither `true` nor `false`. `force: "true"` is a force push by another name, and coalescing it across is the one thing that pipe promises never to do.
+- `pipe-mutative-pace` honours the forge's `Retry-After` under an hour ceiling, and the receipt says `clamped` when it did, because `retry-after: 999999999` is a number a transport would sleep on for decades.
+
 ## The services layer
 
 The four levers are pure. They have no clock and no memory, which is what makes them testable and what makes the five properties checkable. A refilling bucket needs both, so it cannot be a lever. Until this layer existed, the choice was to smuggle a clock into a pack or to give up on refilling, and both are worse than a layer that says plainly: this runs, it stays alive, and it is not a lever.

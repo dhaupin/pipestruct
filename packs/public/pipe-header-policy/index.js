@@ -16,6 +16,42 @@ const lower = (headers) => {
   return map;
 };
 
+// RFC 9110 field-name (a token) and field-value. A name carrying a colon, a
+// space, or a CR is not a header - it is an attempt to write one. A value
+// carrying CR, LF, or NUL ends the header, and whatever follows arrives as a
+// header of the caller's choosing. Both are refused here rather than forwarded,
+// because this pack is the last place that still knows the difference between
+// one header and two.
+const FIELD_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+const FIELD_VALUE = /^[\t\x20-\x7e\x80-\xff]*$/;
+
+const assertSendable = (id, headers) => {
+  if (!headers || typeof headers !== 'object' || Array.isArray(headers)) {
+    refuse('bad_event', `${id} carries headers that are not an object`);
+  }
+  const names = new Set();
+  for (const [key, value] of Object.entries(headers)) {
+    if (!FIELD_NAME.test(key)) {
+      refuse('unsafe_header_policy', `${id} carries a header name that cannot be sent: ${JSON.stringify(key)}`);
+    }
+    if (!['string', 'number', 'boolean'].includes(typeof value)) {
+      refuse('bad_event', `${id} carries a non-scalar value for ${key.toLowerCase()}`);
+    }
+    if (!FIELD_VALUE.test(String(value))) {
+      refuse('unsafe_header_policy', `${id} carries a control character in ${key.toLowerCase()}, which would split the response`);
+    }
+    // Two spellings of one name is not two headers, it is an ambiguous response:
+    // a transport that keeps the first and a check that reads the last disagree
+    // about the policy, and the wildcard-with-credentials refusal is exactly the
+    // check that would be read from the wrong one.
+    const folded = key.toLowerCase();
+    if (names.has(folded)) {
+      refuse('unsafe_header_policy', `${id} sends ${folded} more than once under different casing`);
+    }
+    names.add(folded);
+  }
+};
+
 export default {
   id: 'pipe-header-policy',
   title: 'browser header policy',
@@ -26,6 +62,7 @@ export default {
   },
 
   decide({ event }) {
+    assertSendable(event.id, event.payload?.headers);
     const headers = { ...(event.payload?.headers ?? {}) };
     const seen = lower(headers);
 
