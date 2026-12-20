@@ -1,4 +1,4 @@
-# pipestruct 0.4.0
+# pipestruct 0.9.0
 
 An engine for extensions that need to do dangerous things safely.
 
