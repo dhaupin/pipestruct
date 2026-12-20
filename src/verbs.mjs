@@ -20,7 +20,7 @@ import { CODES, PREFIX, isRefusal, refuse } from './refusals.mjs';
 import { TIERS } from './tiers.mjs';
 import { AGENT_TOOLS, PERMISSION_MODES, agentFromFile } from './agent.mjs';
 
-export const VERSION = '0.3.1';
+export const VERSION = '0.4.0';
 
 // One door. The CLI projects this table, and MCP and headless come later and
 // project the same table rather than growing a second one.

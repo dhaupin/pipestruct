@@ -8,7 +8,7 @@ last_modified_at: 2026-12-17
 nav_order: 14
 permalink: /guides/run-php
 layout: default
-version: 0.3.1
+version: 0.4.0
 ---
 # Run it in PHP
 

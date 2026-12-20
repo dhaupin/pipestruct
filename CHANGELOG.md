@@ -6,7 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Added
+## [0.4.0] - 2026-12-20
+
 - **`pipestruct receipt <trace.json>`** (`src/records.mjs`, `docs/reference/records.md`): a trace is already a record of what happened, so it can be carried into a `dhaupin/.this` tree as a `receipt` record - content-addressed, closed at every level, and checkable offline by a tool that never heard of pipestruct. `run --trace <file>` writes the trace the verb reads, so the pair works in one pass. `meta.action` is the most severe thing the run did rather than the most frequent, because a receipt that says `forward` for a run that dropped an event is a receipt that lies. The tier ladder and the four `.this` states landed on the same four words independently; the doc records what maps, what is a mapping rather than code, and what is still missing (`origin`/`recipe`).
 
 ### Added
@@ -15,10 +16,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **A subject per rule** (`src/classify.mjs`): one provider can be several services, and they do not count the same thing. npm counts per token, PyPI and crates.io per account, a container registry per address, so one release spends from three rows.
 - **`sendPlan({ subjects })`** (`connectors/github-rest/gate.js`): a plan can now spend from several rows - a map by kind, or a function handed the call. A single `subject` is still allowed when every call shares its kind, and refused with the two kinds named when they do not, because one value answering for two rows is the engine guessing. `test/registry-provider.test.mjs`, 7 cases.
 
-### Added
 - **The README is a copy of the version** (`scripts/version.mjs`): the front page said `0.1.0` through two releases because nothing read it. It is synced with the other copies now - 26 places - and `version:check` refuses a stale title. The README also gained the five bullets the engine earned: the classifier as an engine, the budget's subject, the call's weight, the cancellable loser, and the boilerplate agent definition.
 
 ### Fixed
+- **`refuse` was never imported in `src/verbs.mjs`** (found by the new `receipt` test): the `agent` and `agents` guards called it, so a missing argument was a `ReferenceError` instead of a refusal. Both guards are covered now.
 - **One agent, one name** (`agentFromFile`): a definition whose file name disagrees with its `name` field is refused, naming both. It is two identities for one agent otherwise - the file nobody finds and the name everybody calls. The bulk verb's own test had to learn it: it wrote the gatekeeper to `good.md`.
 - **`version:set` is idempotent**: a second run at a version that already has a changelog section minted a second, empty heading, which is how a release note becomes a stub. It now opens a section only when there is not one already, and says which it did.
 
