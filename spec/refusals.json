@@ -21,6 +21,7 @@
     "layer_capability": "an extension imports authority its layer does not grant",
     "service_unmanaged": "a service that runs inside the frame cannot be started, stopped or tiered",
     "unsafe_header_policy": "a response would cross the browser boundary with a policy that cannot hold",
+    "off_origin_request": "a request would leave the host the connector was pointed at, taking its credential with it",
     "secret_in_payload": "a payload carries a credential shape and would reach the network or a history",
     "unscannable_payload": "a payload cannot be scanned within the depth and node bounds, so it is not passed",
     "budget_exhausted": "the budget is spent and the event cannot be forwarded",
