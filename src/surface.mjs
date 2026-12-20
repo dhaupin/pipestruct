@@ -55,6 +55,23 @@ const DYNAMIC_RE = /\bimport\s*\(/g;
 // Comments out, strings blanked, and both in one pass so a `//` inside a string
 // is not a comment and a `fetch` inside a string is not a call. `noComments`
 // keeps string bodies because the specifier is the thing being read.
+//
+// A regular expression is neither a comment nor a string: `/['"]/` is one token
+// whose body may hold a quote, and reading that quote as the start of a string
+// blanked the rest of the file, so one line at the top of a pack hid every
+// `fetch(` after it. A template's `${}` is code again inside the literal for the
+// same reason. `/` starts a regex only where a value may start, so the last
+// significant character decides: after an identifier, a `)` or a `]` it is a
+// division.
+const REGEX_AFTER = new Set('(,=:[!&|?{};+-*%<>~^'.split(''));
+const REGEX_AFTER_WORD = /(?:^|[^\w$])(?:return|typeof|instanceof|in|of|new|delete|void|case|do|else|yield|await|throw)$/;
+
+function mayStartRegex(tail) {
+  const trimmed = tail.replace(/\s+$/, '');
+  if (trimmed.length === 0) return true;
+  return REGEX_AFTER.has(trimmed[trimmed.length - 1]) || REGEX_AFTER_WORD.test(trimmed);
+}
+
 function mask(source) {
   const noComments = source.split('');
   const noStrings = source.split('');
@@ -66,28 +83,64 @@ function mask(source) {
   let state = 'code';
   let quote = null;
   let start = 0;
+  let tail = '';
+  let inClass = false;
+  // One entry per open `${`, holding that expression's brace depth, so a
+  // template inside a template returns to the right place.
+  const expressions = [];
+
   for (let index = 0; index < source.length; index += 1) {
     const char = source[index];
     const next = source[index + 1];
+
     if (state === 'code') {
       if (char === '/' && next === '/') {
         state = 'line';
         start = index;
         index += 1;
-      } else if (char === '/' && next === '*') {
+        continue;
+      }
+      if (char === '/' && next === '*') {
         state = 'block';
         start = index;
         index += 1;
-      } else if (char === "'" || char === '"') {
+        continue;
+      }
+      if (char === '/' && mayStartRegex(tail)) {
+        state = 'regex';
+        inClass = false;
+        start = index;
+        continue;
+      }
+      if (char === "'" || char === '"') {
         state = 'string';
         quote = char;
         start = index + 1;
-      } else if (char === '`') {
+        continue;
+      }
+      if (char === '`') {
         state = 'template';
         start = index + 1;
+        continue;
       }
+      if (expressions.length > 0) {
+        if (char === '{') {
+          expressions[expressions.length - 1] += 1;
+        } else if (char === '}') {
+          if (expressions[expressions.length - 1] === 0) {
+            expressions.pop();
+            state = 'template';
+            start = index + 1;
+            tail = '`';
+            continue;
+          }
+          expressions[expressions.length - 1] -= 1;
+        }
+      }
+      tail = (tail + char).slice(-24);
       continue;
     }
+
     if (state === 'line') {
       if (char === '\n') {
         blank(noComments, start, index);
@@ -96,6 +149,7 @@ function mask(source) {
       }
       continue;
     }
+
     if (state === 'block') {
       if (char === '*' && next === '/') {
         blank(noComments, start, index + 2);
@@ -105,25 +159,57 @@ function mask(source) {
       }
       continue;
     }
+
     if (state === 'string') {
       if (char === '\\') {
         index += 1;
       } else if (char === quote) {
         blank(noStrings, start, index);
         state = 'code';
+        tail = 'x';
       }
       continue;
     }
-    if (state === 'template') {
+
+    if (state === 'regex') {
       if (char === '\\') {
         index += 1;
-      } else if (char === '`') {
+      } else if (char === '\n') {
+        // Not a regex after all: nothing was blanked, so the line is read as
+        // code and a real string on it is still read as a string.
+        state = 'code';
+      } else if (char === '[') {
+        inClass = true;
+      } else if (char === ']') {
+        inClass = false;
+      } else if (char === '/' && !inClass) {
         blank(noComments, start, index);
         blank(noStrings, start, index);
         state = 'code';
+        tail = '/';
       }
+      continue;
+    }
+
+    // state === 'template'
+    if (char === '\\') {
+      index += 1;
+    } else if (char === '`') {
+      blank(noComments, start, index);
+      blank(noStrings, start, index);
+      state = 'code';
+      tail = '`';
+    } else if (char === '$' && next === '{') {
+      blank(noComments, start, index);
+      blank(noStrings, start, index);
+      expressions.push(0);
+      state = 'code';
+      tail = '(';
+      index += 1;
+      start = index + 1;
     }
   }
+
   if (state === 'line') {
     blank(noComments, start, source.length);
     blank(noStrings, start, source.length);

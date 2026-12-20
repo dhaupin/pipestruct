@@ -356,6 +356,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] The port's virtual rendering called `json.dumps` bare (a cycle was a `ValueError`) and counted the escaped form of non-ASCII, so one payload recorded 18 bytes there and 13 here - and 13 was code units. Both count UTF-8 bytes of unescaped JSON now, and the port refuses with `bad_event`.
 - [x] `fromJSON` checked the trace marker and not the shape, so `{"schema":"trace: 1"}` reached `audit` as a `TypeError` and the CLI exited 70 - an engine bug for the caller's file. `entries` is a list of objects, refused as `trace_missing`, for audit, replay and receipt.
 - [x] The pack surface allowed any file named `contract.mjs` outside the pack, because the allowlist was basenames. It compares the engine's resolved paths now, so a neighbour's `contract.mjs` is not the vocabulary.
+- [x] The pack surface mask read quotes and comments and not regex literals, so `const q = /['"]/;` blanked the rest of the file and hid every `fetch(` after it; a template's `${}` was blanked as text too. Both are read as code now.
 - [ ] Open: fan-out guidance is advice, not code. A tool call whose id names the attempt instead of the action is still the caller's bug.
 - [ ] Open: coreforge answered nothing directly (1.9.0 was a site-rig release); the agent schema adopts its `.agents/agents/*.md` shape without waiting.
 ## Queue watch (autopilot)
