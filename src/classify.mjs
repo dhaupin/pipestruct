@@ -52,6 +52,38 @@ function weightOf(rule, match, query, operation) {
   return value;
 }
 
+// What this rule spends from, as data. The value is the caller's; the kind and
+// the reason are the provider's, because only the provider knows whether its
+// limit is counted per token, per account, per address or per session.
+function assertSubjectSpec(spec, id, verb) {
+  if (spec === null || spec === undefined) return null;
+  if (typeof spec !== 'object') refuse('bad_manifest', `${id} ${verb} a subject that is not an object`);
+  if (!SUBJECTS.includes(spec.kind)) {
+    refuse('bad_manifest', `${id} counts per ${String(spec.kind)}, which is not one of ${SUBJECTS.join(', ')}`);
+  }
+  if (spec.from !== undefined && typeof spec.from !== 'function') {
+    refuse('bad_manifest', `${id} ${verb} a subject from that is not a function`);
+  }
+  return spec;
+}
+
+function subjectOf(spec) {
+  if (spec === null || spec === undefined) return null;
+  return Object.freeze({ kind: spec.kind, why: spec.why ?? `counted per ${spec.kind}` });
+}
+
+// A registry will not take a second copy of a version, so a plan that carries
+// two of them is a caller bug that the registry answers with a refusal and an
+// account flag. The key is what makes the version the same version.
+function immutableOf(rule, match, query, operation) {
+  if (rule.immutableKey === null || rule.immutableKey === undefined) return null;
+  const key = rule.immutableKey(match, query, operation);
+  if (typeof key !== 'string' || key.length === 0) {
+    refuse('bad_event', `immutable key for ${rule.why} is ${String(key)}, and it must be a non-empty string`);
+  }
+  return key;
+}
+
 function compileRule(id, rule, index) {
   const where = `${id} rule ${index}`;
   if (!rule || typeof rule !== 'object') refuse('bad_manifest', `${where} is not a rule`);
@@ -113,7 +145,7 @@ function compileRule(id, rule, index) {
   });
 }
 
-function verdict({ opClass, why, key = null, identity = null, weight = 1, weighed = false, abort = false }) {
+function verdict({ opClass, why, key = null, identity = null, weight = 1, weighed = false, abort = false, subject = null, immutableKey = null }) {
   return Object.freeze({
     class: opClass,
     key,
@@ -121,6 +153,8 @@ function verdict({ opClass, why, key = null, identity = null, weight = 1, weighe
     weight,
     weighed,
     abort,
+    subject,
+    immutableKey,
     // A merging write is safe to repeat because the repeat is the same write.
     // An artifact is not, unless the client named it, and a read always is.
     retrySafe: opClass === OP_CLASS.READ || MERGING.has(opClass) || identity === IDENTITY.DECLARED,
@@ -150,18 +184,22 @@ export function createClassifier(manifest = {}) {
   // account. The engine knows the vocabulary; the provider says which one it
   // uses, and may read a value off the route when the route carries it. The
   // credential itself is never derived here - that belongs to the caller.
-  const subjectSpec = manifest.subject ?? null;
-  if (subjectSpec !== null) {
-    if (typeof subjectSpec !== 'object') refuse('bad_manifest', `${id} declares a subject that is not an object`);
-    if (!SUBJECTS.includes(subjectSpec.kind)) {
-      refuse('bad_manifest', `${id} counts per ${String(subjectSpec.kind)}, which is not one of ${SUBJECTS.join(', ')}`);
-    }
-    if (subjectSpec.from !== undefined && typeof subjectSpec.from !== 'function') {
-      refuse('bad_manifest', `${id} declares a subject from that is not a function`);
-    }
-  }
+  // A subject may be declared once for the provider or per rule, because a
+  // provider can be several services at once: npm counts per token, PyPI per
+  // account and a container registry per address, and all three publish.
+  const subjectSpec = assertSubjectSpec(manifest.subject ?? null, id, 'declares');
+  const ruleSubject = (rule, index) => assertSubjectSpec(rule.subject ?? null, id, `rule ${index + 1} declares`);
 
-  const compiled = rules.map((rule, index) => compileRule(id, rule, index));
+  const compiled = rules.map((rule, index) => {
+    const base = compileRule(id, rule, index);
+    if (rule.immutableKey !== undefined && base.class !== OP_CLASS.SERIAL) {
+      refuse('bad_manifest', `${id} rule ${index + 1} declares an immutableKey on a ${base.class} rule, and only a serial write is immutable`);
+    }
+    if (rule.immutableKey !== undefined && typeof rule.immutableKey !== 'function') {
+      refuse('bad_manifest', `${id} rule ${index + 1} declares an immutableKey that is not a function`);
+    }
+    return { ...base, subject: ruleSubject(rule, index), immutableKey: rule.immutableKey ?? null };
+  });
   const readSet = new Set(reads.map((method) => String(method).toUpperCase()));
   const backoff = manifest.backoff ?? backoffFromHeaders;
 
@@ -195,7 +233,13 @@ export function createClassifier(manifest = {}) {
       if (!rule.methods.includes(verb)) continue;
       const match = rule.pattern.exec(route);
       if (!match) continue;
-      if (rule.class === OP_CLASS.SERIAL && namedKey !== null) return namedVerdict(rule.why);
+      const facts = {
+        subject: subjectOf(rule.subject ?? subjectSpec),
+        immutableKey: immutableOf(rule, match, query, operation),
+      };
+      if (rule.class === OP_CLASS.SERIAL && namedKey !== null) {
+        return { ...namedVerdict(rule.why), ...facts };
+      }
       return verdict({
         opClass: rule.class,
         why: rule.why,
@@ -204,6 +248,7 @@ export function createClassifier(manifest = {}) {
         weight: weightOf(rule, match, query, operation),
         weighed: rule.weighed,
         abort: rule.abort ?? false,
+        ...facts,
       });
     }
 
@@ -216,21 +261,26 @@ export function createClassifier(manifest = {}) {
   // caller. That is the common case, and the wrong default (no budget at all)
   // is the one that lets a fleet exhaust a shared quota.
   function subject(operation = {}) {
-    if (subjectSpec === null) {
+    const { method = 'GET', path = '/' } = operation ?? {};
+    const verb = String(method).toUpperCase();
+    const route = String(path).split('?')[0];
+    const rule = compiled.find((entry) => entry.methods.includes(verb) && entry.pattern.test(route));
+    const spec = rule?.subject ?? subjectSpec;
+    if (spec === null) {
       return Object.freeze({
         kind: SUBJECT.TOKEN,
         value: null,
         why: 'no subject declared, so the limit is counted against the credential',
       });
     }
-    const value = subjectSpec.from ? subjectSpec.from(operation) : null;
+    const value = spec.from ? spec.from(operation) : null;
     if (value !== null && value !== undefined && (typeof value !== 'string' || value.length === 0)) {
       refuse('bad_event', `${id} read subject ${JSON.stringify(value)} off the operation, and a subject is a non-empty string`);
     }
     return Object.freeze({
-      kind: subjectSpec.kind,
+      kind: spec.kind,
       value: value ?? null,
-      why: subjectSpec.why ?? `counted per ${subjectSpec.kind}`,
+      why: spec.why ?? `counted per ${spec.kind}`,
     });
   }
 

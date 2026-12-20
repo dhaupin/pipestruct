@@ -97,7 +97,18 @@ export const githubRest = createClassifier({
 });
 ```
 
-`classifier.subject(operation)` returns `{ kind, value, why }`. The vocabulary is closed (`token`, `channel`, `account`, `address`, `session`), because a kind nobody counts per is not a budget. A provider may also read a *value* off the route when the route carries it:
+`classifier.subject(operation)` returns `{ kind, value, why }`. The vocabulary is closed (`token`, `channel`, `account`, `address`, `session`), because a kind nobody counts per is not a budget.
+
+**A subject may also be declared per rule**, because one provider can be several services at once. `classifiers/registry.mjs` publishes to npm, PyPI, crates.io and a container registry, and those count three different things: a token, an account, and an address. One release therefore spends from three rows, and each call carries the kind it spends from:
+
+```js
+{ methods: ['PUT'], pattern: /^\/(@[^/]+\/[^/]+|[^/@][^/]*)$/,
+  subject: { kind: 'token', why: 'npm counts per token' }, /* ... */ }
+```
+
+`sendPlan(plan, transport, { budgets, subjects })` then takes a value per kind - `{ token, account, address }` - or a function that is handed the call. A single `subject` is still allowed, but only when every call in the plan shares that kind; one value answering for two rows is the engine guessing, so it refuses and says which two kinds it saw.
+
+A provider may also read a *value* off the route when the route carries it:
 
 ```js
 subject: {
@@ -126,6 +137,26 @@ Three teeth, and each one is a defect it prevents:
 - **A row needs a value to exist.** Spending against `{ kind: 'token', value: null }` is refused: a budget with no owner is a number, not a limit.
 
 `test/subject-budget.test.mjs` is the proof: a loud token cannot spend a quiet one's limit, two tokens through the same plan each spend from their own row, a full budget defers rather than drops, and the cap refuses instead of forgetting. `scripts/soak.mjs` runs three tokens through a week of five-hour windows and asserts every row resets at its boundary and never overspends.
+
+## What a registry will not take twice: `immutableKey`
+
+A forge merges writes; a registry refuses them. npm and crates.io will not take `pkg@1.0.0` a second time, PyPI never reuses a filename, and a container digest names its own bytes. That is not a merge opportunity and it is not a retry - it is a caller bug that the registry answers with a refusal and a flagged account.
+
+So a **serial** rule may declare an `immutableKey`: the string that makes two operations *the same version*. A plan carrying two of them is refused at plan time, naming both operations and the key:
+
+```js
+{ methods: ['PUT'], pattern: /^\/(@[^/]+\/[^/]+|[^/@][^/]*)$/,
+  class: OP_CLASS.SERIAL,
+  immutableKey: (m, _q, op) => `npm:${m[1]}@${op.payload.version}`,
+  why: 'a published version is immutable' }
+```
+
+```text
+second and first are the same immutable write (npm:left-pad@1.0.0),
+and a registry will not take it twice
+```
+
+Only a serial write may declare one - a merged class has no single version to name - and the same route shape can be both, which is the container registry in one line: `PUT /v2/:name/manifests/latest` is a pointer, so it coalesces, and `PUT /v2/:name/manifests/sha256:...` is a fact, so it is serial and immutable.
 
 ## A provider that is not a forge at all
 

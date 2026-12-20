@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
+- **A registry provider, and the fourth kind of service** (`classifiers/registry.mjs`): coreforge 1.9.0 publishes to npm, PyPI, crates.io and a container registry from one release, and each of those has a rule the others do not. A published version is immutable; a dist-tag, a crates yank flag and a container tag are pointers, so they coalesce; a container digest is content-addressed, so it is serial; an upload session and its chunks are stateful, so they are serial too.
+- **`immutableKey`** (`src/classify.mjs`, `connectors/github-rest/gate.js`): a serial rule may name the string that makes two operations the same version, and a plan carrying two of them is refused at plan time naming both ids - `second and first are the same immutable write (npm:left-pad@1.0.0)`. Only a serial rule may declare one.
+- **A subject per rule** (`src/classify.mjs`): one provider can be several services, and they do not count the same thing. npm counts per token, PyPI and crates.io per account, a container registry per address, so one release spends from three rows.
+- **`sendPlan({ subjects })`** (`connectors/github-rest/gate.js`): a plan can now spend from several rows - a map by kind, or a function handed the call. A single `subject` is still allowed when every call shares its kind, and refused with the two kinds named when they do not, because one value answering for two rows is the engine guessing. `test/registry-provider.test.mjs`, 7 cases.
+
+### Added
 - **The README is a copy of the version** (`scripts/version.mjs`): the front page said `0.1.0` through two releases because nothing read it. It is synced with the other copies now - 26 places - and `version:check` refuses a stale title. The README also gained the five bullets the engine earned: the classifier as an engine, the budget's subject, the call's weight, the cancellable loser, and the boilerplate agent definition.
 
 ### Fixed

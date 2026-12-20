@@ -1,5 +1,6 @@
 import { githubRest } from '../../classifiers/github-rest.mjs';
 import { backoffFromHeaders } from '../../src/classify.mjs';
+import { SUBJECT } from '../../src/budget.mjs';
 import { OP_CLASS } from '../../src/contract.mjs';
 import { refuse } from '../../src/refusals.mjs';
 import { coalesce, deferEvent, pace, squash } from '../../src/levers.mjs';
@@ -41,8 +42,23 @@ export function planWrites(operations, { intervalMs = 1000, classifier = githubR
       weight: classified.weight ?? 1,
       weighed: classified.weighed === true,
       abort: classified.abort ?? false,
+      subject: classified.subject ?? null,
+      immutableKey: classified.immutableKey ?? null,
     });
   });
+
+  // Two publishes of one version are one too many. A registry answers the second
+  // with a refusal and an account flag, so the plan refuses it first and names
+  // both operations: the caller has a retry bug, not a merge opportunity.
+  const immutable = new Map();
+  for (const event of events) {
+    if (event.immutableKey === null) continue;
+    const previous = immutable.get(event.immutableKey);
+    if (previous) {
+      refuse('bad_event', `${event.id} and ${previous.id} are the same immutable write (${event.immutableKey}), and a registry will not take it twice`);
+    }
+    immutable.set(event.immutableKey, event);
+  }
 
   const firstSeq = new Map();
   const seqOf = new Map();
@@ -137,7 +153,17 @@ function call({ id, event, from, at, key = event.key, weight = event.weight ?? 1
     at,
     from,
     order: event.seq,
+    subject: event.subject ?? null,
   };
+}
+
+// One call spends from one row. A merge whose members disagree about the row is
+// a merge of two different budgets, which is not a merge at all.
+function oneSubject(events, ids, what) {
+  const kinds = new Set(events.map((event) => event.subject?.kind ?? null));
+  if (kinds.size > 1) {
+    refuse('bad_event', `${what} merges ${[...kinds].join(' and ')} writes, and one call cannot spend from two rows`);
+  }
 }
 
 /**
@@ -147,25 +173,47 @@ function call({ id, event, from, at, key = event.key, weight = event.weight ?? 1
  *
  * @param {{calls: Array<object>}} plan
  * @param {(call: object) => Promise<{status?: number, headers?: object}>|{status?: number, headers?: object}} transport
- * @param {{at?: number, maxAgeMs?: number, backoff?: Function, budgets?: object, subject?: object}} [options]
+ * @param {{at?: number, maxAgeMs?: number, backoff?: Function, budgets?: object, subject?: object, subjects?: object|Function}} [options]
  * @returns {Promise<{sent: Array<object>, deferred: Array<object>}>}
  */
-export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000, backoff = backoffFromHeaders, budgets = null, subject = null } = {}) {
+export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000, backoff = backoffFromHeaders, budgets = null, subject = null, subjects = null } = {}) {
   if (!plan || !Array.isArray(plan.calls)) refuse('bad_event', 'sendPlan needs a plan with calls');
   if (typeof transport !== 'function') refuse('bad_event', 'sendPlan needs a transport');
   // A budget without a subject is a number with no owner. The classifier names
   // the kind; the caller supplies the credential, because only the caller holds
   // it and a gate that derived a token from a payload would be logging secrets.
-  if (budgets && !subject) {
+  if (budgets && !subject && !subjects) {
     refuse('bad_event', 'a budget needs a subject: pass the credential or channel you are spending from');
   }
+
+  // One plan can spend from more than one row: a provider that publishes to npm,
+  // PyPI and a container registry counts per token, per account and per address,
+  // and the plan carries the kind on each call. `subjects` supplies a value per
+  // kind; a single `subject` is allowed only when every call shares that kind,
+  // because one value answering for two rows is the engine guessing.
+  const rowFor = (entry) => {
+    const kind = entry.subject?.kind ?? SUBJECT.TOKEN;
+    let value = null;
+    if (typeof subjects === 'function') value = subjects({ ...entry, kind });
+    else if (subjects && typeof subjects === 'object') value = subjects[kind] ?? null;
+    else if (subject) {
+      if (subject.kind && subject.kind !== kind) {
+        refuse('bad_event', `this plan spends per ${kind} and the subject is a ${subject.kind}: pass subjects so each call spends from its own row`);
+      }
+      value = subject.value;
+    }
+    if (typeof value !== 'string' || value.length === 0) {
+      refuse('bad_event', `no value for the ${kind} subject: pass subjects.${kind}`);
+    }
+    return { kind, value };
+  };
 
   const sent = [];
   const deferred = [];
   for (const entry of plan.calls) {
     // A full budget is a deferral, not a drop: the call still happens, in the
     // next window, and the wait is the window the limit is counted over.
-    if (budgets && !budgets.spend(subject, entry.weight ?? 1)) {
+    if (budgets && !budgets.spend(rowFor(entry), entry.weight ?? 1)) {
       const wait = Math.max(1, Math.ceil(budgets.windowMs / 1000));
       deferred.push(deferEvent(
         { ...entry, retryAfterSeconds: wait, reason: 'budget' },
