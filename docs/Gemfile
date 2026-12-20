@@ -3,6 +3,9 @@ source 'https://rubygems.org'
 # no sitemap/seo-tag plugins: freestruct generates sitemap.xml post-build
 # and owns all meta injection.
 gem 'jekyll', '~> 4.4'
+# sync writes docs/_config.yml with plugins: [jekyll-redirect-from]; a plugin the
+# Gemfile does not carry turns the whole docs lane dark at build time.
+gem 'jekyll-redirect-from'
 
 # Ruby 3.4 stopped shipping these as default gems, and jekyll's dependency
 # chain still requires them. Declaring them here keeps the lane on 3.4 instead

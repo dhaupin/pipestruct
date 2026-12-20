@@ -1,0 +1,33 @@
+{
+  "spec": "3.0.0",
+  "states": [
+    "public",
+    "private",
+    "local",
+    "staging"
+  ],
+  "kinds": {
+    "receipt": {
+      "purpose": "a state change, recorded",
+      "schema": "schemas/record.json"
+    },
+    "origin": {
+      "purpose": "what forged a tree",
+      "schema": "schemas/record.json"
+    },
+    "recipe": {
+      "purpose": "a template a forge understands",
+      "schema": "schemas/record.json"
+    }
+  },
+  "dialects": {
+    "core": {
+      "version": "3.0.0"
+    }
+  },
+  "taxonomy": {
+    "scale": "project",
+    "groups": []
+  },
+  "forges": []
+}

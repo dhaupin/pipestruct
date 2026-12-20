@@ -26,14 +26,29 @@ The walk is not done until every catch is commissioned in the same session (a ba
 2. `npm test` + `npm pack --dry-run` locally. Tag `v1.0.0`, push.
 3. publish.yml: tags `v*` + `workflow_dispatch`, idempotent already-published check (`npm view pipestruct@<version>`), `npm test`, provenance publish (`id-token: write`). Refuses 0.x refs.
 
+## Phone publish lane (a zip on a phone, published from Termux)
+
+`npm run ship` is `scripts/ship-from-download.cjs`, copied as-is from the family shell (it has no repo imports). A GitHub zip carries no `.git` and no `node_modules`, and `/storage/emulated` is a FUSE mount that refuses symlinks, so installs and publishes happen in the Termux home:
+
+```bash
+NPM_TOKEN=<token> npm run ship -- \
+  --target /storage/emulated/0/Download/pipestruct-main/pipestruct-main \
+  --root ~/web/pipestruct-main            [--dry-run] [--clean]
+```
+
+It refuses a tree that is not a readable npm package, a root that is shared storage or non-empty, and a missing token, each by name. The token is expanded from the env at publish time into a one-line `.npmrc` that is unlinked afterwards, so it never lands in a file, in `ps`, or in the log. `--dry-run` stops after `npm publish --dry-run`; `--clean` removes the staged root after the run.
+
 ## Landing site (Cloudflare Pages, https://pipestruct.creadev.org)
 
 - The landing is the coreforge shell in the family layout: `site.config.js` at the repo root, the app in `web/`, the build product in `web/dist`. `wrangler.toml` pins `pages_build_output_dir = "web/dist"` for a direct `wrangler pages deploy`.
 - A Git-integrated project reads its build settings from the dashboard, not from `wrangler.toml`: **root `/`**, **build `npm install && npm run build`**, **output `web/dist`**. The shell comes from the devDependency pin in the root `package.json`, so the deploy trusts the version the lockfile names.
-- The docs are a separate surface (`docs.creadev.org/pipestruct`, below), not copied into the landing. The landing links to them; `docs.enabled: false` keeps `coreforge sync` from writing a second docs tree.
-- `.github/workflows/site.yml` is the landing's lane: `sync:check`, the build, then `coreforge check` (which reads the bytes the build produced), then `npm run lint:docs` for the docs rig.
+- The docs are a separate surface (`docs.creadev.org/pipestruct`, below), not copied into the landing. The landing links to them, and the two halves read one `site.config.js`.
+- `.github/workflows/site.yml` is the landing's lane: `sync:check`, the build, then `coreforge check` (which reads the bytes the build produced and now grades the docs rig too, because `docs.enabled: true`), then `npm run lint:docs` for this repo's own docs gates.
 - `functions/api/health.js`: `GET /api/health` canary ships ready.
+- `.github/workflows/structs.yml` is the sibling lane: `packstruct lint packs --deep` (the `/packs` contract), the build, `poststruct web/dist` (audit what shipped), and `eyestruct gate` (a committed capture in `labs/.eyes/` with no ledger row is drift).
 
 ## Docs site (GitHub Pages via Actions, docs.creadev.org/pipestruct)
 
 - `.github/workflows/docs.yml`: docs-truth gates first (the six ported checkers), Jekyll, `freestruct --strict` (basePath-aware), `pagefind` from the proven musl tarball, official artifact deploy. First run needs the Pages source set to "GitHub Actions" in repo settings.
+- The rig is the shell's: `docs/_layouts/default.html` and `docs/_includes/apps-menu.html` come from coreforge, the theme CSS is projected from the theme pack by `npm run sync`, and the sidebar is `docs/_data/nav.yml`. Do not hand-edit a synced file: `npm run sync:check` refuses the drift. The pages this repo owns are `docs/index.md`, `docs/guides/`, `docs/reference/`, `docs/discussions/` and `docs/search.md`.
+- Release posts: one `docs/discussions/announcing-vX.Y.Z.md` per released version, listed in `docs/discussions/index.md`. The post is drafted against the published version, so a version that is not on npm yet is marked as a draft in that index.

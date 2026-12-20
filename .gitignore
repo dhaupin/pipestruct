@@ -20,3 +20,6 @@ docs/vendor/
 docs/.jekyll-cache/
 docs/.jekyll-metadata
 .pytest_cache/
+
+# .this local state is never committed (the spec: local/ is a state, not a record)
+.this/local/

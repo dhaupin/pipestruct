@@ -6,7 +6,7 @@ lang: "en"
 date: 2026-12-17
 last_modified_at: 2026-12-17
 nav_order: 10
-permalink: /reference/worked-example
+permalink: reference/worked-example
 layout: default
 version: 0.4.0
 ---

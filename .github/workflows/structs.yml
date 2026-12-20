@@ -1,0 +1,46 @@
+# structs - the sibling lanes.
+#
+# Three tools the family ships, run against THIS tree rather than through
+# coreforge's gates, because each answers a question the shell's gates do not:
+#
+#   packstruct  grades the /packs contract this repo's extension surface uses
+#   poststruct  audits the baked landing (pages, links, i18n, feeds, voice)
+#   eyestruct   keeps labs/.eyes/ honest: a committed capture with no ledger row
+#               is drift, and drift in a visual baseline is a lie about what
+#               the site looks like
+#
+# They are devDependencies at this root, pinned like the shell, so a red run
+# names the tool version it ran. The browser legs (look, walk, ratify) are not
+# here: they need the checksummed browser bundle and a canon cut, and this lane
+# gates the memory rather than cutting it.
+name: structs
+
+on:
+  push: { branches: [main, staging] }
+  pull_request: { branches: [main, staging] }
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  structs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 20 }
+      - run: npm install --no-fund --no-audit
+      # The /packs surface is the attack surface (packs/public + packstruct
+      # extension), so the contract it claims is graded on every push.
+      - name: packstruct - the /packs contract
+        run: npx packstruct lint packs --deep
+      # poststruct reads the baked tree, so the landing is built first. This is
+      # the same build site.yml runs; it is repeated here so this lane can fail
+      # on its own terms rather than inheriting another lane's verdict.
+      - name: build the landing
+        run: npm run build
+      - name: poststruct - audit what shipped
+        run: npx poststruct web/dist
+      - name: eyestruct - the visual memory is explained
+        run: npx eyestruct gate
