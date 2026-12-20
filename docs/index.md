@@ -21,7 +21,7 @@ npx pipestruct run --pack ./packs/pipe-write-coalesce --events ./events.json
 npx pipestruct lint ./packs
 ```
 
-Exit codes are part of the contract: `0` a decision was held, `1` a finding, `2` a refusal. A refusal names a code from `spec/refusals.json` and never invents one.
+Exit codes are part of the contract: `0` a decision was held, `1` a finding, `2` a refusal, `70` an engine error - a bug in pipestruct itself, printed with its stack and never read as a decision. A refusal names a code from `spec/refusals.json` and never invents one, and a file you name that cannot be read, parsed, or written is a refusal with the code its verb owns, not a stack trace.
 
 The release lane is rendered from `release.publishers` in `site.config.js`, not hand-written: a `v*` tag publishes over OIDC trusted publishing with no token secret, attaches that same tarball to the GitHub release, and verifies both ladders against what is served. 0.x is allowed - `release.refuseZero` arms the refusal. See DEPLOY.md in the repo.
 

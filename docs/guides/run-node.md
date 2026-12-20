@@ -74,7 +74,7 @@ A pack returns a decision and never performs one. The harness plans the trace en
 | `stage <lifecycle> <phase>` | what a stage is allowed to do |
 | `refusals` | the vocabulary, from `spec/refusals.json` |
 
-Exit codes are part of the contract: `0` a decision was held, `1` a finding, `2` a refusal.
+Exit codes are part of the contract: `0` a decision was held, `1` a finding, `2` a refusal, `70` an engine error. The last one is a bug in pipestruct itself - the stack is printed and no caller should read it as a decision. A file you name that cannot be read, parsed, or written refuses with the code its verb owns (`bad_event`, `trace_missing`, `bad_manifest`, `bad_usage`), so `--events typo.json` is a refusal and never an exit 1 that passes for a finding.
 
 ## Tiers, budgets and the ledger
 

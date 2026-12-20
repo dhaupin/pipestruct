@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { refuse } from './refusals.mjs';
+import { readJsonFile, refuse } from './refusals.mjs';
 import { fromJSON } from './trace.mjs';
 
 // A trace is a receipt, and `.this` already has a shape for one: a record is
@@ -106,8 +106,8 @@ export function actionOf(trace) {
 const readTrace = (path) => {
   if (typeof path !== 'string' || path.length === 0) refuse('bad_usage', 'receiptFor needs a trace path');
   if (!existsSync(path)) refuse('trace_missing', `${path} is not a file`);
-  const bytes = readFileSync(path);
-  return { bytes, hash: sha256(bytes), trace: fromJSON(JSON.parse(bytes.toString('utf8'))) };
+  const { bytes, value } = readJsonFile(path, 'trace_missing');
+  return { bytes, hash: sha256(bytes), trace: fromJSON(value) };
 };
 
 /**
@@ -145,8 +145,7 @@ export function recipeFor(packDir, { version, forge = 'pipestruct', producer = '
   }
   const manifestPath = join(String(packDir ?? ''), 'pack.json');
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
-  const bytes = readFileSync(manifestPath);
-  const manifest = JSON.parse(bytes.toString('utf8'));
+  const { bytes, value: manifest } = readJsonFile(manifestPath, 'bad_manifest');
   return assertRecord({
     id: `sha256:${sha256(bytes)}:recipe`,
     kind: 'recipe',

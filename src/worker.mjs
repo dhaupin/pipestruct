@@ -7,7 +7,7 @@ import { isAction, isVerdict } from './contract.mjs';
 import { PERMISSION } from './fabric.mjs';
 import { runPipe } from './harness.mjs';
 import { LAYER } from './layers.mjs';
-import { refuse } from './refusals.mjs';
+import { readJsonFile, refuse } from './refusals.mjs';
 import { assertSurface, confineEntry } from './surface.mjs';
 
 const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
@@ -37,7 +37,7 @@ export function runWorker({
 }) {
   const manifestPath = join(packDir, 'pack.json');
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const manifest = readJsonFile(manifestPath, 'bad_manifest').value;
   const name = manifest.name;
   const entry = confineEntry(packDir, manifest.entry);
   if (!existsSync(entry)) refuse('missing_entry', `${name}: ${manifest.entry}`);
