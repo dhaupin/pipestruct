@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { planWrites, sendPlan } from '../connectors/github-rest/gate.js';
+import { IDENTITY, createClassifier } from '../src/classify.mjs';
 import { OP_CLASS } from '../src/contract.mjs';
 import { expire } from '../src/levers.mjs';
 
@@ -168,4 +169,58 @@ test('a primary limit answers with the reset epoch, and that is a deferral too',
   );
   assert.equal(deferred.length, 1);
   assert.equal(deferred[0].retryAfterSeconds, 1000);
+});
+
+// A merge of two writes that spend from different rows is not a merge: one call
+// cannot spend from two budgets. `oneSubject` was written for this and never
+// called, so a coalesce across two subject kinds charged one row for both.
+test('a merge across two subject kinds is refused', () => {
+  const classifier = createClassifier({
+    id: 'two-rows',
+    rules: [
+      {
+        methods: ['PATCH'],
+        pattern: /^\/token\/(\d+)$/,
+        class: OP_CLASS.COALESCIBLE,
+        identity: IDENTITY.INFERRED,
+        subject: { kind: 'token', why: 'counted per token' },
+        key: () => 'same-key',
+        why: 'a token-scoped edit',
+      },
+      {
+        methods: ['PATCH'],
+        pattern: /^\/account\/(\d+)$/,
+        class: OP_CLASS.COALESCIBLE,
+        identity: IDENTITY.INFERRED,
+        subject: { kind: 'account', why: 'counted per account' },
+        key: () => 'same-key',
+        why: 'an account-scoped edit',
+      },
+    ],
+  });
+  assert.throws(
+    () => planWrites([
+      { id: 'a', method: 'PATCH', path: '/token/1', payload: { v: 1 } },
+      { id: 'b', method: 'PATCH', path: '/account/1', payload: { v: 2 } },
+    ], { classifier }),
+    (error) => error?.code === 'bad_event' && /token and account/.test(error.detail),
+  );
+});
+
+// A throttle header is a number a forge chose, and a proxy can choose a larger
+// one. The pace pack caps a Retry-After at an hour because "no forge issues one
+// on purpose"; the gate turned the same header into a deferral with no ceiling,
+// so `x-ratelimit-reset: 99999999999` parked the call for three thousand years.
+test('a throttle header cannot defer a call for longer than an hour', async () => {
+  const plan = planWrites([{ id: 'c1', method: 'POST', path: `${R}/issues/7/comments`, payload: 'x' }]);
+  const transport = () => ({
+    status: 429,
+    headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '99999999999' },
+  });
+  const { sent, deferred } = await sendPlan(plan, transport, { at: 1_700_000_000_000 });
+  assert.equal(sent.length, 0);
+  assert.equal(deferred.length, 1);
+  assert.equal(deferred[0].retryAfterSeconds, 3600, 'an hour, not three thousand years');
+  assert.equal(deferred[0].retryAfterAsked, 99999999999 - 1700000000, 'the header is kept, so an operator sees what was asked');
+  assert.ok(deferred[0].expiresAt - deferred[0].deferredAt >= 3600 * 1000, 'the deferral still outlives the wait');
 });

@@ -76,12 +76,11 @@ export function planWrites(operations, { intervalMs = 1000, classifier = githubR
   const { merged, superseded } = coalescible.length > 0
     ? coalesce(coalescible)
     : { merged: [], superseded: [] };
-  const coalesced = merged.map((event) => call({
-    id: `call:${event.key}`,
-    event,
-    from: coalescible.filter((e) => e.key === event.key).map((e) => e.id),
-    at: null,
-  }));
+  const coalesced = merged.map((event) => {
+    const members = coalescible.filter((member) => member.key === event.key);
+    oneSubject(members, 'a coalesce');
+    return call({ id: `call:${event.key}`, event, from: members.map((member) => member.id), at: null });
+  });
 
   const squashed = [];
   const groups = new Map();
@@ -92,6 +91,7 @@ export function planWrites(operations, { intervalMs = 1000, classifier = githubR
     groups.get(key).push(event);
   }
   for (const [key, members] of groups) {
+    oneSubject(members, 'a squash');
     const { merged: [one], absorbed } = squash(members, { id: `call:${key}` });
     // A merge costs the sum only when a member's provider says it is billed per
     // item. A forge bills a call, so a merged label write costs one however many
@@ -158,13 +158,20 @@ function call({ id, event, from, at, key = event.key, weight = event.weight ?? 1
 }
 
 // One call spends from one row. A merge whose members disagree about the row is
-// a merge of two different budgets, which is not a merge at all.
-function oneSubject(events, ids, what) {
-  const kinds = new Set(events.map((event) => event.subject?.kind ?? null));
+// a merge of two different budgets, which is not a merge at all. A member that
+// names no subject spends from the default row, so it agrees with `token`.
+function oneSubject(events, what) {
+  const kinds = new Set(events.map((event) => event.subject?.kind ?? SUBJECT.TOKEN));
   if (kinds.size > 1) {
     refuse('bad_event', `${what} merges ${[...kinds].join(' and ')} writes, and one call cannot spend from two rows`);
   }
 }
+
+// The longest wait a throttle header may ask for. The pace pack caps a
+// Retry-After at an hour for the same reason: no forge issues a larger one on
+// purpose, and a header nobody capped is a queue parked for as long as a proxy
+// cares to say.
+const MAX_WAIT_SECONDS = 60 * 60;
 
 /**
  * Make the calls in order, and turn a throttle into a deferral carrying the
@@ -227,9 +234,11 @@ export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000, bac
       sent.push(Object.freeze({ ...entry, response: response ?? null }));
       continue;
     }
+    const clamped = wait > MAX_WAIT_SECONDS;
+    const seconds = clamped ? MAX_WAIT_SECONDS : wait;
     deferred.push(deferEvent(
-      { ...entry, retryAfterSeconds: wait },
-      { at, maxAgeMs: Math.max(maxAgeMs, wait * 1000) },
+      { ...entry, retryAfterSeconds: seconds, ...(clamped ? { retryAfterAsked: wait } : {}) },
+      { at, maxAgeMs: Math.max(maxAgeMs, seconds * 1000) },
     ));
   }
   return { sent, deferred };
