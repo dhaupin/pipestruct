@@ -21,6 +21,10 @@ export function createBudget(limit) {
       return spent >= limit;
     },
     spend(n = 1) {
+      // A spend only ever moves the counter up. A negative or fractional count
+      // is not a spend, it is a refund or a guess, and the budget is handed to
+      // every pack, so this is a door an extension can knock on.
+      if (!Number.isInteger(n) || n < 1) refuse('bad_spend', `a spend is a positive whole number of calls, got ${n}`);
       if (spent + n > limit) return false;
       spent += n;
       return true;

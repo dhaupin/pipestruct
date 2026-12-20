@@ -2,6 +2,7 @@
 
 import json
 import os
+import uuid
 
 from .levers import Budget
 from .refusals import Refusal, refuse
@@ -35,12 +36,18 @@ class FileLedger:
 
     def write(self, spent):
         body = json.dumps({"schemaVersion": SCHEMA, "spent": spent}) + "\n"
-        temp = self.path + ".tmp"
+        # A temp path per writer: two runs can share one ledger file, and a
+        # fixed .tmp is a file they take turns tearing in half.
+        temp = "%s.%d.%s.tmp" % (self.path, os.getpid(), uuid.uuid4().hex[:12])
         try:
             with open(temp, "w", encoding="utf-8") as handle:
                 handle.write(body)
             os.replace(temp, self.path)
         except OSError as error:
+            try:
+                os.unlink(temp)
+            except OSError:
+                pass
             refuse("ledger_unwritable", "%s: %s" % (self.path, error.strerror or error))
 
 
@@ -50,6 +57,10 @@ class LedgerBudget(Budget):
         self.ledger = ledger
 
     def spend(self, n=1):
+        # The file records a count, so a count that is not a whole number of
+        # calls writes a ledger the next read refuses as corrupt.
+        if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+            refuse("bad_spend", "a spend is a positive whole number of calls, got %s" % n)
         if self.spent + n > self.limit:
             return False
         # The write comes first: a spend counted in memory but not on disk is a

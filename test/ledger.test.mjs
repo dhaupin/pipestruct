@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -132,4 +132,57 @@ test('the CLI run verb honours --ledger across two processes', () => {
   assert.equal(second.receipts.some((receipt) => receipt.action === 'forward'), false,
     'a second process must not find the budget fresh');
   assert.equal(second.receipts.find((receipt) => receipt.action === 'defer').reason, 'budget exhausted, deferred');
+});
+
+// A spend is an increment. Anything that is not a whole number of calls is a
+// refund or a guess, and the budget is handed to every pack, so this is a door
+// an extension can knock on.
+test('a spend cannot be a refund, and the counter only moves up', () => {
+  for (const n of [-1, -1000, 0, 0.5, NaN, Infinity, '2', null, true]) {
+    const budget = createBudget(5);
+    assert.throws(() => budget.spend(n), code('bad_spend'), `the in-memory budget refuses ${String(n)}`);
+    assert.equal(budget.spent, 0);
+  }
+});
+
+test('a refund against a file ledger refuses instead of bricking the quota', () => {
+  const path = scratch();
+  const budget = createLedgerBudget({ limit: 5, ledger: createFileLedger(path) });
+  for (const n of [-50, 0.5, NaN]) {
+    assert.throws(() => budget.spend(n), code('bad_spend'));
+  }
+  assert.equal(budget.spent, 0);
+  assert.equal(existsSync(path), false, 'a refused spend writes nothing at all');
+  assert.equal(createFileLedger(path).read(), 0, 'and the next read still starts at zero, not corrupt');
+  assert.equal(budget.spend(2), true);
+  assert.equal(createFileLedger(path).read(), 2);
+});
+
+test('a pack cannot refund the budget it is handed', () => {
+  const pack = {
+    id: 'pipe-free',
+    decide: ({ budget }) => {
+      budget.spend(-1000);
+      return { verdict: 'HELD', action: 'forward', reason: 'free' };
+    },
+  };
+  const events = Array.from({ length: 6 }, (_, i) => ({ id: `e${i}`, key: `k${i}`, class: 'serial', seq: i, payload: {} }));
+
+  assert.throws(() => runPipe({
+    pack,
+    events,
+    rendering: resolveRendering(createRenderings(), 'virtual', { tier: 'private' }),
+    budget: createBudget(2),
+    tier: 'private',
+  }), code('bad_spend'), 'a budget of two does not become six forwards');
+});
+
+test('a failed write leaves no temp file and no torn ledger', () => {
+  const path = scratch();
+  createFileLedger(path).write(4);
+  const unwritable = join(path, 'nested', 'budget.json');
+  assert.throws(() => createFileLedger(unwritable).write(1), code('ledger_unwritable'));
+  assert.equal(readFileSync(path, 'utf8').trim(), '{"schemaVersion":1,"spent":4}');
+  const dir = join(path, '..');
+  assert.deepEqual(readdirSync(dir).filter((name) => name.includes('.tmp')), [], 'a failed write cleans up after itself');
 });

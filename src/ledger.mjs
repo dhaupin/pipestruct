@@ -1,4 +1,5 @@
-import { closeSync, existsSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { closeSync, existsSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from 'node:fs';
 import { PipeRefusal, refuse } from './refusals.mjs';
 
 // A budget that survives a restart. The in-memory lever is the default and the
@@ -45,7 +46,9 @@ export function createFileLedger(path) {
     // than a half-written file that would read as corrupt on the next start.
     write(spent) {
       const body = `${JSON.stringify({ schemaVersion: SCHEMA, spent })}\n`;
-      const temp = `${path}.tmp`;
+      // A temp path per writer, because two runs can share one ledger file and
+      // a fixed `.tmp` is a file they take turns tearing in half.
+      const temp = `${path}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
       try {
         const fd = openSync(temp, 'w');
         try {
@@ -55,6 +58,11 @@ export function createFileLedger(path) {
         }
         renameSync(temp, path);
       } catch (error) {
+        try {
+          unlinkSync(temp);
+        } catch {
+          // the write failed; a stray temp file is the second problem
+        }
         refuse('ledger_unwritable', `${path}: ${error.code ?? error.message}`);
       }
     },
@@ -83,6 +91,10 @@ export function createLedgerBudget({ limit, ledger }) {
       return spent >= limit;
     },
     spend(n = 1) {
+      // The file records a count, so a count that is not a whole number of
+      // calls writes a ledger the next read refuses as corrupt. That is a
+      // quota bricked by one call, so the shape is checked before the write.
+      if (!Number.isInteger(n) || n < 1) refuse('bad_spend', `a spend is a positive whole number of calls, got ${n}`);
       if (spent + n > limit) return false;
       // The write comes first. A spend that is counted in memory but not on
       // disk is a spend the next process will repeat, so a ledger that cannot

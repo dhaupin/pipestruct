@@ -80,7 +80,7 @@ Exit codes are part of the contract: `0` a decision was held, `1` a finding, `2`
 
 A staging run cannot dial. Asking for `http` or `forge` at `--tier staging` refuses with `staging_dials`, and asking for either without an arming key refuses with `unarmed_rendering`. That pairing is the tier's reason to exist, so it is checked before anything else.
 
-`--budget 100` is the frame's own quota for the run. `--ledger <file>` makes it survive the process, which is what an operator arms when a quota has to mean something across restarts. A ledger that cannot be read refuses with `ledger_corrupt` rather than starting at zero.
+`--budget 100` is the frame's own quota for the run. `--ledger <file>` makes it survive the process, which is what an operator arms when a quota has to mean something across restarts. A ledger that cannot be read refuses with `ledger_corrupt` rather than starting at zero, and a spend that is not a positive whole number of calls refuses with `bad_spend` rather than writing a count the next read would call corrupt.
 
 ## When it refuses
 
