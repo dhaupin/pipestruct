@@ -1,0 +1,79 @@
+# The docs sidebar. URLs are BASEURL-RELATIVE: the layout prefixes
+# site.baseurl, so the same nav works on any deploy path.
+#
+# A link to a page that does not exist fails the docs-links gate, so this list
+# and the tree cannot disagree.
+
+- title: Getting started
+  items:
+  - title: Overview
+    url: /
+  - title: Why a broker
+    url: /why/
+  - title: What ships
+    url: /what/
+  - title: How to adopt it
+    url: /how/
+  - title: Run it
+    url: /guides
+
+- title: Guides
+  items:
+  - title: On Node
+    url: /guides/run-node
+  - title: In Python
+    url: /guides/run-python
+  - title: In PHP
+    url: /guides/run-php
+  - title: On WordPress
+    url: /guides/run-wordpress
+  - title: In front of an agent
+    url: /guides/run-an-agent
+
+- title: Reference
+  items:
+  - title: What it is
+    url: /reference/what-it-is
+  - title: The pipe contract
+    url: /reference/pipe-contract
+  - title: Writing a pack
+    url: /reference/writing-a-pack
+  - title: The extension layers
+    url: /reference/extension-layers
+  - title: The registry
+    url: /reference/registry
+  - title: Stages
+    url: /reference/stages
+  - title: Hooks
+    url: /reference/hooks
+  - title: Agents
+    url: /reference/agents
+  - title: Classifiers
+    url: /reference/classifiers
+  - title: The runtime
+    url: /reference/runtime
+  - title: Records
+    url: /reference/records
+  - title: A run, end to end
+    url: /reference/worked-example
+
+- title: The rig
+  items:
+  - title: The coreforge CLI
+    url: /shell-cli/
+  - title: The theme and its primitives
+    url: /theme/
+  - title: Publish and release, two lanes
+    url: /release-lanes/
+  - title: Connectors, one per registry
+    url: /connectors/
+
+- title: Release posts
+  items:
+  - title: Every version
+    url: /discussions/
+
+- title: Search
+  items:
+  - title: Search the docs
+    url: /search

@@ -6,7 +6,7 @@ lang: "en"
 date: 2026-12-17
 last_modified_at: 2026-12-17
 nav_order: 12
-permalink: /guides/run-node
+permalink: guides/run-node
 layout: default
 version: 0.4.0
 ---

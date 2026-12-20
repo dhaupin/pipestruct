@@ -6,7 +6,7 @@ lang: "en"
 date: 2026-12-19
 last_modified_at: 2026-12-19
 nav_order: 16
-permalink: /guides/run-an-agent
+permalink: guides/run-an-agent
 layout: default
 version: 0.4.0
 ---

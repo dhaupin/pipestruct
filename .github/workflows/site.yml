@@ -36,26 +36,25 @@ jobs:
         run: npm run sync:check
       - name: build the landing
         run: npm run build
-      # Two surfaces at this root belong to other lanes and carry their own
-      # gates, so they sit out of the landing's run rather than colour it red:
+      # One surface at this root belongs to another lane and carries its own
+      # gates, so it sits out of the landing's run rather than colour it red:
       #
-      #   docs/  the Jekyll rig. `npm run lint:docs` (in test.yml) is its gate of
-      #          record, and the two permalink rules are exact opposites - the
-      #          shell wants `guides/x`, this rig wants `/guides/x` because the
-      #          site links by it. No tree satisfies both.
       #   .github/workflows/publish.yml  the release lane. Its artifact shape is
       #          a hand-written promote ladder, and the shell's 7 findings there
-      #          are the release line's work, not the landing's.
+      #          are the release line's work, not the landing's. It is restored by
+      #          the trap, so the tree is intact after the run. When the release
+      #          lane is rendered from a `publish:` declaration, drop the move and
+      #          let the gate back in.
       #
-      # Both are restored by the trap, so the tree is intact after the run. When
-      # the release lane is rendered from a `publish:` declaration, drop the
-      # second move and let the gate back in.
+      # docs/ stays in the run: the docs half is the shell's rig now
+      # (`docs.enabled: true`), so the shell's docs gates grade it and this repo's
+      # `npm run lint:docs` grades the same tree. They agree on the permalink
+      # rule, which is why one tree satisfies both.
       - name: gates
         run: |
           set -eu
-          mv docs .docs-rig
           mv .github/workflows/publish.yml .publish-lane.yml
-          trap 'mv .docs-rig docs; mv .publish-lane.yml .github/workflows/publish.yml' EXIT
+          trap 'mv .publish-lane.yml .github/workflows/publish.yml' EXIT
           npx coreforge check
       - name: docs gates of record
         run: npm run lint:docs
