@@ -101,15 +101,23 @@ function exchange({ command, init, events, name, timeoutMs, maxBuffer }) {
     refuse('worker_failed', `${name}: exit ${result.status} ${result.stderr?.slice(0, 400) ?? ''}`.trim());
   }
 
+  // The wire is newline-delimited JSON objects. A line that parses but is a
+  // number, a string, an array or null is not a message, and reading `.kind` off
+  // it would throw a TypeError out of the parent instead of refusing the wire.
   const messages = result.stdout
     .split('\n')
     .filter((line) => line.trim().length > 0)
     .map((line) => {
+      let parsed;
       try {
-        return JSON.parse(line);
+        parsed = JSON.parse(line);
       } catch {
         return refuse('worker_protocol', `${name}: unparseable line from the worker`);
       }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        refuse('worker_protocol', `${name}: ${line.slice(0, 80)} is not a message`);
+      }
+      return parsed;
     });
 
   const ready = messages.find((message) => message.kind === 'ready');
