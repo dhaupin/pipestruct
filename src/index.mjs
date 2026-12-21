@@ -4,6 +4,7 @@ export { createTenants, fingerprintOf } from './tenants.mjs';
 export { VERDICT, VERDICTS, ACTION, ACTIONS, OP_CLASS, OP_CLASSES, NON_VERDICT, decision, receipt, isVerdict, isNonVerdict } from './contract.mjs';
 export { CODES, PREFIX, PipeRefusal, refuse, isRefusal } from './refusals.mjs';
 export { createBudget, createInFlight, jitter, coalesce, squash, pace, deferEvent, expire, orderPerKey } from './levers.mjs';
+export { createResponseCache } from './cache.mjs';
 export { TIER, TIERS, assertTier, widen, assertRendering, publishes } from './tiers.mjs';
 export { createRenderings, resolveRendering, DIALING_RENDERINGS } from './renderings.mjs';
 export { TRACE_SCHEMA, createTrace, fromJSON, audit } from './trace.mjs';

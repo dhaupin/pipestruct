@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (third hardening pass on the four extension doors: 538 tests, version 0.9.0 in 34 places, doctor PASS, five changelog fragments open)
+Last updated: 2026-12-21 (third hardening pass on the four extension doors: 548 tests, version 0.9.0 in 34 places, doctor PASS, six changelog fragments open)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -367,7 +367,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] The pack surface mask read quotes and comments and not regex literals, so `const q = /['"]/;` blanked the rest of the file and hid every `fetch(` after it; a template's `${}` was blanked as text too. Both are read as code now.
 - [x] A tenant table: one credential and one line per installation, installation tokens minted once per burst and refreshed before they expire, a handle that can go in a receipt because the token cannot, and a connector that refuses a token it cannot send as a header.
 - [x] A per-token in-flight concurrency cap and jitter beside the bucket (`src/levers.mjs`, `connectors/github-rest/gate.js`), because secondary limits are about concurrency as much as rate: a full row defers with `reason: 'in-flight'`, the slot is released in a `finally`, and the jitter is derived from the call's own id so a replay is identical.
-- [ ] Open: a keyed response cache with conditional revalidation and single-flight coalescing, and the read path it needs first: `planWrites` already separates `reads`, but nothing sends them, so `sendReads(plan, transport, { cache })` is the door, and a 304 must not spend from the bucket.
+- [x] A keyed response cache with conditional revalidation and single-flight coalescing (`src/cache.mjs`, `sendReads` in `connectors/github-rest/gate.js`): the read path it needed is `sendReads`, a read is the same read when the subject, method and path agree, a cached etag revalidates, a 304 reuses the body and does not spend, and an entry without an etag is not stored.
 - [ ] Open: the docs say the pack scan is a review gate and the worker wire is the boundary, and `worker: 1` is the default for a third-party pack.
 - [ ] Open: the scope statement, throttler plus cache plus receipt are load bearing and the CI runner is last.
 - [x] The docs say the pack scan is a review gate and the worker wire is the boundary, and `worker: 1` is the default for a pack from outside this repository.

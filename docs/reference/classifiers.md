@@ -178,6 +178,31 @@ Four teeth, and each one is a defect it prevents:
 
 `test/in-flight.test.mjs` is the proof: two concurrent plans under one cap never put more than the cap in flight, a sequential plan still sends every call because each release precedes the next acquire, a throwing transport still releases its slot, and the jittered wait replays identically.
 
+## The read side: a 304 costs nothing
+
+A read is not a write, and the cheapest read is the one the forge answers without sending the body. GitHub and every other conditional-request server send an `etag` with a `200`, and a later request that carries `If-None-Match: <etag>` gets a `304` with no body and no charge against the rate limit. The engine keeps the body and the etag, and revalidates.
+
+```js
+const cache = createResponseCache({ maxEntries: 256 });
+const { sent, deferred } = await sendReads(plan, transport, {
+  cache,
+  subject: { kind: 'token', value: 'ghp_...' },
+  budgets,
+  inFlight,
+});
+```
+
+`planWrites` already separates `reads` from `calls`; `sendReads` is the door that sends them.
+
+- **The key is the subject, the method and the path.** A private body is not another tenant's, so the subject is in the key. The method is folded to upper case, because `get` and `GET` are one request.
+- **Two identical reads in flight are one call.** `cache.run(key, loader)` shares the promise, the shape the installation mint in `src/tenants.mjs` uses.
+- **A 304 reuses the cached body and does not spend.** The budget is spent after the response, because only a non-304 was a request the forge charged. A conditional read is allowed through a full row for the same reason; a plain read that would spend is deferred (`reason: 'budget'`).
+- **An entry without an etag is not stored.** An entry that cannot be revalidated is a guess, so a `200` without an `etag` leaves the cache empty and the next read is a full call.
+- **The transport sees `headers['if-none-match']`.** A transport that ignores the header still gets a `200`, so the cache degrades to single-flight and storing rather than breaking.
+- **The cap evicts the oldest entry.** A cache is not a budget: forgetting a cached body costs a call, and forgetting a spend costs a limit.
+
+`test/response-cache.test.mjs` is the proof: two identical reads are one call, a cached etag revalidates and a 304 reuses the body, a 304 without an etag is refused, a response without an etag is not cached, the subject is in the key, a full budget still revalidates a conditional read, and the in-flight cap applies to reads.
+
 ## What a registry will not take twice: `immutableKey`
 
 A forge merges writes; a registry refuses them. npm and crates.io will not take `pkg@1.0.0` a second time, PyPI never reuses a filename, and a container digest names its own bytes. That is not a merge opportunity and it is not a retry - it is a caller bug that the registry answers with a refusal and a flagged account.
