@@ -14,6 +14,8 @@ The order is load bearing: the manual publish creates the package, and only then
 4. Flip the `announcing-v0.9.0` row in `docs/discussions/index.md` from "draft, not on npm yet" to the publish date.
 5. On npmjs.com, under the package's Settings, add this repository as a trusted publisher (GitHub Actions, workflow `publish.yml`). That mapping is what lets the 1.0.0 tag publish over OIDC with no token.
 
+The tag lane's `verify` job runs `coreforge verify-release --npm`, which requires provenance attestations. A manual token publish cannot carry them, because provenance comes from the OIDC trusted-publishing exchange. That makes the `verify` job red on a 0.x manual cut even when the registry, the served tarball and the GitHub asset all agree. The fix belongs in coreforge (provenance optional for a 0.x manual cut); do not move the release tag to chase it.
+
 ## The trifecta audit (run before every tag)
 
 One walk over four artifacts, receipts over vibes (monoforge#10). Each member is checked against what the tree ACTUALLY does, not what a prior cut said:

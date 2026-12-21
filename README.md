@@ -75,9 +75,9 @@ node examples/dotthis-consumer/run.mjs /path/to/project
 
 ## Status
 
-0.9.0 is the version the first npm publish carries. It is a runnable engine, not a general-purpose HTTP client: nothing in this repository dials a network on its own, and the `http` and `forge` renderings are shapes that need an injected transport rather than a shipped client. What is real: the contract, the levers, the trace and its audit, the registry, the tenants, the response cache, the in-flight cap, the linter, the layer gate, the nine stages, the worker wire and the records. The five properties are enforced by `test/properties.test.mjs` and pass.
+0.9.0 is on npm, published 2026-12-21. It is a runnable engine, not a general-purpose HTTP client: nothing in this repository dials a network on its own, and the `http` and `forge` renderings are shapes that need an injected transport rather than a shipped client. What is real: the contract, the levers, the trace and its audit, the registry, the tenants, the response cache, the in-flight cap, the linter, the layer gate, the nine stages, the worker wire and the records. The five properties are enforced by `test/properties.test.mjs` and pass.
 
-The release ladder is in `DEPLOY.md`; the first cut is a manual `npm publish` at 0.9.x, and 1.0.0 flips trusted publishing. The normative contract is `docs/reference/pipe-contract.md`. The design record is `labs/prd-pipestruct.md`, and the landing queue is `labs/TASKS.md`.
+The release ladder is in `DEPLOY.md`; the 0.9.x cuts are manual `npm publish` releases, and 1.0.0 flips trusted publishing. The normative contract is `docs/reference/pipe-contract.md`. The design record is `labs/prd-pipestruct.md`, and the landing queue is `labs/TASKS.md`.
 
 ## Related
 
