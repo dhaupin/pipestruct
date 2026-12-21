@@ -1,7 +1,6 @@
 ---
 title: Why a broker
 description: The extension that holds the credential is the bug. What goes wrong when every extension owns the token, the socket and the retry budget, and what a broker changes.
-nav_order: 2
 ---
 
 A phone hands an app a privileged call without handing it root. The app asks, the platform holds the privilege, checks the grant, does the dangerous part, and tells the app what happened. Nothing about that arrangement is new, and no app vendor considers it a limitation.

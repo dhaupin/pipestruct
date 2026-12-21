@@ -5,7 +5,6 @@ author: "Creadev.org"
 lang: "en"
 date: 2026-12-17
 last_modified_at: 2026-12-21
-nav_order: 12
 permalink: guides/run-node
 layout: default
 version: 1.0.0

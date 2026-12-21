@@ -5,7 +5,6 @@ author: "Creadev.org"
 lang: "en"
 date: 2026-12-19
 last_modified_at: 2026-12-19
-nav_order: 12
 permalink: reference/agents
 layout: default
 version: 1.0.0

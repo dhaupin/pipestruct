@@ -1,7 +1,6 @@
 ---
 title: What ships
 description: Packs as the extension surface, five layers that cap what a module may hold, four levers, five renderings, nine stages and a closed refusal registry.
-nav_order: 3
 ---
 
 Most extensions are a pack, and a pack is three files: a manifest per the packstruct spec, a pipe, and a README that states the rule. You do not need to write an adapter, a connector, a server or a service. Packs live in `packs/public`, declare their tier, and may carry hooks, so a pack is where most policy and most observation ends up.

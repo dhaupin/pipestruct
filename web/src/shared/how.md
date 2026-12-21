@@ -1,7 +1,6 @@
 ---
 title: How to adopt it
 description: Write a manifest, a pipe and a README, then let the linter, the layer check, the audit and the publish stage refuse what does not hold.
-nav_order: 4
 ---
 
 There are four verbs and one directory. Nothing here needs a daemon, and nothing needs a network.
