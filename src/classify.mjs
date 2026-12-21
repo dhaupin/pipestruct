@@ -160,6 +160,14 @@ function compileRule(id, rule, index) {
     refuse('bad_manifest', `${where} asks to abort a ${rule.class} write, and only a coalescible write has a loser to cancel`);
   }
 
+  // A rule's method and pattern say "this route"; `when` says "this operation".
+  // A chat completion is one turn only when the caller names the conversation,
+  // so a provider needs a predicate, not a second route. A non-function is a
+  // manifest bug, and a result other than `true` falls through to the next rule.
+  if (rule.when !== undefined && typeof rule.when !== 'function') {
+    refuse('bad_manifest', `${where} has a when that is not a function`);
+  }
+
   if (MERGING.has(rule.class)) {
     if (!IDENTITIES.includes(rule.identity)) {
       refuse('schema_violation', `${where} merges without naming where the identity comes from`);
@@ -175,6 +183,7 @@ function compileRule(id, rule, index) {
     class: rule.class,
     identity: rule.identity ?? null,
     key: rule.key ?? null,
+    when: rule.when ?? null,
     weight: rule.weight ?? null,
     weighed: rule.weight !== undefined,
     abort: rule.abort ?? false,
@@ -270,6 +279,7 @@ export function createClassifier(manifest = {}) {
       if (!rule.methods.includes(verb)) continue;
       const match = rule.pattern.exec(route);
       if (!match) continue;
+      if (rule.when && rule.when(match, query, operation) !== true) continue;
       const facts = {
         subject: subjectOf(rule.subject ?? subjectSpec),
         immutableKey: immutableOf(rule, match, query, operation),

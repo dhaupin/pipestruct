@@ -12,10 +12,13 @@ import { OP_CLASS } from '../src/contract.mjs';
 //   squashable  embeddings for one model, messages appended to one thread, files
 //               added to one vector store - independent parts, one call with the
 //               union, and the union is the same result
-//   coalescible an assistant's settings, a thread delete - one identity, last
-//               write wins, and repeating the last one is the same write
-//   serial      a completion, a run, a file upload - a fresh artifact every
-//               call, billable every time, and a repeat is a second charge
+//   coalescible an assistant's settings, a thread delete, and a chat completion
+//               that names its conversation - one identity, last write wins,
+//               and the superseded completion is cancelled because its tokens
+//               are still arriving
+//   serial      a completion without a named conversation, a run, a file upload
+//               - a fresh artifact every call, billable every time, and a
+//               repeat is a second charge
 //
 // The subject is the credential, because that is what an agent API counts
 // against: the organization and project key, not the conversation.
@@ -87,9 +90,22 @@ export const openaiAgents = createClassifier({
     },
     {
       methods: ['POST'],
+      pattern: /^\/v1\/chat\/completions$/,
+      class: OP_CLASS.COALESCIBLE,
+      identity: IDENTITY.DECLARED,
+      abort: true,
+      // A completion is one turn only when the caller says which conversation
+      // it belongs to. Without a name it falls through to the serial rule below,
+      // because two unnamed completions are two charges, not one turn.
+      when: (_match, _query, operation) => typeof operation?.payload?.conversation === 'string' && operation.payload.conversation.length > 0,
+      key: (_match, _query, operation) => `turn:${operation.payload.conversation}`,
+      why: 'a newer turn in one conversation supersedes the generation still streaming',
+    },
+    {
+      methods: ['POST'],
       pattern: /^\/v1\/(chat\/completions|responses|completions)$/,
       class: OP_CLASS.SERIAL,
-      why: 'a completion is an artifact and billable, so a repeat is a second charge',
+      why: 'a completion without a named conversation is a fresh artifact and a second charge',
     },
     {
       methods: ['POST'],
