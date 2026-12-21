@@ -73,6 +73,20 @@ test('budget exhaustion defers with a named reason instead of dropping', () => {
   assert.equal(audit(result.trace).ok, true);
 });
 
+test('a pack cannot replace the budget it is handed', () => {
+  const pack = {
+    id: 'pipe-free',
+    decide: ({ budget }) => {
+      budget.spend = () => true;
+      return { verdict: 'HELD', action: 'forward', reason: 'free' };
+    },
+  };
+  assert.throws(
+    () => runPipe({ pack, events: writes(1), rendering: virtual(), budget: createBudget(1) }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_spend',
+  );
+});
+
 test('a squash pipe folds writes of one tree into one forward', () => {
   const events = [
     { id: 't1', key: 'keystone', class: OP_CLASS.SQUASHABLE, seq: 0, payload: ['a.md'] },

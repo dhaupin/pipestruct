@@ -27,6 +27,7 @@ const coalescible = (id, key, seq = 0, payload = {}) => ({
 
 test('the budget refuses to overspend and reports what is left', () => {
   const budget = createBudget(2);
+  assert.equal(Object.isFrozen(budget), true, 'a budget handed to a pack cannot be replaced');
   assert.equal(budget.spend(), true);
   assert.equal(budget.spend(), true);
   assert.equal(budget.spend(), false);

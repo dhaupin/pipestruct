@@ -1,4 +1,4 @@
-import { refuse } from './refusals.mjs';
+import { assertOptions, refuse } from './refusals.mjs';
 
 export const VERDICT = Object.freeze({
   HELD: 'HELD',
@@ -72,11 +72,13 @@ export function assertDecision(decided) {
   return deepFreeze(decided);
 }
 
-export function decision({ verdict, action, reason, key = null, extra = null } = {}) {
+export function decision(options = {}) {
+  const { verdict, action, reason, key = null, extra = null } = assertOptions(options, 'decision');
   return Object.freeze(assertDecision({ verdict, action, reason, key, extra }));
 }
 
-export function receipt({ pipe, event, decided, outcome = null, at = 0, attribution = null } = {}) {
+export function receipt(options = {}) {
+  const { pipe, event, decided, outcome = null, at = 0, attribution = null } = assertOptions(options, 'receipt');
   // The receipt reads the event and the decision it names. A missing one is a
   // receipt with a hole in it, and `event.id` on nothing is a TypeError out of
   // the constructor that exists to write the record.

@@ -104,6 +104,22 @@ test('a revoked document refuses at load, before anything decides', () => {
   assert.equal(JSON.parse(result.stderr).code, 'pipestruct_revoked');
 });
 
+test('a revocation flag that is not a boolean is corrupt, not ignored', () => {
+  for (const revoked of [1, 'true', {}, []]) {
+    assert.throws(
+      () => loadTravelerDocument(scratch(document({ revoked })).path),
+      code('traveler_corrupt'),
+      `revoked ${JSON.stringify(revoked)} should not load as a live traveler`,
+    );
+  }
+});
+
+test('a traveler document path that cannot be written is a refusal', () => {
+  const { traveler } = initTraveler(document());
+  const path = join(tmpdir(), `pipestruct-no-such-dir-${process.pid}`, 'traveler.json');
+  assert.throws(() => saveTraveler(path, travelerDocument(traveler, { registry })), code('bad_usage'));
+});
+
 test('a document that cannot be read refuses instead of running unmanaged', () => {
   assert.throws(() => loadTravelerDocument(scratch('{ nope').path), code('traveler_corrupt'));
   assert.throws(() => loadTravelerDocument(scratch({ traveler: 'traveler: 2' }).path), code('traveler_corrupt'));

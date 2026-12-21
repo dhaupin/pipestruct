@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (third hardening pass on the four extension doors: 548 tests, version 0.9.0 in 34 places, doctor PASS, six changelog fragments open)
+Last updated: 2026-12-21 (fifth hardening pass on null options, pack budget, subject selection and refusal paths: 655 tests, version 1.0.0, doctor PASS, four changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -420,6 +420,14 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `budgetsFor` guards its options. A null options object was a destructuring `TypeError`, and a `maxSubjects` of `0` or `"4"` reached the subject table as a `bad_event`. Both are `bad_usage` before a table exists, and `test/agent-runtime.test.mjs` pins the three calls.
 - [x] coreforge 1.10.3: the shell pin moved from 1.10.2, the update took `docs/connectors.md` and `docs/shell-cli.md`, and `publish declare` re-rendered the lane from the 1.10.3 declaration. `docs-deploy.yml` and `docs/packages.md` stayed out as before (the repo's lane is `docs.yml`; no `docs.packages`), and `siteChanged` left `test.yml` and `web/src/shared/how.md` as this repo's. `sync:check` and `doctor` are green.
 - [x] 1.0.0 is published: tagged `v1.0.0` at `63fc95d`, the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0.
+
+## 1.0.0 - the fifth hardening pass (2026-12-21)
+- [x] A pack cannot replace the budget it is handed. `runPipe` put the real budget object in the decision context, so `budget.spend = () => true` made every forward free; the context now carries a frozen view over the real counter, a write to `spend`, `limit` or the prototype is `bad_spend`, and the in-memory and ledger budgets are frozen too. `test/harness.test.mjs` and `test/levers.test.mjs` hold the cases.
+- [x] `classify.subject()` selects with the same rule `classify()` used. It took the first route match and ignored `when`, so a route carrying two operations charged one conversation's channel row to another's account row. `test/classifier-when.test.mjs` pins the two-rule case, and `docs/reference/classifiers.md` records the rule.
+- [x] A null options object is a refusal at every documented door. The fourth pass checked the omitted argument and not the null one, so `runWorker(null)`, `createStage(null)`, `createTrace(null)`, `createLedgerBudget(null)`, `provision(null)`, `watchTraveler(null)`, `createRenderings(null)`, `resolveRendering(renderings, name, null)`, `forbiddenIn(null)`, `assertService(null)` and `http.bind(null)` were `TypeError`s. `assertOptions` names the door and refuses `bad_usage`; `test/doors.test.mjs` holds each one.
+- [x] A revocation flag that is not a boolean is corrupt. `loadTravelerDocument` refused only `revoked === true`, so `1` or `"true"` loaded a document its author meant to revoke; `travelerDocument` refuses to write one. `test/traveler.test.mjs` holds four non-boolean values and `docs/reference/registry.md` states the rule.
+- [x] A malformed `reads` list is `bad_manifest` (`reads: 'GET'` reached `.map`, `reads: [null]` became the method `"NULL"`), an unwritable `fanout` body path is `bad_usage` rather than exit 70, and an unwritable traveler save is a refusal. `test/classify-core.test.mjs`, `test/fanout.test.mjs` and `test/traveler.test.mjs` hold the cases.
+- [x] `changelog.d/hardening-budget-subject-doors.md` carries the notes; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

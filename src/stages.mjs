@@ -1,5 +1,5 @@
 import { PERMISSION } from './fabric.mjs';
-import { isRefusal, refuse } from './refusals.mjs';
+import { assertOptions, isRefusal, refuse } from './refusals.mjs';
 
 // A stage is the frame around a lifecycle rather than around an event. CI,
 // a publish and a request all have a before, a during and an after, and the
@@ -53,7 +53,15 @@ export function assertStage(lifecycle, phase) {
   return name;
 }
 
-export function createStage({ lifecycle, phase, fabric = null, traveler = null, travelers = [], require: required = [] } = {}) {
+export function createStage(options = {}) {
+  const {
+    lifecycle,
+    phase,
+    fabric = null,
+    traveler = null,
+    travelers = [],
+    require: required = [],
+  } = assertOptions(options, 'createStage');
   const name = assertStage(lifecycle, phase);
   const allowed = STAGES[name];
   // An after stage is a witness, so it needs no authority to decide. A before
@@ -117,7 +125,8 @@ export function createStage({ lifecycle, phase, fabric = null, traveler = null, 
     // A step returns nothing, the same rule as a hook and for the same reason:
     // a return value is how a rewrite starts. The step either completed or it
     // refused, and either way the receipt says so.
-    step({ id, fn } = {}) {
+    step(options = {}) {
+      const { id, fn } = assertOptions(options, 'a stage step');
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_stage', 'a step needs an id');
       if (typeof fn !== 'function') refuse('unknown_stage', `${id} is not a function`);
       if (ran.has(id)) refuse('duplicate_object', `step ${id}`);

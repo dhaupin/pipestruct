@@ -11,7 +11,7 @@ export function createBudget(limit) {
     refuse('bad_event', `budget limit must be a non-negative integer, got ${limit}`);
   }
   let spent = 0;
-  return {
+  return Object.freeze({
     limit,
     get spent() {
       return spent;
@@ -31,7 +31,7 @@ export function createBudget(limit) {
       spent += n;
       return true;
     },
-  };
+  });
 }
 
 // A rate limit is a count per window; a forge's secondary limit is also a count

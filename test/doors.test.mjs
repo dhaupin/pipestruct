@@ -28,10 +28,12 @@ const code = (expected) => (error) => error instanceof PipeRefusal && error.code
 test('a decision built from nothing is an unknown verdict, not a stack', () => {
   assert.throws(() => decision(), code('unknown_verdict'));
   assert.throws(() => decision({}), code('unknown_verdict'));
+  assert.throws(() => decision(null), code('bad_usage'));
 });
 
 test('a receipt names its pipe, its event and its decision before it reads them', () => {
   assert.throws(() => receipt(), code('bad_usage'));
+  assert.throws(() => receipt(null), code('bad_usage'));
   assert.throws(() => receipt({ pipe: 'p' }), code('bad_event'));
   assert.throws(() => receipt({ pipe: 'p', event: { id: 'e' } }), code('bad_decision'));
 });
@@ -62,8 +64,10 @@ test('a connector build needs an event and a base that is a URL', () => {
 });
 
 test('a rendering table, a file map and an event are checked before they are used', () => {
+  assert.throws(() => createRenderings(null), code('bad_usage'));
   assert.throws(() => createRenderings({ files: null }), code('bad_usage'));
   assert.throws(() => resolveRendering(null, 'http'), code('unknown_rendering'));
+  assert.throws(() => resolveRendering({}, 'virtual', null), code('bad_usage'));
   const renderings = createRenderings();
   assert.throws(() => renderings.virtual.send(null), code('bad_event'));
   assert.throws(() => renderings.file.send(null), code('bad_event'));
@@ -91,15 +95,21 @@ test('a classifier reads a null operation and a null response as no throttle', (
 
 test('a stage and a step built from nothing refuse by name', () => {
   assert.throws(() => createStage(), code('unknown_stage'));
+  assert.throws(() => createStage(null), code('bad_usage'));
   const stage = createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE });
   assert.throws(() => stage.step(), code('unknown_stage'));
+  assert.throws(() => stage.step(null), code('bad_usage'));
 });
 
 test('a trace, a ledger budget, a registry row and a traveler are checked at the door', () => {
   assert.throws(() => createTrace(), code('bad_usage'));
+  assert.throws(() => createTrace(null), code('bad_usage'));
   assert.throws(() => createLedgerBudget(), code('bad_event'));
+  assert.throws(() => createLedgerBudget(null), code('bad_usage'));
   assert.throws(() => createRegistry().provision(), code('bad_usage'));
+  assert.throws(() => createRegistry().provision(null), code('bad_usage'));
   assert.throws(() => watchTraveler()(), code('traveler_missing'));
+  assert.throws(() => watchTraveler(null), code('bad_usage'));
 });
 
 test('a pack is loaded from a directory, never from nothing', async () => {
@@ -109,16 +119,23 @@ test('a pack is loaded from a directory, never from nothing', async () => {
 
 test('a pipe needs a pack with an id and a decision, and a list of events', () => {
   assert.throws(() => runPipe(), code('bad_usage'));
+  assert.throws(() => runPipe(null), code('bad_usage'));
   assert.throws(() => runPipe({ pack: { id: 'p' } }), code('bad_usage'));
   assert.throws(
     () => runPipe({ pack: { id: 'p', decide: () => ({}) }, events: 'not a list' }),
     code('bad_event'),
   );
+  assert.throws(
+    () => runPipe({ pack: { id: 'p', decide: () => ({}) }, events: [], budget: null }),
+    code('bad_usage'),
+  );
 });
 
 test('a worker needs a directory, a command and a list of events', () => {
   assert.throws(() => runWorker(), code('bad_manifest'));
+  assert.throws(() => runWorker(null), code('bad_usage'));
   assert.throws(() => runForeignWorker(), code('bad_usage'));
+  assert.throws(() => runForeignWorker(null), code('bad_usage'));
   assert.throws(() => runForeignWorker({ id: 'w', command: [] }), code('bad_usage'));
   assert.throws(() => runForeignWorker({ id: 'w', command: ['node', {}] }), code('bad_usage'));
   assert.throws(() => runForeignWorker({ id: 'w', command: [''] }), code('bad_usage'));
@@ -130,11 +147,15 @@ test('a worker needs a directory, a command and a list of events', () => {
 
 test('a layer check and a service check refuse an empty declaration', () => {
   assert.throws(() => forbiddenIn(), code('unknown_layer'));
+  assert.throws(() => forbiddenIn(null), code('bad_usage'));
   assert.throws(() => assertService(), code('service_unmanaged'));
+  assert.throws(() => assertService(null), code('bad_usage'));
 });
 
 test('a serving frame refuses a port it cannot bind', () => {
   const registry = createRegistry();
+  assert.throws(() => httpSrv.bind(), code('bad_usage'));
+  assert.throws(() => httpSrv.bind(null), code('bad_usage'));
   assert.throws(() => httpSrv.bind({ registry, port: -1 }), code('bad_usage'));
   assert.throws(() => httpSrv.bind({ registry, port: 70000 }), code('bad_usage'));
   assert.throws(() => httpSrv.bind({ registry, host: '' }), code('bad_usage'));

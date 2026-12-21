@@ -145,3 +145,15 @@ test('the CLI writes the body and the record, and a missing action is a named re
   assert.equal(refused.status, 2);
   assert.equal(JSON.parse(refused.stderr).code, 'pipestruct_bad_usage');
 });
+
+test('a fan-out body path that cannot be written is a refusal, not an engine error', () => {
+  const { action, first } = twoAttempts();
+  const scratch = mkdtempSync(join(tmpdir(), 'pipestruct-fanout-write-'));
+  const missing = join(scratch, 'missing', 'fanout.json');
+  const run = spawnSync(process.execPath, [
+    cli, 'fanout', '--action', action, first, '--location', missing,
+  ], { cwd: scratch, encoding: 'utf8' });
+  assert.equal(run.status, 2, run.stderr);
+  assert.equal(JSON.parse(run.stderr).code, 'pipestruct_bad_usage');
+  assert.equal(run.stdout, '');
+});

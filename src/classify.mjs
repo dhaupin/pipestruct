@@ -220,6 +220,15 @@ export function createClassifier(manifest = {}) {
   const { id, rules, reads = ['GET', 'HEAD'], declaredKey = null } = manifest;
   if (typeof id !== 'string' || id.length === 0) refuse('bad_manifest', 'a classifier needs an id');
   if (!Array.isArray(rules)) refuse('bad_manifest', `${id} needs a rules array`);
+  // `reads` is a list of methods, and a string is iterable: `reads: 'GET'`
+  // reached `.map` and left a TypeError out of a manifest that exists to be
+  // refused. A non-string entry is the same mistake in a list.
+  if (!Array.isArray(reads)) refuse('bad_manifest', `${id} reads must be a list of methods`);
+  for (const method of reads) {
+    if (typeof method !== 'string' || method.length === 0) {
+      refuse('bad_manifest', `${id} reads names ${String(method)}, and a read is a method name`);
+    }
+  }
   if (declaredKey !== null && typeof declaredKey !== 'function') {
     refuse('bad_manifest', `${id} declares a declaredKey that is not a function`);
   }
@@ -249,6 +258,23 @@ export function createClassifier(manifest = {}) {
   const readSet = new Set(reads.map((method) => String(method).toUpperCase()));
   const backoff = manifest.backoff ?? backoffFromHeaders;
 
+  // The rule that answers an operation is chosen by method, route and `when`.
+  // `classify` and `subject` both read this one selector: the subject a call
+  // spends from must be the subject of the rule that actually classified it,
+  // not the first rule that happened to match the route. A route can carry two
+  // rules for two operations, and picking by route alone charged one
+  // conversation's limit to another.
+  const select = (verb, route, query, operation) => {
+    for (const rule of compiled) {
+      if (!rule.methods.includes(verb)) continue;
+      const match = rule.pattern.exec(route);
+      if (!match) continue;
+      if (rule.when && rule.when(match, query, operation) !== true) continue;
+      return { rule, match };
+    }
+    return null;
+  };
+
   function classify(operation = {}) {
     const { method = 'GET', path = '/' } = operation ?? {};
     if (typeof method !== 'string' || typeof path !== 'string') {
@@ -275,11 +301,9 @@ export function createClassifier(manifest = {}) {
       identity: IDENTITY.DECLARED,
     });
 
-    for (const rule of compiled) {
-      if (!rule.methods.includes(verb)) continue;
-      const match = rule.pattern.exec(route);
-      if (!match) continue;
-      if (rule.when && rule.when(match, query, operation) !== true) continue;
+    const selected = select(verb, route, query, operation);
+    if (selected) {
+      const { rule, match } = selected;
       const facts = {
         subject: subjectOf(rule.subject ?? subjectSpec),
         immutableKey: immutableOf(rule, match, query, operation),
@@ -309,10 +333,16 @@ export function createClassifier(manifest = {}) {
   // is the one that lets a fleet exhaust a shared quota.
   function subject(operation = {}) {
     const { method = 'GET', path = '/' } = operation ?? {};
-    const verb = String(method).toUpperCase();
-    const route = String(path).split('?')[0];
-    const rule = compiled.find((entry) => entry.methods.includes(verb) && entry.pattern.test(route));
-    const spec = rule?.subject ?? subjectSpec;
+    if (typeof method !== 'string' || typeof path !== 'string') {
+      refuse('bad_event', 'subject needs a string method and path');
+    }
+    const verb = method.toUpperCase();
+    const [route, search = ''] = path.split('?');
+    const query = Object.fromEntries(new URLSearchParams(search));
+    if (!readSet.has(verb) && !WRITE_METHODS.includes(verb)) refuse('bad_event', `${verb} is not a write`);
+    // The subject comes from the rule `classify` would choose, `when` included.
+    const selected = select(verb, route, query, operation);
+    const spec = selected?.rule.subject ?? subjectSpec;
     if (spec === null) {
       return Object.freeze({
         kind: SUBJECT.TOKEN,

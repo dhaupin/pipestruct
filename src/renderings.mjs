@@ -1,10 +1,11 @@
-import { payloadJson, refuse } from './refusals.mjs';
+import { assertOptions, payloadJson, refuse } from './refusals.mjs';
 import { assertRendering } from './tiers.mjs';
 
 // Virtual, file and srv never dial. http and forge do, so they are armed
 // behind a key and a transport the caller injects. Nothing in this module
 // opens a socket of its own.
-export function createRenderings({ transport = null, files = new Map() } = {}) {
+export function createRenderings(options = {}) {
+  const { transport = null, files = new Map() } = assertOptions(options, 'createRenderings');
   // A caller supplies the file map, so it is a declaration and it is checked.
   // `files.set` on a null is a TypeError from the rendering that writes.
   if (!files || typeof files.set !== 'function' || typeof files.get !== 'function') {
@@ -53,7 +54,8 @@ export function createRenderings({ transport = null, files = new Map() } = {}) {
   };
 }
 
-export function resolveRendering(renderings, name, { tier = 'private', armedKey = null } = {}) {
+export function resolveRendering(renderings, name, options = {}) {
+  const { tier = 'private', armedKey = null } = assertOptions(options, 'resolveRendering');
   if (!renderings || typeof renderings !== 'object') refuse('unknown_rendering', String(name));
   const rendering = renderings[name];
   if (!rendering) refuse('unknown_rendering', name);

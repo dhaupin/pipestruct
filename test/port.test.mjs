@@ -135,6 +135,34 @@ print(json.dumps(out))
   assert.deepEqual(codes, ['bad_spend', 'bad_spend', 'bad_spend', 'bad_spend', 'bad_spend', 'bad_spend']);
 });
 
+test('the Python port gives a pack a budget it can spend and cannot replace', () => {
+  const script = `
+from pipestruct.harness import run_pipe
+from pipestruct.levers import create_budget
+from pipestruct.renderings import create_renderings, resolve_rendering
+from pipestruct.refusals import Refusal
+
+def decide(context):
+    context["budget"].spend = lambda n=1: True
+    return {"verdict": "HELD", "action": "forward", "reason": "free"}
+
+try:
+    run_pipe(
+        {"id": "budget-view", "decide": decide},
+        [{"id": "e", "class": "serial", "seq": 0, "payload": {}}],
+        resolve_rendering(create_renderings(), "virtual"),
+        create_budget(1),
+    )
+    print("accepted")
+except Refusal as error:
+    print(error.code)
+`;
+  const result = spawnSync('python3', ['-c', script], { cwd: portDir, encoding: 'utf8' });
+  assert.equal(result.error, undefined, 'python3 is not on PATH');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), 'bad_spend');
+});
+
 // The decision door is the same in both implementations, or a raw decision is
 // refused in one and recorded in the other.
 test('the port refuses a raw decision the contract does not allow, with the same codes', () => {

@@ -23,24 +23,60 @@ function attributeFor({ traveler, pack, budget }) {
   };
 }
 
-export function runPipe({
-  pack,
-  events,
-  rendering,
-  budget = createBudget(100),
-  tier = 'private',
-  at = 0,
-  trace = null,
-  hooks = null,
-  fabric = null,
-  traveler = null,
-  decider = null,
-  mode = 'live',
-  pace = null,
-  guard = null,
-  stage = null,
-  agent = null,
-} = {}) {
+// A pack may read the budget and spend from it, and may not replace it. The
+// context is extension code: `budget.spend = () => true` used to turn a budget
+// of one into as many forwards as the pack liked, because the harness called the
+// method the pack had just written. The view closes over the real counter, and
+// its traps refuse a write by name instead of letting a silent mutation pass.
+function packBudget(budget) {
+  const view = Object.freeze({
+    get limit() {
+      return budget.limit;
+    },
+    get spent() {
+      return budget.spent;
+    },
+    get remaining() {
+      return budget.remaining;
+    },
+    get exhausted() {
+      return budget.exhausted;
+    },
+    spend(n = 1) {
+      return budget.spend(n);
+    },
+  });
+  const refuseWrite = () => refuse('bad_spend', 'a pack may spend a budget but not replace it');
+  return new Proxy(view, {
+    set: refuseWrite,
+    defineProperty: refuseWrite,
+    deleteProperty: refuseWrite,
+    setPrototypeOf: refuseWrite,
+  });
+}
+
+export function runPipe(options = {}) {
+  if (!options || typeof options !== 'object' || Array.isArray(options)) {
+    refuse('bad_usage', 'runPipe takes an options object');
+  }
+  let {
+    pack,
+    events,
+    rendering,
+    budget = createBudget(100),
+    tier = 'private',
+    at = 0,
+    trace = null,
+    hooks = null,
+    fabric = null,
+    traveler = null,
+    decider = null,
+    mode = 'live',
+    pace = null,
+    guard = null,
+    stage = null,
+    agent = null,
+  } = options;
   // A run's inputs are a declaration, and a declaration read before it is
   // checked is a stack waiting for a missing argument. `pack.decide` is not
   // required when a `decider` is supplied, because that is the one step a
@@ -51,6 +87,9 @@ export function runPipe({
     refuse('bad_usage', 'runPipe needs a pack with decide(), or a decider');
   }
   if (!Array.isArray(events)) refuse('bad_event', 'runPipe needs a list of events');
+  if (!budget || typeof budget.spend !== 'function' || !Number.isInteger(budget.limit)) {
+    refuse('bad_usage', 'runPipe needs a budget with a limit and spend()');
+  }
   // A pipe is a request, so it runs inside a request stage or it does not run.
   // `request/after` is refused by name: an after stage only observes, and a
   // pipe that decided would be a post-phase rewriting history.
@@ -94,6 +133,7 @@ export function runPipe({
   // method; out of process it is a pull from a sandboxed worker that never
   // sees the state, the budget or the trace. Settling stays in the core.
   const decide = decider ?? ((context) => pack.decide(context));
+  const spentBudget = packBudget(budget);
   const t = trace ?? createTrace({ pipe: pack.id, tier, mode, budget: budget.limit });
   const receipts = [];
   const pending = new Map();
@@ -109,7 +149,7 @@ export function runPipe({
     const event = normalize(raw);
     runPackHooks(pack, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
     runHook(hooks, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
-    const decided = decide({ event, state, budget, at: clock });
+    const decided = decide({ event, state, budget: spentBudget, at: clock });
     // A decider may hand back a raw object instead of going through decision(),
     // so the whole shape is checked here too. This is the one boundary every
     // decider crosses: in process, in a mash, or in a sandbox.

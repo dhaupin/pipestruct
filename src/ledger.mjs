@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { PipeRefusal, refuse } from './refusals.mjs';
+import { PipeRefusal, assertOptions, refuse } from './refusals.mjs';
 
 // A budget that survives a restart. The in-memory lever is the default and the
 // right choice for a single run; this is what an operator arms when a quota has
@@ -64,7 +64,8 @@ function acquire(lock, { waitMs, staleMs }) {
   }
 }
 
-export function createFileLedger(path, { waitMs = LOCK_WAIT_MS, staleMs = LOCK_STALE_MS } = {}) {
+export function createFileLedger(path, options = {}) {
+  const { waitMs = LOCK_WAIT_MS, staleMs = LOCK_STALE_MS } = assertOptions(options, 'createFileLedger');
   if (typeof path !== 'string' || path.length === 0) {
     refuse('bad_usage', 'a ledger names its file path');
   }
@@ -143,7 +144,8 @@ export function createFileLedger(path, { waitMs = LOCK_WAIT_MS, staleMs = LOCK_S
   };
 }
 
-export function createLedgerBudget({ limit, ledger } = {}) {
+export function createLedgerBudget(options = {}) {
+  const { limit, ledger } = assertOptions(options, 'createLedgerBudget');
   if (!Number.isInteger(limit) || limit < 0) {
     refuse('bad_event', `budget limit must be a non-negative integer, got ${limit}`);
   }
@@ -153,7 +155,7 @@ export function createLedgerBudget({ limit, ledger } = {}) {
 
   let spent = ledger.read();
 
-  return {
+  return Object.freeze({
     limit,
     get spent() {
       return spent;
@@ -197,5 +199,5 @@ export function createLedgerBudget({ limit, ledger } = {}) {
 
       return typeof ledger.transaction === 'function' ? ledger.transaction(commit) : commit();
     },
-  };
+  });
 }

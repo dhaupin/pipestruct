@@ -1,12 +1,13 @@
 import { VERDICT } from './contract.mjs';
-import { refuse } from './refusals.mjs';
+import { assertOptions, refuse } from './refusals.mjs';
 
 export const TRACE_SCHEMA = 'trace: 1';
 
 // The trace is written before the forward, never assembled after the run.
 // A record reconstructed at the end is a summary, and a summary is what you
 // get when you could not afford a record.
-export function createTrace({ pipe, tier = 'private', mode = 'live', budget = null } = {}) {
+export function createTrace(options = {}) {
+  const { pipe, tier = 'private', mode = 'live', budget = null } = assertOptions(options, 'createTrace');
   if (typeof pipe !== 'string' || pipe.length === 0) refuse('bad_usage', 'a trace names its pipe');
   const entries = [];
   return {

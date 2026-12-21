@@ -119,6 +119,8 @@ export const githubRest = createClassifier({
 
 A merge spends from one row or it is not a merge: a coalesce or a squash whose members name different subject kinds is refused (`bad_event`), because one call cannot charge two budgets. A member that names no subject spends from the default `token` row, so it agrees with a token member rather than disagreeing with it.
 
+The subject follows the rule that classified the operation, `when` included. A route can carry two rules for two operations, and the second rule's subject is the one that call spends from. Reading only the first route match charged one conversation's limit to another.
+
 `retry-after` is read in both forms the standard allows: delta-seconds, and an HTTP-date. A date is only honoured when it names a month, because `Date.parse` reads loose strings (`2015` is a year), and a reader that guessed at those would invent waits no forge sent. A date in the past is a one-second wait rather than a negative one.
 
 A throttle header is capped at an hour before it becomes a deferral, and `retryAfterAsked` carries the number the forge sent when it was larger. A proxy can put any number in `x-ratelimit-reset`, and a queue parked for as long as a header says is a queue that never runs.

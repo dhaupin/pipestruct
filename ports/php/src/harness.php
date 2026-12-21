@@ -51,6 +51,7 @@ final class Harness
             $budget = Levers::createBudget(100);
         }
         $t = $trace instanceof Trace ? $trace : new Trace($pack['id'], $tier, $mode, $budget->limit);
+        $packBudget = new BudgetView($budget);
         $receipts = array();
         $pending = array();
         $queue = array();
@@ -62,7 +63,7 @@ final class Harness
             $decided = call_user_func($pack['decide'], array(
                 'event' => $event,
                 'state' => $state,
-                'budget' => $budget,
+                'budget' => $packBudget,
                 'at' => $clock,
             ));
             // The one boundary every decider crosses, in process or in a sandbox.

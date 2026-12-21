@@ -1,7 +1,7 @@
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, statSync, unlinkSync } from 'node:fs';
 
 import { createFabric } from './fabric.mjs';
-import { refuse } from './refusals.mjs';
+import { assertOptions, refuse, writeBytesFile } from './refusals.mjs';
 
 // A traveler is the label a receipt names. In memory it dies with the process,
 // so a receipt could say "somebody" but never "tenant-a" across a restart. A
@@ -15,10 +15,14 @@ import { refuse } from './refusals.mjs';
 
 export const TRAVELER_SCHEMA = 'traveler: 1';
 
-export function travelerDocument(traveler, { registry, revoked = false } = {}) {
+export function travelerDocument(traveler, options = {}) {
+  const { registry, revoked = false } = assertOptions(options, 'travelerDocument');
   if (!traveler || typeof traveler.id !== 'string') refuse('unknown_traveler', 'a document needs a traveler');
   if (!registry || typeof registry !== 'object') {
     refuse('schema_violation', 'a traveler document carries the registry it is read against');
+  }
+  if (typeof revoked !== 'boolean') {
+    refuse('schema_violation', `a traveler document's revoked is true or false, got ${String(revoked)}`);
   }
   return {
     traveler: TRAVELER_SCHEMA,
@@ -31,11 +35,32 @@ export function travelerDocument(traveler, { registry, revoked = false } = {}) {
 }
 
 export function saveTraveler(path, document) {
+  if (typeof path !== 'string' || path.length === 0) {
+    refuse('bad_usage', 'a traveler document names its file path');
+  }
+  if (!document || typeof document !== 'object' || Array.isArray(document)) {
+    refuse('schema_violation', 'a traveler document is an object');
+  }
+  let body;
+  try {
+    body = `${JSON.stringify(document, null, 2)}\n`;
+  } catch (error) {
+    refuse('schema_violation', `a traveler document cannot be serialized: ${error?.message ?? error}`);
+  }
   // Write then rename, so a crash mid-write leaves the previous document rather
   // than a truncated one that would read as corrupt on the next start.
   const temp = `${path}.tmp`;
-  writeFileSync(temp, `${JSON.stringify(document, null, 2)}\n`);
-  renameSync(temp, path);
+  writeBytesFile(temp, body);
+  try {
+    renameSync(temp, path);
+  } catch (error) {
+    try {
+      unlinkSync(temp);
+    } catch {
+      // the rename failed; a stray temp file is the second problem
+    }
+    refuse('bad_usage', `${path}: ${error?.code ?? error?.message ?? error}`);
+  }
   return path;
 }
 
@@ -52,6 +77,12 @@ export function loadTravelerDocument(path) {
   }
   // A revoked traveler is refused at load, not after it has decided something.
   // Revocation that arrives late is revocation that arrived after the spend.
+  // The flag is a boolean, and a document that wrote `"true"` or `1` is
+  // malformed rather than revoked: reading only `=== true` would load a
+  // document its author meant to revoke and say nothing.
+  if (parsed.revoked !== undefined && typeof parsed.revoked !== 'boolean') {
+    refuse('traveler_corrupt', `${path}: revoked must be true or false, got ${JSON.stringify(parsed.revoked)}`);
+  }
   if (parsed.revoked === true) refuse('revoked', `${path}: ${parsed.id}`);
   if (typeof parsed.id !== 'string' || parsed.id.length === 0) {
     refuse('traveler_corrupt', `${path}: no id`);
@@ -91,7 +122,8 @@ export function loadTraveler(path) {
 // that the document took away cannot be taken out of a handle already handed
 // out, so the run stops instead of continuing on a grant the file no longer
 // carries. That is the only direction that is honest.
-export function watchTraveler({ traveler, path, intervalMs = 1000, clock = () => Date.now() } = {}) {
+export function watchTraveler(options = {}) {
+  const { traveler, path, intervalMs = 1000, clock = () => Date.now() } = assertOptions(options, 'watchTraveler');
   let checkedAt = 0;
   let stamp = null;
 

@@ -7,7 +7,7 @@ import { assertDecision } from './contract.mjs';
 import { PERMISSION } from './fabric.mjs';
 import { runPipe } from './harness.mjs';
 import { LAYER } from './layers.mjs';
-import { payloadJson, readJsonFile, refuse } from './refusals.mjs';
+import { payloadJson, readJsonFile, assertOptions, refuse } from './refusals.mjs';
 import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
 
 const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
@@ -21,20 +21,21 @@ const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
 // Node process under the same user, so it can read what that user can read.
 // What it cannot do is reach the frame's state, budget, trace or rendering,
 // because none of them are in its process and none of them are in the protocol.
-export function runWorker({
-  packDir,
-  events,
-  rendering,
-  budget,
-  tier = 'private',
-  at = 0,
-  fabric = null,
-  traveler = null,
-  timeoutMs = 5000,
-  maxBuffer = 8 * 1024 * 1024,
-  guard = null,
-  mode = 'live',
-} = {}) {
+export function runWorker(options = {}) {
+  const {
+    packDir,
+    events,
+    rendering,
+    budget,
+    tier = 'private',
+    at = 0,
+    fabric = null,
+    traveler = null,
+    timeoutMs = 5000,
+    maxBuffer = 8 * 1024 * 1024,
+    guard = null,
+    mode = 'live',
+  } = assertOptions(options, 'runWorker');
   if (typeof packDir !== 'string' || packDir.length === 0) refuse('bad_manifest', 'runWorker needs a pack directory');
   if (!Array.isArray(events)) refuse('bad_event', 'runWorker needs a list of events');
   const manifestPath = join(packDir, 'pack.json');
@@ -187,22 +188,23 @@ function settle({ name, decisions, events, rendering, budget, tier, at, fabric, 
 // name and nothing about its rules, which is the same deal the JavaScript child
 // gets: one event in, one decision out, and every consequential step settled
 // here. `spec/worker.md` is the wire.
-export function runForeignWorker({
-  id,
-  command,
-  label = null,
-  events,
-  rendering,
-  budget,
-  tier = 'private',
-  at = 0,
-  fabric = null,
-  traveler = null,
-  timeoutMs = 5000,
-  maxBuffer = 8 * 1024 * 1024,
-  guard = null,
-  mode = 'live',
-} = {}) {
+export function runForeignWorker(options = {}) {
+  const {
+    id,
+    command,
+    label = null,
+    events,
+    rendering,
+    budget,
+    tier = 'private',
+    at = 0,
+    fabric = null,
+    traveler = null,
+    timeoutMs = 5000,
+    maxBuffer = 8 * 1024 * 1024,
+    guard = null,
+    mode = 'live',
+  } = assertOptions(options, 'runForeignWorker');
   if (typeof id !== 'string' || id.length === 0) refuse('bad_usage', 'a foreign worker needs an id');
   if (!Array.isArray(command) || command.length === 0 || command.some((part) => typeof part !== 'string' || !part)) {
     refuse('bad_usage', 'a foreign worker needs a command as a non-empty list of strings');

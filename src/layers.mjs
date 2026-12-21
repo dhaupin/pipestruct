@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
-import { refuse } from './refusals.mjs';
+import { assertOptions, refuse } from './refusals.mjs';
 
 // The five extension layers. Three are required, because a frame without a
 // way in, a way out and a way to serve is not a frame. The layer a module
@@ -81,12 +81,14 @@ export function specifiersIn(source) {
   return [...found].sort();
 }
 
-export function forbiddenIn({ layer, source } = {}) {
+export function forbiddenIn(options = {}) {
+  const { layer, source } = assertOptions(options, 'forbiddenIn');
   const banned = new Set(BY_LAYER[assertLayer(layer)]);
   return specifiersIn(source).filter((specifier) => banned.has(normalize(specifier)));
 }
 
-export function assertLayerClean({ id, layer, source } = {}) {
+export function assertLayerClean(options = {}) {
+  const { id, layer, source } = assertOptions(options, 'assertLayerClean');
   const bad = forbiddenIn({ layer, source });
   if (bad.length) {
     refuse('layer_capability', `${id} in ${layer} may not import ${bad.join(', ')}`);
@@ -97,7 +99,8 @@ export function assertLayerClean({ id, layer, source } = {}) {
 // A service runs inside the frame and is kept alive, so it must be able to
 // stop. A service with a timer and no stop is a leak that outlives the pipe
 // that started it, which is the exact failure this layer exists to prevent.
-export function assertService({ id, service } = {}) {
+export function assertService(options = {}) {
+  const { id, service } = assertOptions(options, 'assertService');
   if (!service || typeof service !== 'object') refuse('service_unmanaged', `${id} is not a service`);
   if (typeof service.start !== 'function') refuse('service_unmanaged', `${id} has no start`);
   if (typeof service.stop !== 'function') refuse('service_unmanaged', `${id} has no stop`);

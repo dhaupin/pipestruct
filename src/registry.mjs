@@ -1,5 +1,5 @@
 import { createBudget } from './levers.mjs';
-import { refuse } from './refusals.mjs';
+import { assertOptions, refuse } from './refusals.mjs';
 import { assertTier } from './tiers.mjs';
 
 // A provisioned pipe instance is the unit of the product: its own budget,
@@ -9,7 +9,8 @@ export function createRegistry() {
   const instances = new Map();
 
   const registry = {
-    provision({ id, tier = 'staging', budget = 100 } = {}) {
+    provision(options = {}) {
+      const { id, tier = 'staging', budget = 100 } = assertOptions(options, 'registry.provision');
       if (typeof id !== 'string' || id.length === 0) refuse('bad_usage', 'instance id');
       if (instances.has(id)) refuse('bad_usage', `instance ${id} already exists`);
       const instance = {

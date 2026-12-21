@@ -34,6 +34,37 @@ class Budget:
         return True
 
 
+class BudgetView:
+    """The budget a pack sees: it can spend, and it cannot replace the spend."""
+
+    __slots__ = ("_budget",)
+
+    def __init__(self, budget):
+        object.__setattr__(self, "_budget", budget)
+
+    def __setattr__(self, name, value):
+        refuse("bad_spend", "a pack cannot replace the budget it is handed")
+
+    @property
+    def limit(self):
+        return self._budget.limit
+
+    @property
+    def spent(self):
+        return self._budget.spent
+
+    @property
+    def remaining(self):
+        return self._budget.remaining
+
+    @property
+    def exhausted(self):
+        return self._budget.exhausted
+
+    def spend(self, n=1):
+        return self._budget.spend(n)
+
+
 def coalesce(events):
     order = []
     latest = {}

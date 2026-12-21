@@ -32,6 +32,16 @@ export function refuse(code, detail) {
   throw new PipeRefusal(code, detail);
 }
 
+// Every public door takes an options object, and a null is not "nothing":
+// destructuring it is a TypeError out of the frame that exists to refuse. The
+// label is the function's name, so the refusal says which door was knocked on.
+export function assertOptions(options, label) {
+  if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+    refuse('bad_usage', `${label} takes an options object`);
+  }
+  return options;
+}
+
 // A file the caller named is input, not a bug. A missing path, a directory
 // where a file was asked for, and text that is not JSON are the three ways a
 // named file fails, and all three are refusals with the code the verb owns -
@@ -65,12 +75,12 @@ export function readJsonFile(path, code) {
 // The same law on the way out: a path the caller named and this engine cannot
 // write is a refusal, not an ENOENT that escapes as an engine error after the
 // decision was already made and printed.
-export function writeJsonFile(path, value, code = 'bad_usage') {
+export function writeBytesFile(path, bytes, code = 'bad_usage') {
   if (typeof path !== 'string' || path.length === 0) {
     refuse('bad_usage', 'a file path must be a non-empty string');
   }
   try {
-    writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+    writeFileSync(path, bytes);
   } catch (error) {
     const why = error?.code === 'ENOENT'
       ? 'no such directory'
@@ -81,6 +91,16 @@ export function writeJsonFile(path, value, code = 'bad_usage') {
           : error?.message ?? 'cannot be written';
     refuse(code, `${path}: ${why}`);
   }
+}
+
+export function writeJsonFile(path, value, code = 'bad_usage') {
+  let body;
+  try {
+    body = `${JSON.stringify(value, null, 2)}\n`;
+  } catch (error) {
+    refuse(code, `the value cannot be serialized: ${error?.message ?? error}`);
+  }
+  return writeBytesFile(path, body, code);
 }
 
 // A payload is what crosses a wire - to a child process, to a transport, into a

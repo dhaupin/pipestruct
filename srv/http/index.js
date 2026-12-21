@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 
-import { refuse } from '../../src/refusals.mjs';
+import { assertOptions, refuse } from '../../src/refusals.mjs';
 
 // The frame writes these last, so a pipe may shape a response but cannot
 // serve one without a policy. That ordering is the mitigation: a pack that
@@ -20,7 +20,8 @@ export default {
   title: 'the HTTP serving frame',
   headers: DEFAULT_HEADERS,
 
-  bind({ registry, port = 0, host = '127.0.0.1' } = {}) {
+  bind(options = {}) {
+    const { registry, port = 0, host = '127.0.0.1' } = assertOptions(options, 'srv/http bind');
     if (!registry || typeof registry.has !== 'function') {
       refuse('bad_usage', 'srv/http needs a registry with has()');
     }

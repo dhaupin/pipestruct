@@ -56,6 +56,20 @@ test('ten writers against one ledger spend exactly the limit, because the lock i
   rmSync(dir, { recursive: true, force: true });
 });
 
+test('the PHP port gives a pack a budget it can spend and cannot replace', () => {
+  const script = [
+    `require ${JSON.stringify(join(port, 'src', 'bootstrap.php'))};`,
+    '$budget = Pipestruct\\Levers::createBudget(1);',
+    '$view = new Pipestruct\\BudgetView($budget);',
+    "try { $view->spend = function () { return true; }; echo 'accepted'; } catch (Pipestruct\\Refusal $error) { echo $error->refusalCode; }",
+    "try { $budget->spend(-1); echo 'accepted'; } catch (Pipestruct\\Refusal $error) { echo $error->refusalCode; }",
+  ].join('\n');
+  const result = run(['-r', script]);
+  assert.equal(result.error, undefined, 'php is not on PATH');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'bad_spendbad_spend');
+});
+
 test('the throttle example collapses a spike to one call and then refuses', () => {
   const result = run([join(port, 'examples', 'throttle.php')]);
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
