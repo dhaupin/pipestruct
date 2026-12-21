@@ -5,6 +5,11 @@ import { assertRendering } from './tiers.mjs';
 // behind a key and a transport the caller injects. Nothing in this module
 // opens a socket of its own.
 export function createRenderings({ transport = null, files = new Map() } = {}) {
+  // A caller supplies the file map, so it is a declaration and it is checked.
+  // `files.set` on a null is a TypeError from the rendering that writes.
+  if (!files || typeof files.set !== 'function' || typeof files.get !== 'function') {
+    refuse('bad_usage', 'a files rendering needs a map with set() and get()');
+  }
   const dial = (name, event) => {
     if (typeof transport !== 'function') {
       refuse('unimplemented_transport', `${name} needs an injected transport`);
@@ -24,6 +29,7 @@ export function createRenderings({ transport = null, files = new Map() } = {}) {
       name: 'file',
       dials: false,
       send(event) {
+        if (!event || typeof event !== 'object') refuse('bad_event', 'the file rendering needs an event');
         const key = event.key ?? event.id;
         files.set(key, event.payload);
         return { ok: true, rendering: 'file', key };
@@ -34,6 +40,7 @@ export function createRenderings({ transport = null, files = new Map() } = {}) {
       dials: false,
       // The stdio worker frame. A real worker reads these lines on stdin.
       send(event) {
+        if (!event || typeof event !== 'object') refuse('bad_event', 'the srv rendering needs an event');
         return {
           ok: true,
           rendering: 'srv',
@@ -47,6 +54,7 @@ export function createRenderings({ transport = null, files = new Map() } = {}) {
 }
 
 export function resolveRendering(renderings, name, { tier = 'private', armedKey = null } = {}) {
+  if (!renderings || typeof renderings !== 'object') refuse('unknown_rendering', String(name));
   const rendering = renderings[name];
   if (!rendering) refuse('unknown_rendering', name);
   assertRendering(tier, name, { dials: rendering.dials });
@@ -61,6 +69,7 @@ export const DIALING_RENDERINGS = Object.freeze(['http', 'forge']);
 // does, so a cycle is a refusal naming the event rather than a `TypeError` out
 // of `JSON.stringify`.
 function sizeOf(event) {
+  if (!event || typeof event !== 'object') refuse('bad_event', 'the virtual rendering needs an event');
   if (event.payload === undefined || event.payload === null) return 0;
   // The count is the wire's, so it is UTF-8 bytes rather than `.length`, which
   // counts UTF-16 code units and undercounts every non-ASCII payload by half.

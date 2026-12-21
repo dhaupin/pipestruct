@@ -322,10 +322,11 @@ export function createClassifier(manifest = {}) {
   }
 
   function explain(operation = {}) {
+    const { method = 'GET', path = '/' } = operation ?? {};
     const result = classify(operation);
     const where = result.key === null ? 'no key' : `key ${result.key}`;
     const repeat = result.retrySafe ? 'a repeat is safe' : 'a repeat is a second write';
-    return `${String(operation.method ?? 'GET').toUpperCase()} ${String(operation.path ?? '/')} -> ${result.class} (${where}, ${repeat}): ${result.why}`;
+    return `${String(method).toUpperCase()} ${String(path)} -> ${result.class} (${where}, ${repeat}): ${result.why}`;
   }
 
   return Object.freeze({ id, classify, subject, explain, backoff, rules: compiled.length });
@@ -346,6 +347,9 @@ const MONTH = /(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/;
  * @returns {number|null}
  */
 export function backoffFromHeaders(response = {}, now = Math.floor(Date.now() / 1000)) {
+  // A response is input, and a caller can hand a throttle reader a null. That
+  // is "no throttle", not a TypeError out of the reader.
+  if (!response || typeof response !== 'object') return null;
   const status = Number(response.status);
   if (status !== 403 && status !== 429 && status !== 503) return null;
   const headers = response.headers && typeof response.headers === 'object' ? response.headers : {};

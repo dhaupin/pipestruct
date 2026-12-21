@@ -32,6 +32,12 @@ export const META_KEYS = Object.freeze({
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
 const assertKeys = (object, allowed, where) => {
+  // A record's payload, meta and refs are read as objects, and `Object.keys`
+  // on a null is a TypeError out of a validator that exists to refuse. The
+  // shape check comes first, so a null is a schema violation and not a stack.
+  if (!object || typeof object !== 'object' || Array.isArray(object)) {
+    refuse('schema_violation', `${where} is an object, got ${object === null ? 'null' : typeof object}`);
+  }
   for (const key of Object.keys(object)) {
     if (!allowed.includes(key)) refuse('schema_violation', `${where} carries ${key}, which is not in the record shape`);
   }

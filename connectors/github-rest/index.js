@@ -13,8 +13,16 @@ export default {
   title: 'GitHub REST request shape',
   dials: true,
 
-  build({ event, base = 'https://api.github.com', token = null }) {
-    const baseUrl = new URL(base);
+  build({ event, base = 'https://api.github.com', token = null } = {}) {
+    if (!event || typeof event !== 'object') {
+      refuse('bad_event', 'github-rest needs an event to build a request from');
+    }
+    let baseUrl;
+    try {
+      baseUrl = new URL(base);
+    } catch {
+      refuse('bad_usage', `${String(base)} is not a base URL`);
+    }
     const path = event.payload?.path ?? '/';
     if (typeof path !== 'string') {
       refuse('bad_event', `${event.id}: path must be a string`);
@@ -70,7 +78,7 @@ export default {
     };
   },
 
-  send({ request, transport }) {
+  send({ request, transport } = {}) {
     if (typeof transport !== 'function') {
       refuse('unimplemented_transport', 'github-rest needs an injected transport');
     }

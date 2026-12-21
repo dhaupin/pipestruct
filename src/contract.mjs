@@ -72,11 +72,17 @@ export function assertDecision(decided) {
   return deepFreeze(decided);
 }
 
-export function decision({ verdict, action, reason, key = null, extra = null }) {
+export function decision({ verdict, action, reason, key = null, extra = null } = {}) {
   return Object.freeze(assertDecision({ verdict, action, reason, key, extra }));
 }
 
-export function receipt({ pipe, event, decided, outcome = null, at = 0, attribution = null }) {
+export function receipt({ pipe, event, decided, outcome = null, at = 0, attribution = null } = {}) {
+  // The receipt reads the event and the decision it names. A missing one is a
+  // receipt with a hole in it, and `event.id` on nothing is a TypeError out of
+  // the constructor that exists to write the record.
+  if (typeof pipe !== 'string' || pipe.length === 0) refuse('bad_usage', 'a receipt names its pipe');
+  if (!event || typeof event !== 'object') refuse('bad_event', 'a receipt needs the event it recorded');
+  if (!decided || typeof decided !== 'object') refuse('bad_decision', 'a receipt needs the decision it recorded');
   return Object.freeze({
     pipe,
     event: event.id,

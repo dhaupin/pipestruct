@@ -9,7 +9,7 @@ export function createRegistry() {
   const instances = new Map();
 
   const registry = {
-    provision({ id, tier = 'staging', budget = 100 }) {
+    provision({ id, tier = 'staging', budget = 100 } = {}) {
       if (typeof id !== 'string' || id.length === 0) refuse('bad_usage', 'instance id');
       if (instances.has(id)) refuse('bad_usage', `instance ${id} already exists`);
       const instance = {

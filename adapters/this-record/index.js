@@ -19,10 +19,18 @@ export default {
   from: 'this/record',
   to: 'pipestruct/event',
 
-  adapt(record, { state, namespace }) {
+  adapt(record, { state, namespace } = {}) {
     const tier = STATES[state];
     if (!tier) refuse('unknown_tier', String(state));
-    if (!record || typeof record.id !== 'string') refuse('bad_this_tree', 'a record needs an id');
+    if (!record || typeof record !== 'object') refuse('bad_this_tree', 'a record is an object');
+    if (typeof record.id !== 'string' || record.id.length === 0) refuse('bad_this_tree', 'a record needs an id');
+    if (typeof record.kind !== 'string' || record.kind.length === 0) refuse('bad_this_tree', 'a record names its kind');
+    if (typeof record.subject !== 'string' || record.subject.length === 0) {
+      refuse('bad_this_tree', 'a record names its subject');
+    }
+    if (typeof namespace !== 'string' || namespace.length === 0) {
+      refuse('bad_this_tree', 'a record needs a namespace');
+    }
 
     return {
       id: record.id,
