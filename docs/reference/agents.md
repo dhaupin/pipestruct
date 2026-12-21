@@ -77,4 +77,4 @@ A stage name in a definition is checked against the same nine the runtime enforc
 
 The engine classifies writes, plans calls, counts budgets, and enforces stages. An agent definition is what *binds* those four to a named agent: this agent, calling this provider, spending from this subject, in these stages. That is why it belongs beside the providers rather than in a separate product - it is the same four answers, written down once, in a file a person can read.
 
-`labs/agent-surface.md` is the design note; both extensions it proposed have shipped (`rule.weight` and `abort`), so the only part still open is the fan-out guidance, which is advice rather than code.
+`labs/agent-surface.md` is the design note. Both extensions it proposed have shipped (`rule.weight` and `abort`), and the fan-out guidance is code now: `pipestruct fanout --action <id> <trace.json>...` writes one `fanout` record for the attempts that share an action id, with the most severe attempt as the action and every trace named by hash. The id discipline is still the caller's claim: an id names the action, not the attempt, and the engine refuses an action with no attempt rather than guessing.

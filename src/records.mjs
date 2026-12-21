@@ -27,7 +27,13 @@ export const META_KEYS = Object.freeze({
   receipt: ['action', 'moved', 'by'],
   origin: ['forge', 'recipe', 'inputs', 'outputs'],
   recipe: ['forge', 'version'],
+  fanout: ['action', 'attempts', 'moved', 'by'],
 });
+
+// A run's action is the most severe thing it did, because a receipt that says
+// "forward" for a run that dropped an event is a receipt that lies. The order is
+// severity, not frequency: a drop outranks a defer, which outranks a degrade.
+const SEVERITY = Object.freeze(['drop', 'defer', 'degrade', 'merge', 'forward']);
 
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
@@ -88,7 +94,19 @@ export function assertRecord(record) {
   const metaKeys = META_KEYS[record.kind];
   assertKeys(record.meta, metaKeys, `the ${record.kind} meta`);
   if (record.kind === 'origin') assertObjects(record.meta, metaKeys, 'origin');
-  else assertStrings(record.meta, metaKeys, record.kind);
+  else if (record.kind === 'fanout') {
+    // A fan-out meta carries a number, so the string rule below does not apply.
+    // Its action is the same closed severity vocabulary a receipt uses, and its
+    // attempt count is a positive whole number, because zero attempts is a claim
+    // with no evidence.
+    if (!SEVERITY.includes(record.meta.action)) {
+      refuse('schema_violation', `a fanout action is one of ${SEVERITY.join(', ')}, got ${JSON.stringify(record.meta.action)}`);
+    }
+    if (!Number.isInteger(record.meta.attempts) || record.meta.attempts < 1) {
+      refuse('schema_violation', `a fanout names a positive whole number of attempts, got ${JSON.stringify(record.meta.attempts)}`);
+    }
+    assertStrings(record.meta, ['moved', 'by'], 'fanout');
+  } else assertStrings(record.meta, metaKeys, record.kind);
   if (record.refs !== undefined) {
     if (!Array.isArray(record.refs)) refuse('schema_violation', 'refs is a list');
     for (const ref of record.refs) {
@@ -102,8 +120,6 @@ export function assertRecord(record) {
 // A run's action is the most severe thing it did, because a receipt that says
 // "forward" for a run that dropped an event is a receipt that lies. The order is
 // severity, not frequency: a drop outranks a defer, which outranks a degrade.
-const SEVERITY = Object.freeze(['drop', 'defer', 'degrade', 'merge', 'forward']);
-
 export function actionOf(trace) {
   const actions = new Set(trace.entries.filter((entry) => entry.phase === 'plan').map((entry) => entry.action));
   // A forward that settled as a deferral never made the call: pacing or the
@@ -222,4 +238,66 @@ export function recordsFor({ tracePath, packDir = null, eventsPath = null, versi
     refs: [{ rel: 'origin', id: origin.id }, { rel: 'recipe', id: recipe.id }],
   });
   return { receipt, origin, recipe };
+}
+
+// An action id names the logical action, never the attempt: two attempts at the
+// same action share it, and the fan-out is what makes that claim auditable.
+const ACTION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/;
+
+/**
+ * One named action over its attempts. An agent's logical action can become
+ * dozens of tool calls, each with its own trace; a fan-out is the record that
+ * says they were one action, not dozens of unrelated runs. The body names every
+ * attempt by the hash of its trace, and the record's action is the most severe
+ * any attempt reached.
+ *
+ * @param {{action: string, traces: string[], by?: string, producer?: string, at?: string, location: string}} options
+ */
+export function fanoutFor({ action, traces, by = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null } = {}) {
+  if (typeof action !== 'string' || !ACTION_ID.test(action)) {
+    refuse('bad_usage', 'a fan-out names its action with a non-empty id of letters, digits, dot, underscore, colon or dash');
+  }
+  if (!Array.isArray(traces) || traces.length === 0) {
+    refuse('bad_usage', 'a fan-out needs at least one trace, because an action with no attempt is a claim with no evidence');
+  }
+  if (typeof location !== 'string' || location.length === 0) {
+    refuse('bad_usage', 'a fan-out needs a location for its body');
+  }
+  const attempts = traces.map((path) => {
+    const { hash, trace } = readTrace(path);
+    const plans = trace.entries.filter((entry) => entry.phase === 'plan');
+    const settles = trace.entries.filter((entry) => entry.phase === 'settle');
+    const count = (name) => plans.filter((plan) => plan.action === name).length;
+    const settledDeferrals = settles.filter((settle) => settle.outcome?.deferred === true).length;
+    const last = plans[plans.length - 1]?.attribution;
+    return {
+      trace: { sha256: hash, location: path },
+      pipe: String(trace.pipe ?? 'unknown'),
+      tier: trace.tier ?? null,
+      mode: trace.mode ?? null,
+      action: actionOf(trace),
+      events: plans.length,
+      forwards: count('forward') + count('degrade'),
+      deferred: count('defer') + settledDeferrals,
+      dropped: count('drop'),
+      merged: count('merge'),
+      budget: Number.isInteger(trace.budget) ? trace.budget : null,
+      remaining: Number.isInteger(last?.remaining) ? last.remaining : null,
+    };
+  });
+  const actions = new Set(attempts.map((attempt) => attempt.action));
+  const mostSevere = SEVERITY.find((name) => actions.has(name)) ?? 'forward';
+  const body = { schema: 'fanout: 1', action, attempts };
+  const bytes = Buffer.from(`${JSON.stringify(body, null, 2)}\n`, 'utf8');
+  const hash = sha256(bytes);
+  const record = assertRecord({
+    id: `sha256:${hash}:fanout`,
+    kind: 'fanout',
+    subject: action,
+    producer: String(producer),
+    at,
+    payload: { sha256: hash, mediaType: 'application/json', location },
+    meta: { action: mostSevere, attempts: attempts.length, moved: hash, by: String(by) },
+  });
+  return { record, body, bytes };
 }

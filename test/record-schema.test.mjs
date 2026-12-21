@@ -43,6 +43,10 @@ test('each kind carries the meta keys the validator requires, and no others', ()
         const prop = receipt.properties[key];
         assert.ok(prop.type === 'string' || Array.isArray(prop.enum), `a receipt ${key} is a string or a closed set of them`);
     }
+    const fanout = byKind('fanout');
+    assert.equal(fanout.properties.attempts.type, 'integer', 'a fanout attempt count is an integer');
+    assert.ok(fanout.properties.attempts.minimum >= 1, 'a fanout has at least one attempt');
+    assert.deepEqual([...fanout.properties.action.enum].sort(), ['defer', 'degrade', 'drop', 'forward', 'merge'], 'a fanout action is the severity vocabulary');
 });
 
 test('the record and payload shapes are closed and required as the validator has them', () => {

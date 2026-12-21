@@ -60,6 +60,7 @@ The verb does the translation and nothing else: no clock beyond the one stamp, n
 | the registry's grants and travelers | a `grant` record | a mapping, not code |
 | a `before` stage that refuses | an `escalation` that expires at use | a mapping, not code |
 | what produced an artifact | `origin` and `recipe` records | shipped: `pipestruct receipt --pack` |
+| one named action over many tool calls | a `fanout` record | shipped: `pipestruct fanout` |
 
 The first row is the one worth noticing: the tier ladder was not designed against `.this`, and it landed on the same four words, in the same order of exposure. That is not a coincidence - both are answers to "who may read this", and there are only so many honest answers.
 
@@ -99,11 +100,51 @@ The `origin` is the only record whose `meta` is objects rather than strings, bec
 
 The trace is an **output** and never an input: an origin that listed it in both would describe a run that consumed itself. Without `--pack` there is no forging to claim, so a run is still a receipt and the verb returns one record - which is the honest answer, because a receipt without a recipe is evidence, not a repeatable build.
 
-`assertRecord` dispatches on `kind`: the three meta shapes are closed tables, and a kind with no table here is refused by name rather than accepted on trust.
+`assertRecord` dispatches on `kind`: the meta shape of every kind is a closed table, and a kind with no table here is refused by name rather than accepted on trust.
+
+## One action, many attempts
+
+An agent's logical action can become forty tool calls, each with its own trace and its own receipt. Forty receipts that never say they were one action are forty unrelated runs to an auditor. `pipestruct fanout` adds the missing claim: this one action was attempted these N times.
+
+```bash
+pipestruct fanout --action answer:patient-42 attempt-1.json attempt-2.json \
+  --location private/fanouts/answer.json --out fanout.json
+```
+
+The body is the aggregation, not a copy of the traces:
+
+```json
+{
+  "schema": "fanout: 1",
+  "action": "answer:patient-42",
+  "attempts": [
+    { "trace": { "sha256": "…", "location": "attempt-1.json" }, "pipe": "pipe-a",
+      "tier": "staging", "mode": "live", "action": "forward", "events": 2,
+      "forwards": 2, "deferred": 0, "dropped": 0, "merged": 0,
+      "budget": 10, "remaining": 8 }
+  ]
+}
+```
+
+and the record names it:
+
+```json
+{
+  "id": "sha256:<hash of the body>:fanout",
+  "kind": "fanout",
+  "subject": "answer:patient-42",
+  "payload": { "sha256": "<the same hash>", "location": "private/fanouts/answer.json" },
+  "meta": { "action": "forward", "attempts": 2, "moved": "<the same hash>", "by": "dhaupin" }
+}
+```
+
+`meta.action` is the most severe action **any** attempt reached, by the same order a receipt uses. `meta.attempts` is a positive whole number, so an action with no attempt cannot be written down. The action id is the caller's claim and the engine's one rule about it: it must name the action, not the attempt. Two attempts at the same action share the id; two actions never do. The engine cannot know which is which, and it does not guess.
+
+The body is written where `--location` says (default `fanout-<id>.json`), and the record's hash is the hash of that body. The per-attempt traces stay the bodies of their own receipts; the fan-out points at them by hash and path in the body, so a tree can walk from the action to the evidence without copying it.
 
 ## This tree's own `.this`
 
-A record is only half the contract. `.this` also names where records live and who may read them, so this repo carries the container it asks a consumer to carry: `.this/this.json` declares spec `3.0.0`, the four states, and the three kinds this engine emits, each pointing at [`schemas/record.json`](https://github.com/dhaupin/pipestruct/blob/staging/schemas/record.json). `.this/private/` holds the three documents the spec expects a tree to carry about itself: `identity.md`, `guidance.md` (a pointer to `AGENTS.md`, which stays the long form) and `scope.md`.
+A record is only half the contract. `.this` also names where records live and who may read them, so this repo carries the container it asks a consumer to carry: `.this/this.json` declares spec `3.0.0`, the four states, and the four kinds this engine emits, each pointing at [`schemas/record.json`](https://github.com/dhaupin/pipestruct/blob/staging/schemas/record.json). `.this/private/` holds the three documents the spec expects a tree to carry about itself: `identity.md`, `guidance.md` (a pointer to `AGENTS.md`, which stays the long form) and `scope.md`.
 
 Two readers of one vocabulary, so a test keeps them honest: `test/record-schema.test.mjs` refuses a schema that admits a kind `assertRecord` does not know, a `meta` block whose keys disagree with `META_KEYS`, or a manifest that names a kind with no schema on disk. The schema is not a second implementation of the validator - it is the same tables, published for tools that will never run this code.
 
