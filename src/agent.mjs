@@ -3,7 +3,7 @@ import { basename } from 'node:path';
 
 import { SUBJECTS, createSubjectBudgets } from './budget.mjs';
 import { STAGE_NAMES } from './stages.mjs';
-import { readJsonFile, refuse } from './refusals.mjs';
+import { assertOptions, readJsonFile, refuse } from './refusals.mjs';
 
 // An agent definition is the smallest artifact that says what an agent is
 // allowed to do: a name, a purpose, the tools it may hold, and - in this
@@ -147,7 +147,8 @@ const isString = (value) => typeof value === 'string' && value.trim().length > 0
  * @param {object} data parsed front matter
  * @param {{body?: string}} [options]
  */
-export function assertAgent(data, { body = '' } = {}) {
+export function assertAgent(data, options = {}) {
+  const { body = '' } = assertOptions(options, 'assertAgent');
   if (!data || typeof data !== 'object') refuse('bad_manifest', 'an agent definition needs front matter');
   for (const key of Object.keys(data)) {
     if (!AGENT_FIELDS.includes(key)) refuse('bad_manifest', `agent field "${key}" is not in the schema (${AGENT_FIELDS.join(', ')})`);

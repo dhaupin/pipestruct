@@ -5,19 +5,26 @@ import thisRecord from '../adapters/this-record/index.js';
 import githubRest from '../connectors/github-rest/index.js';
 import { explainOperation, retryAfterOf } from '../connectors/github-rest/classify.js';
 import { decision, receipt } from '../src/contract.mjs';
+import { assertAgent } from '../src/agent.mjs';
+import { createSubjectBudgets } from '../src/budget.mjs';
+import { createResponseCache } from '../src/cache.mjs';
 import { runPipe } from '../src/harness.mjs';
 import { forbiddenIn, assertService } from '../src/layers.mjs';
 import { createLedgerBudget } from '../src/ledger.mjs';
+import { createInFlight, deferEvent, jitter, pace, squash } from '../src/levers.mjs';
 import { loadPack } from '../src/packs.mjs';
 import { PipeRefusal, readJsonFile, writeJsonFile } from '../src/refusals.mjs';
-import { assertRecord } from '../src/records.mjs';
+import { assertRecord, fanoutFor, originFor, receiptFor, recipeFor, recordsFor } from '../src/records.mjs';
 import { createRegistry } from '../src/registry.mjs';
 import { createRenderings, resolveRendering } from '../src/renderings.mjs';
 import { LIFECYCLE, PHASE, createStage } from '../src/stages.mjs';
+import { createTenants } from '../src/tenants.mjs';
+import { assertRendering, widen } from '../src/tiers.mjs';
 import { createTrace } from '../src/trace.mjs';
 import { watchTraveler } from '../src/traveler.mjs';
 import { runForeignWorker, runWorker } from '../src/worker.mjs';
 import httpSrv from '../srv/http/index.js';
+import { createTokenBucket } from '../services/token-bucket/index.js';
 
 // Every door here takes an options object. A destructured parameter read
 // before it is checked is a TypeError from the frame that exists to refuse,
@@ -166,4 +173,24 @@ test('a file door refuses a path that is not a non-empty string', () => {
     assert.throws(() => readJsonFile(bad, 'bad_event'), code('bad_usage'));
     assert.throws(() => writeJsonFile(bad, {}), code('bad_usage'));
   }
+});
+
+test('the remaining options objects refuse a null rather than destructure it', () => {
+  assert.throws(() => createSubjectBudgets(null), code('bad_usage'));
+  assert.throws(() => createResponseCache(null), code('bad_usage'));
+  assert.throws(() => createTenants(null), code('bad_usage'));
+  assert.throws(() => createInFlight(null), code('bad_usage'));
+  assert.throws(() => jitter(1, null), code('bad_usage'));
+  assert.throws(() => squash([], null), code('bad_usage'));
+  assert.throws(() => pace([], null), code('bad_usage'));
+  assert.throws(() => deferEvent({ id: 'e' }, null), code('bad_usage'));
+  assert.throws(() => widen('local', 'private', null), code('bad_usage'));
+  assert.throws(() => assertRendering('private', 'virtual', null), code('bad_usage'));
+  assert.throws(() => assertAgent({}, null), code('bad_usage'));
+  assert.throws(() => receiptFor('trace.json', null), code('bad_usage'));
+  assert.throws(() => recipeFor('packs', null), code('bad_usage'));
+  assert.throws(() => originFor(null), code('bad_usage'));
+  assert.throws(() => recordsFor(null), code('bad_usage'));
+  assert.throws(() => fanoutFor(null), code('bad_usage'));
+  assert.throws(() => createTokenBucket(null), code('bad_usage'));
 });

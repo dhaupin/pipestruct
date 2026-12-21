@@ -1,4 +1,4 @@
-import { refuse } from './refusals.mjs';
+import { assertOptions, refuse } from './refusals.mjs';
 
 export const TIER = Object.freeze({
   PUBLIC: 'public',
@@ -20,7 +20,8 @@ export function assertTier(tier) {
 
 // A tier never widens silently. `local` to `private` to `public` is a
 // reviewed act, the same way a mount moves between tiers.
-export function widen(from, to, { granted = false } = {}) {
+export function widen(from, to, options = {}) {
+  const { granted = false } = assertOptions(options, 'widen');
   assertTier(from);
   assertTier(to);
   if (RANK[to] > RANK[from] && !granted) {
@@ -32,7 +33,8 @@ export function widen(from, to, { granted = false } = {}) {
 // `staging` is the tier where the transparency promise and the safety
 // invariant are the same fact: publishable receipts, and nothing that dials.
 // A local write is fine there; a call out to a forge is not.
-export function assertRendering(tier, renderingName, { dials = false } = {}) {
+export function assertRendering(tier, renderingName, options = {}) {
+  const { dials = false } = assertOptions(options, 'assertRendering');
   assertTier(tier);
   if (tier === TIER.STAGING && dials) {
     refuse('staging_dials', `${tier} cannot use ${renderingName}`);

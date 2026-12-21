@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readJsonFile, refuse } from './refusals.mjs';
+import { assertOptions, readJsonFile, refuse } from './refusals.mjs';
 import { fromJSON } from './trace.mjs';
 
 // A trace is a receipt, and `.this` already has a shape for one: a record is
@@ -153,7 +153,8 @@ const readTrace = (path) => {
  * @param {string} path a trace file written by `pipestruct run`
  * @param {{by?: string, producer?: string, at?: string, location?: string, refs?: Array<{rel: string, id: string}>}} [options]
  */
-export function receiptFor(path, { by = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null, refs = [] } = {}) {
+export function receiptFor(path, options = {}) {
+  const { by = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null, refs = [] } = assertOptions(options, 'receiptFor');
   if (!Array.isArray(refs)) refuse('schema_violation', 'a receipt refs is a list');
   const { hash, trace } = readTrace(path);
   const record = {
@@ -176,7 +177,8 @@ export function receiptFor(path, { by = 'pipestruct', producer = 'pipestruct', a
  * @param {string} packDir a pack directory with a `pack.json`
  * @param {{version: string, forge?: string, producer?: string, at?: string, location?: string}} options
  */
-export function recipeFor(packDir, { version, forge = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null } = {}) {
+export function recipeFor(packDir, options = {}) {
+  const { version, forge = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null } = assertOptions(options, 'recipeFor');
   if (typeof packDir !== 'string' || packDir.length === 0) {
     refuse('bad_usage', 'a recipe is read from a pack directory');
   }
@@ -212,7 +214,8 @@ export function recipeFor(packDir, { version, forge = 'pipestruct', producer = '
  *
  * @param {{tracePath: string, packDir: string, eventsPath?: string|null, version: string, by?: string, producer?: string, at?: string, location?: string}} options
  */
-export function originFor({ tracePath, packDir, eventsPath = null, version, by = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null } = {}) {
+export function originFor(options = {}) {
+  const { tracePath, packDir, eventsPath = null, version, by = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null } = assertOptions(options, 'originFor');
   const originProducer = assertName('an origin producer', producer);
   const originBy = assertName('an origin by', by);
   const { hash, trace } = readTrace(tracePath);
@@ -246,7 +249,8 @@ export function originFor({ tracePath, packDir, eventsPath = null, version, by =
  * Pass `packDir` only when the caller knows which pack ran; without it a run is
  * still a receipt, just not a forging anybody can repeat.
  */
-export function recordsFor({ tracePath, packDir = null, eventsPath = null, version, by = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null } = {}) {
+export function recordsFor(options = {}) {
+  const { tracePath, packDir = null, eventsPath = null, version, by = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null } = assertOptions(options, 'recordsFor');
   if (!packDir) return { receipt: receiptFor(tracePath, { by, producer, at, location }) };
   const recipe = recipeFor(packDir, { version, producer, at });
   const origin = originFor({ tracePath, packDir, eventsPath, version, by, producer, at, location });
@@ -273,7 +277,8 @@ const ACTION_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,255}$/;
  *
  * @param {{action: string, traces: string[], by?: string, producer?: string, at?: string, location: string}} options
  */
-export function fanoutFor({ action, traces, by = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null } = {}) {
+export function fanoutFor(options = {}) {
+  const { action, traces, by = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null } = assertOptions(options, 'fanoutFor');
   if (typeof action !== 'string' || !ACTION_ID.test(action)) {
     refuse('bad_usage', 'a fan-out names its action with a non-empty id of letters, digits, dot, underscore, colon or dash');
   }

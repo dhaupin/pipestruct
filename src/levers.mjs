@@ -1,6 +1,6 @@
 import { OP_CLASS } from './contract.mjs';
 import { subjectKey } from './budget.mjs';
-import { refuse } from './refusals.mjs';
+import { assertOptions, refuse } from './refusals.mjs';
 
 // The levers are pure in the sense that matters: no clock, no sockets, and no
 // module state. The budget and the in-flight cap hold the counter they are, so
@@ -39,7 +39,8 @@ export function createBudget(limit) {
 // started together have spent the same two units whether they are still open or
 // already answered. So the cap is its own counter, keyed by subject, and a call
 // that finds the row full is deferred rather than dropped.
-export function createInFlight({ limit, waitMs = 1000 } = {}) {
+export function createInFlight(options = {}) {
+  const { limit, waitMs = 1000 } = assertOptions(options, 'createInFlight');
   if (!Number.isInteger(limit) || limit < 1) {
     refuse('bad_event', `an in-flight limit is a positive integer, got ${limit}`);
   }
@@ -87,7 +88,8 @@ export function createInFlight({ limit, waitMs = 1000 } = {}) {
 // Jitter spreads a herd that was deferred together, and it is derived from the
 // call's own id rather than a clock or a random source, so a replay produces the
 // same schedule. `ratio` is the fraction of the wait that may be added.
-export function jitter(seconds, { ratio = 0, seed = '' } = {}) {
+export function jitter(seconds, options = {}) {
+  const { ratio = 0, seed = '' } = assertOptions(options, 'jitter');
   if (!Number.isFinite(seconds) || seconds < 1) {
     refuse('bad_event', `jitter needs a wait of at least one second, got ${seconds}`);
   }
@@ -131,7 +133,8 @@ export function coalesce(events) {
 
 // N operations become one with an identical effect. Only squashable
 // operations may enter; a serial operation is a refusal, not a merge.
-export function squash(events, { id } = {}) {
+export function squash(events, options = {}) {
+  const { id } = assertOptions(options, 'squash');
   const merged = [];
   const absorbed = [];
 
@@ -160,7 +163,8 @@ export function squash(events, { id } = {}) {
 
 // Space events by an interval. Returns new events carrying an `at` field so
 // the schedule is inspectable rather than implied by a sleep.
-export function pace(events, { intervalMs = 1000, startAt = 0 } = {}) {
+export function pace(events, options = {}) {
+  const { intervalMs = 1000, startAt = 0 } = assertOptions(options, 'pace');
   return events.map((event, index) => ({
     ...event,
     at: startAt + index * intervalMs,
@@ -169,7 +173,8 @@ export function pace(events, { intervalMs = 1000, startAt = 0 } = {}) {
 
 // A deferral without a maximum age is a black hole. Every deferred event
 // carries one, and an event that ages out is a finding, not a deletion.
-export function deferEvent(event, { at = 0, maxAgeMs }) {
+export function deferEvent(event, options = {}) {
+  const { at = 0, maxAgeMs } = assertOptions(options, 'deferEvent');
   if (!Number.isInteger(maxAgeMs) || maxAgeMs <= 0) {
     refuse('no_max_age', `${event.id} was deferred with maxAgeMs=${maxAgeMs}`);
   }

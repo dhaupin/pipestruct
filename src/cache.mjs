@@ -1,5 +1,5 @@
 import { subjectKey } from './budget.mjs';
-import { refuse } from './refusals.mjs';
+import { assertOptions, refuse } from './refusals.mjs';
 
 // A conditional request answered 304 costs nothing at the forge, so the body a
 // reader already has is worth keeping. The cache stores an entry only when the
@@ -7,7 +7,8 @@ import { refuse } from './refusals.mjs';
 // and serving it would be guessing. Two reads of the same subject, method and
 // path are the same read: the subject is in the key because a private body is
 // not another tenant's.
-export function createResponseCache({ maxEntries = 256, now = () => Date.now() } = {}) {
+export function createResponseCache(options = {}) {
+  const { maxEntries = 256, now = () => Date.now() } = assertOptions(options, 'createResponseCache');
   if (!Number.isInteger(maxEntries) || maxEntries < 1) {
     refuse('bad_event', `a response cache holds at least one entry, got ${maxEntries}`);
   }
