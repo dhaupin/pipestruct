@@ -2,7 +2,17 @@
 
 pipestruct is an npm tool. Deploy = publish. The ladder follows the proven fleet convention:
 
-1. **0.9.x is manual.** While the major is 0.x, publish by hand (`npm publish`). The workflow refuses 0.x versions.
+1. **0.9.x is manual.** While the major is 0.x, publish by hand (`npm publish`). The tag lane finds the version already served and skips the registry step, then cuts the GitHub release.
+
+## The first publish (0.9.x, manual)
+
+The order is load bearing: the manual publish creates the package, and only then can npmjs.com map it to this repository for trusted publishing at 1.0.0. A tag pushed before the manual publish runs the OIDC lane against a package that has no trusted publisher yet.
+
+1. On the release commit with a clean tree, run `npm test`, `npm run version:check` and `npm pack --dry-run`.
+2. `npm login` as the owner of the `pipestruct` name, then `npm publish`. The package is unscoped, so it publishes public by default, and `prepublishOnly` runs the battery plus the `publish/before` stage.
+3. `git tag v0.9.0 && git push origin v0.9.0`. The tag lane's publish job finds the version already on the registry and skips it, then cuts the GitHub release from the `[0.9.0]` section and attaches the tarball it packed.
+4. Flip the `announcing-v0.9.0` row in `docs/discussions/index.md` from "draft, not on npm yet" to the publish date.
+5. On npmjs.com, under the package's Settings, add this repository as a trusted publisher (GitHub Actions, workflow `publish.yml`). That mapping is what lets the 1.0.0 tag publish over OIDC with no token.
 
 ## The trifecta audit (run before every tag)
 

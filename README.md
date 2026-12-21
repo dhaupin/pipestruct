@@ -51,6 +51,20 @@ node bin/cli.mjs layers .
 
 Zero runtime dependencies. Node 20 or newer.
 
+The package exposes one engine through a closed set of specifiers:
+
+| Specifier | What it is |
+| --- | --- |
+| `pipestruct` | the engine |
+| `pipestruct/harness`, `pipestruct/contract`, `pipestruct/levers`, `pipestruct/refusals`, `pipestruct/stages`, `pipestruct/agent`, `pipestruct/budget`, `pipestruct/classify` | the named modules |
+| `pipestruct/src/<name>` | any other engine module, by its file name without the extension |
+| `pipestruct/classifiers/<name>` | a service provider |
+| `pipestruct/connectors/github-rest/gate` | the plan, send and read doors |
+| `pipestruct/adapters/<name>` | an adapter manifest, as JSON |
+| `pipestruct/schemas/<name>` | a JSON schema, as JSON |
+
+A JSON surface needs the ordinary import attribute: `import schema from 'pipestruct/schemas/record' with { type: 'json' }`. The extension is not part of the specifier, for the same reason `pipestruct/src/harness` does not end in `.mjs`. `pipestruct/src/worker-child` is blocked on purpose, because importing it reads stdin and never returns.
+
 ## One worked example
 
 `examples/dotthis-consumer/` binds this host to a markdown-record format. It reads a tree, maps its four states onto the four tiers, classifies each kind as a value (mergeable) or an event (serial), and refuses a blessed record that points into `staging`. It is one example of a consumer and not the shape a consumer has to take; the format is a detail of the example, not of the engine.
@@ -61,9 +75,9 @@ node examples/dotthis-consumer/run.mjs /path/to/project
 
 ## Status
 
-0.1.0 is a runnable harness, not a released product. It is not on npm yet, nothing pushes to a forge yet, and the `http` and `forge` renderings are shapes with an injected transport rather than a shipped client. What is real: the contract, the levers, the trace, the audit, the registry, the linter and the gate. The five properties are enforced by `test/properties.test.mjs` and pass.
+0.9.0 is the version the first npm publish carries. It is a runnable engine, not a general-purpose HTTP client: nothing in this repository dials a network on its own, and the `http` and `forge` renderings are shapes that need an injected transport rather than a shipped client. What is real: the contract, the levers, the trace and its audit, the registry, the tenants, the response cache, the in-flight cap, the linter, the layer gate, the nine stages, the worker wire and the records. The five properties are enforced by `test/properties.test.mjs` and pass.
 
-The release ladder is in `DEPLOY.md`. The normative contract is `docs/reference/pipe-contract.md`. The design record is `labs/prd-pipestruct.md`, and the landing queue is `labs/TASKS.md`.
+The release ladder is in `DEPLOY.md`; the first cut is a manual `npm publish` at 0.9.x, and 1.0.0 flips trusted publishing. The normative contract is `docs/reference/pipe-contract.md`. The design record is `labs/prd-pipestruct.md`, and the landing queue is `labs/TASKS.md`.
 
 ## Related
 
