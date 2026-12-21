@@ -381,6 +381,16 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [ ] Note for this file: it is bookkeeping, edited in the PR that changes a task's state or in the session's bookkeeping PR, not in every fix PR, because it is the one shared append point left.
 - [x] The fan-out receipt ships: `pipestruct fanout --action <id> <trace.json>...` writes a `fanout` record over its attempts, with the body naming each trace by hash, `meta.attempts` a positive whole number, and `meta.action` the most severe any attempt reached. The id discipline is the caller's claim; the engine refuses an action with no attempt and an id that is not a simple token, and cannot verify that two traces are the same action.
 - [ ] Open: coreforge answered nothing directly (1.9.0 was a site-rig release); the agent schema adopts its `.agents/agents/*.md` shape without waiting.
+## 1.0.0 - the stable surface (2026-12-21)
+- [x] The fan-out receipt: one named action over its attempts, with the body naming each trace by hash and `meta.action` the most severe any attempt reached.
+- [x] `abort` on a shipped provider, and the `when` predicate that lets one route carry two classes: a named chat completion is a coalescible turn with a cancellation, an unnamed one is a serial charge.
+- [x] The three Dependabot updates in one tested PR: `actions/checkout` 4 to 7.0.1, `actions/setup-node` 4 to 7.2.0, and the freestruct docs lane 1.5 to 1.6.
+- [x] `docs/reference/stable-surface.md`: the public contract 1.0.0 freezes, the samples and internals that are not API, the additive rule for 1.x and the deprecation path for a major.
+- [x] The `--events` edge: a directory or a non-JSON file is `bad_event` through `readJsonFile`, not an engine error out of a bare read.
+- [x] The version is staged at 1.0.0 in every copy and the changelog fragments are folded into a dated `[1.0.0]` section. **Not tagged.** The first trusted publisher cut is the tag, and this session does not create it.
+- [ ] Open: create the `v1.0.0` tag when the owner is ready. That run is the OIDC publish and the GitHub release.
+- [ ] Open: remove the `0.0.0-stage` placeholder from npm if it was not deliberate.
+
 ## Queue watch (autopilot)
 - **0.9.0 is published and released**: on npm (`latest`, shasum `8dd4036a172f30da78fbd6d6e2649b83314a94e9`), tagged `v0.9.0` at `9fe2d7d`, GitHub release with the same tarball, and a fresh registry install passes the consumer check. The trusted publisher is configured for `publish.yml`, so 1.0.0 is the next cut and it goes over OIDC with provenance. The 0.9.0 tag run's only red job is `verify`, which demands provenance a token publish cannot carry; that is a coreforge lane gap, not a release defect.
 - Zero open issues. The three Dependabot PRs are taken as one tested PR: `actions/checkout` 4 to 7.0.1, `actions/setup-node` 4 to 7.2.0, and the freestruct docs lane 1.5 to 1.6. The action pins match what `publish.yml` has run since 0.9.0, so the tag lane already proves them.

@@ -1,2 +1,0 @@
-### Changed
-- **Dependency bumps**: `actions/checkout` 4 to 7.0.1 and `actions/setup-node` 4 to 7.2.0 in `test.yml`, `structs.yml` and `site.yml`, and the freestruct docs lane 1.5.0 to 1.6.0 in `docs.yml`. The v7 action pins are the same SHAs `publish.yml` has run since 0.9.0, so the tag lane already proves them; the three Dependabot PRs are taken in one tested PR instead of three that conflict in the same files.

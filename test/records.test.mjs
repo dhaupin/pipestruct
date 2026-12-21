@@ -64,6 +64,7 @@ test('something that is not a trace is refused rather than dressed as a receipt'
   const path = join(mkdtempSync(join(tmpdir(), 'pipestruct-receipt-')), 'not-a-trace.json');
   writeFileSync(path, JSON.stringify({ schema: 'something: 9' }));
   assert.throws(() => receiptFor(path), code('trace_missing'));
+  assert.throws(() => receiptFor(join(root, 'packs')), code('trace_missing'), 'a directory is not a trace');
 });
 
 test('the CLI writes the record where it is told, and prints it either way', () => {
@@ -125,6 +126,18 @@ test('an origin names the forge, the recipe, the inputs and the outputs', () => 
   assert.equal(origin.meta.outputs.trace.sha256, sha256(readFileSync(path)));
   assert.equal(origin.meta.outputs.planned, 1);
   assert.deepEqual(Object.keys(origin.meta).sort(), [...META_KEYS.origin].sort());
+});
+
+test('an events file that cannot be read is a named refusal, not an engine error', () => {
+  const path = traceFile([{ event: { id: 'e1' }, action: ACTION.FORWARD }]);
+  assert.throws(
+    () => originFor({ tracePath: path, packDir: PACK, eventsPath: join(root, 'packs'), version: VERSION }),
+    code('bad_event'),
+    'a directory is not an events file',
+  );
+  const bad = join(dirname(path), 'events.json');
+  writeFileSync(bad, '{ not json');
+  assert.throws(() => originFor({ tracePath: path, packDir: PACK, eventsPath: bad, version: VERSION }), code('bad_event'));
 });
 
 test('the receipt refs the origin and the recipe, so a tree can walk the run', () => {

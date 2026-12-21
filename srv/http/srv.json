@@ -2,6 +2,6 @@
   "schemaVersion": 1,
   "name": "http",
   "description": "The HTTP serving frame. Health, then one route per provisioned pipe. Every response carries the conservative header set, so a pipe cannot serve a page without a policy.",
-  "version": "0.9.0",
+  "version": "1.0.0",
   "entry": "index.js"
 }

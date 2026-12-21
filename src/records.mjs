@@ -200,9 +200,8 @@ export function originFor({ tracePath, packDir, eventsPath = null, version, by =
   // make a run look like it consumed itself.
   const inputs = {};
   if (eventsPath) {
-    if (!existsSync(eventsPath)) refuse('bad_event', `${eventsPath} is not a file`);
-    const events = readFileSync(eventsPath);
-    inputs.events = { sha256: sha256(events), location: eventsPath };
+    const { bytes } = readJsonFile(eventsPath, 'bad_event');
+    inputs.events = { sha256: sha256(bytes), location: eventsPath };
   }
   const plans = trace.entries.filter((entry) => entry.phase === 'plan').length;
   return assertRecord({

@@ -8,7 +8,7 @@ last_modified_at: 2026-12-17
 nav_order: 11
 permalink: reference/classifiers
 layout: default
-version: 0.9.0
+version: 1.0.0
 ---
 
 A classifier answers one question about an operation: **what is the identity

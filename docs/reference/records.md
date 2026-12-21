@@ -8,7 +8,7 @@ last_modified_at: 2026-12-19
 nav_order: 13
 permalink: reference/records
 layout: default
-version: 0.9.0
+version: 1.0.0
 ---
 
 # Records: a trace is a receipt

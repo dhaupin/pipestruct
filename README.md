@@ -1,4 +1,4 @@
-# pipestruct 0.9.0
+# pipestruct 1.0.0
 
 **Landing:** [pipestruct.creadev.org](https://pipestruct.creadev.org) | **Docs:** [docs.creadev.org/pipestruct](https://docs.creadev.org/pipestruct) | **npm:** [npmjs.com/package/pipestruct](https://www.npmjs.com/package/pipestruct) | **Creadev:** [creadev.org](https://creadev.org)
 
