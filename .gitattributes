@@ -1,0 +1,6 @@
+# A merge driver cannot fix a conflict the server resolves: GitHub ignores
+# .gitattributes for the merge a PR runs (probed, two branches, one line each,
+# still CONFLICTING). It is here for a local rebase, where it is the driver
+# git uses, so both sides are kept without markers.
+CHANGELOG.md merge=union
+labs/TASKS.md merge=union
