@@ -159,10 +159,17 @@ jobs:
           # verify-release reads the same tag back.
           DIST_TAG=latest
           case "$LOCAL" in *-*) DIST_TAG=next ;; esac
+          # npm publishes a scoped name (@scope/pkg) RESTRICTED unless it is
+          # told otherwise: it fails outright on a free plan, and on a paid one
+          # it quietly ships a package `npm install @scope/pkg` cannot fetch.
+          # Derived from the name the lane already reads, so no package has to
+          # remember `publishConfig.access`.
+          ACCESS=''
+          case "$NAME" in @*) ACCESS='--access public' ;; esac
           if [ "$REMOTE" = "$LOCAL" ]; then
             echo "$NAME@$LOCAL already on the registry -- skipping publish"
           else
-            npm publish --provenance --tag "$DIST_TAG"
+            npm publish --provenance $ACCESS --tag "$DIST_TAG"
           fi
           echo "npm: $NAME@$LOCAL -> dist-tag $DIST_TAG"
 
@@ -283,11 +290,14 @@ jobs:
           set -e
           V="$(node -p "require('./package.json').version")"
           NAME=$(node -p "require('./package.json').name")
-          # This is a SITE, not a library: the tarball legitimately carries the
-          # built site halves. An adopter narrows --allow to its own shape; the
-          # family defaults still refuse source maps, .env*, and node_modules.
-          ALLOW="web/,docs/,.github/"
-          npx --no-install coreforge verify-release --npm --version "$V" --allow "$ALLOW"
+          # `--allow auto` derives the prefixes from `files`, the field npm
+          # publishes from - the same derivation the shell's own lane uses. A
+          # hand-kept list rots against the tarball: a package-shaped adopter
+          # (`files: ["bin","examples"]`) reds on examples/ AFTER the cut has
+          # landed, and this lane is re-rendered by `publish declare`, so a hand
+          # edit here is lost on the next declare (coreforge#355). A tree with
+          # no `files` list gets a named refusal: declare what ships.
+          npx --no-install coreforge verify-release --npm --version "$V" --allow auto --no-bin-probe
           # npm flattens the scope into the filename it packs (@acme/widget ->
           # acme-widget-1.2.3.tgz), and the release attaches that basename, so
           # the asset this leg looks for is flattened the same way.

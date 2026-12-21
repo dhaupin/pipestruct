@@ -15,7 +15,8 @@ const site = {
       "npm"
     ],
     "refuseZero": false,
-    "tagTrigger": true
+    "tagTrigger": true,
+    "binProbe": false
   },
   "repo": "https://github.com/dhaupin/pipestruct",
   "npm": "https://www.npmjs.com/package/pipestruct",
