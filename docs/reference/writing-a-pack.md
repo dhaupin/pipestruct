@@ -130,6 +130,8 @@ A pack you wrote at home and a pack this repository ships are the same thing to 
 
 The only difference is where the file sits, and where a file sits confers nothing. That is what makes it safe to run a stranger's pack next to your own, and it is why a mash of the two is unremarkable.
 
+One thing does differ, and it is about how the pack is run rather than what it is allowed to do. The import scan is a review gate: it reads your file as text and refuses the honest mistake, and it can never be complete, so a pack from outside this repository runs out of process behind `worker: 1` where the boundary is a process and not a rule. A pack in this repository runs in process with the scan, because the repository is the review. Write for the wire if your pack is going somewhere else: `spec/worker.md` is the contract and `src/worker-child.mjs` is a child to copy.
+
 ## What a pack has to ask for
 
 A pack cannot dial, cannot keep a timer, and cannot hold state between runs. Those are levels, and levels belong to other layers:
