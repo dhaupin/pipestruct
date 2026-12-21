@@ -91,7 +91,7 @@ export function loadTraveler(path) {
 // that the document took away cannot be taken out of a handle already handed
 // out, so the run stops instead of continuing on a grant the file no longer
 // carries. That is the only direction that is honest.
-export function watchTraveler({ traveler, path, intervalMs = 1000, clock = () => Date.now() }) {
+export function watchTraveler({ traveler, path, intervalMs = 1000, clock = () => Date.now() } = {}) {
   let checkedAt = 0;
   let stamp = null;
 

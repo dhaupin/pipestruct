@@ -131,7 +131,7 @@ export function createFileLedger(path, { waitMs = LOCK_WAIT_MS, staleMs = LOCK_S
   };
 }
 
-export function createLedgerBudget({ limit, ledger }) {
+export function createLedgerBudget({ limit, ledger } = {}) {
   if (!Number.isInteger(limit) || limit < 0) {
     refuse('bad_event', `budget limit must be a non-negative integer, got ${limit}`);
   }

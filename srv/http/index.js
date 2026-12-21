@@ -24,6 +24,12 @@ export default {
     if (!registry || typeof registry.has !== 'function') {
       refuse('bad_usage', 'srv/http needs a registry with has()');
     }
+    if (!Number.isInteger(port) || port < 0 || port > 65535) {
+      refuse('bad_usage', `a port is 0 through 65535, got ${port}`);
+    }
+    if (typeof host !== 'string' || host.length === 0) {
+      refuse('bad_usage', 'a host is a non-empty name');
+    }
 
     const server = createServer((req, res) => {
       const send = (status, body) => {

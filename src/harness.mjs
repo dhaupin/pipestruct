@@ -40,7 +40,17 @@ export function runPipe({
   guard = null,
   stage = null,
   agent = null,
-}) {
+} = {}) {
+  // A run's inputs are a declaration, and a declaration read before it is
+  // checked is a stack waiting for a missing argument. `pack.decide` is not
+  // required when a `decider` is supplied, because that is the one step a
+  // caller may replace.
+  if (!pack || typeof pack !== 'object') refuse('bad_usage', 'runPipe needs a pack');
+  if (typeof pack.id !== 'string' || pack.id.length === 0) refuse('bad_usage', 'runPipe needs a pack with an id');
+  if (!decider && typeof pack.decide !== 'function') {
+    refuse('bad_usage', 'runPipe needs a pack with decide(), or a decider');
+  }
+  if (!Array.isArray(events)) refuse('bad_event', 'runPipe needs a list of events');
   // A pipe is a request, so it runs inside a request stage or it does not run.
   // `request/after` is refused by name: an after stage only observes, and a
   // pipe that decided would be a post-phase rewriting history.

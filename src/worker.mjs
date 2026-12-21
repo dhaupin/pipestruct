@@ -34,7 +34,9 @@ export function runWorker({
   maxBuffer = 8 * 1024 * 1024,
   guard = null,
   mode = 'live',
-}) {
+} = {}) {
+  if (typeof packDir !== 'string' || packDir.length === 0) refuse('bad_manifest', 'runWorker needs a pack directory');
+  if (!Array.isArray(events)) refuse('bad_event', 'runWorker needs a list of events');
   const manifestPath = join(packDir, 'pack.json');
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
   const manifest = readJsonFile(manifestPath, 'bad_manifest').value;
@@ -199,7 +201,12 @@ export function runForeignWorker({
   maxBuffer = 8 * 1024 * 1024,
   guard = null,
   mode = 'live',
-}) {
+} = {}) {
+  if (typeof id !== 'string' || id.length === 0) refuse('bad_usage', 'a foreign worker needs an id');
+  if (!Array.isArray(command) || command.length === 0 || typeof command[0] !== 'string') {
+    refuse('bad_usage', 'a foreign worker needs a command as a non-empty list of strings');
+  }
+  if (!Array.isArray(events)) refuse('bad_event', 'a foreign worker needs a list of events');
   if (fabric) {
     if (!traveler) refuse('unknown_traveler', `pipe ${id} needs a traveler`);
     traveler.assert(PERMISSION.DECIDE, `pipe:${id}`);

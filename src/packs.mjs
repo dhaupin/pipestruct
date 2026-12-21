@@ -7,6 +7,7 @@ import { assertSurface, confineEntry } from './surface.mjs';
 // Loading a pack is manifest first, entry second, and the entry must exist.
 // A pack that cannot be loaded is a refusal, never an empty result.
 export async function loadPack(dir) {
+  if (typeof dir !== 'string' || dir.length === 0) refuse('bad_manifest', 'a pack is loaded from a directory');
   const manifestPath = join(dir, 'pack.json');
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${dir} has no pack.json`);
 

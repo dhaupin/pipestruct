@@ -30,6 +30,13 @@ export function lintPacks(root) {
       refusals.push({ code: 'pipestruct_bad_manifest', detail: `${name}: ${error.message}` });
       continue;
     }
+    // A manifest that parses to null, a string or a list is not a manifest, and
+    // reading `.schemaVersion` off it is a TypeError in the gate that exists to
+    // report problems rather than throw them.
+    if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+      refusals.push({ code: 'pipestruct_bad_manifest', detail: `${name}: pack.json is not an object` });
+      continue;
+    }
 
     const problems = [];
     if (manifest.schemaVersion !== 1) problems.push('schemaVersion must be 1');

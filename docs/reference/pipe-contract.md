@@ -176,3 +176,10 @@ The `github-rest` connector builds the URL, so it is where a caller's `path` sto
 - **A header value is a value.** The `etag` becomes `If-None-Match`, so a non-string or one carrying a control character refuses `pipestruct_bad_event` instead of splitting the request.
 
 The base path is kept rather than replaced, which is what makes an Enterprise base work: `https://ghe.example/api/v3` with `/repos/acme/widgets` is `https://ghe.example/api/v3/repos/acme/widgets`, not `https://ghe.example/repos/acme/widgets`.
+
+A base that is not a URL is a refusal too. `new URL('not a url')` throws a `TypeError`, so the connector catches it and refuses `pipestruct_bad_usage`, and an event that is not an object refuses `pipestruct_bad_event` before `event.payload` is read.
+
+## A door checks its declaration
+
+Every public function in the frame takes an options object, and each one refuses the shape it cannot use before it reads a field. A missing argument is a code, never a `TypeError` out of a destructuring pattern. That holds for `runPipe`, `runWorker`, `runForeignWorker`, `createStage` and its `step`, `createTrace`, `createLedgerBudget`, `registry.provision`, `watchTraveler`, `loadPack`, `createRenderings`, `resolveRendering`, `forbiddenIn`, `assertService` and the `srv/http` binder. The two functions a pack imports from `contract` follow it: `decision()` with no verdict is `pipestruct_unknown_verdict`, and `receipt()` with no pipe, no event or no decision is `pipestruct_bad_usage`, `pipestruct_bad_event` or `pipestruct_bad_decision`. A record's `payload`, `meta` and each ref are checked for object shape before any key is read, so a `null` there is `pipestruct_schema_violation`. The rule is the one the file doors already follow, applied to every door: a declaration read before it is checked is a stack waiting for a null argument.
+
