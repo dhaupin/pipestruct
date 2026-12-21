@@ -8,7 +8,7 @@ import { PERMISSION } from './fabric.mjs';
 import { runPipe } from './harness.mjs';
 import { LAYER } from './layers.mjs';
 import { payloadJson, readJsonFile, refuse } from './refusals.mjs';
-import { assertSurface, confineEntry } from './surface.mjs';
+import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
 
 const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
 
@@ -48,6 +48,7 @@ export function runWorker({
   }
   const entry = confineEntry(packDir, manifest.entry);
   if (!existsSync(entry)) refuse('missing_entry', `${name}: ${manifest.entry}`);
+  assertModuleEntry(entry);
 
   // The surface is read here, in the parent, before the child is spawned: the
   // child's job is to import one pack and answer, so it is the parent that

@@ -4,7 +4,7 @@ description: "Four ways in, one contract. The engine on Node, the reference port
 author: "Creadev.org"
 lang: "en"
 date: 2026-12-17
-last_modified_at: 2026-12-17
+last_modified_at: 2026-12-21
 nav_order: 11
 permalink: guides
 layout: default
@@ -13,6 +13,8 @@ version: 1.0.0
 # Run it
 
 One contract, four ways in. Every page here is the same three questions: what the frame decides, what your code is allowed to do about it, and where the receipt goes.
+
+If you have not run pipestruct at all yet, do [Start here](/pipestruct/start) first. It installs the package, runs a shipped pack, and writes one of your own in about five minutes. The pages here assume that much.
 
 | host | start with | the shape |
 |---|---|---|

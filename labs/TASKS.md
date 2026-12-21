@@ -391,6 +391,17 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [ ] Open: create the `v1.0.0` tag when the owner is ready. That run is the OIDC publish and the GitHub release.
 - [ ] Open: remove the `0.0.0-stage` placeholder from npm if it was not deliberate.
 
+## 1.0.0 - the docs on-ramp (2026-12-21)
+- [x] `docs/start.md`: install, run a shipped pack, read the receipt, write a first pack, and the exit codes. Every command was run against the installed tarball.
+- [x] `docs/recipes.md`: eight tasks with the command and the receipt each one printed, from pacing a serial API to a fan-out over two traces.
+- [x] `docs/faq.md` and a rebuilt docs home: the first 60 seconds, a path per reader, and the questions a new user asks.
+- [x] `README.md` begins with the same 60 seconds, lists the real package surfaces, and stops claiming 0.9.0 as the only version.
+- [x] The six shipped packs carry the `README.md` the docs said every pack has, and `packs/README.md` describes them instead of the shell's empty-directory boilerplate.
+- [x] `CONTRIBUTING.md` and `SECURITY.md`: the gates, the fragment rule, the private vulnerability channel, and the rules a security fix has to keep.
+- [x] `docs/discussions/announcing-v1.0.0.md` is drafted and marked a draft in the index until the tag is cut.
+- [x] `assertModuleEntry` (`src/surface.mjs`): a `.js` pack entry under `"type": "commonjs"` is `bad_manifest` with the `.mjs` fix, before the import or the worker spawn. `test/pack-module.test.mjs` holds the six cases, and `lint` reads the same helper so a clean tree cannot name a pack the loader refuses. A package with no `type` is left to Node's syntax detection; the docs teach `.mjs` because it is the portable name.
+- [ ] Open: create the `v1.0.0` tag when the owner is ready. That run is the OIDC publish and the GitHub release.
+
 ## Queue watch (autopilot)
 - **0.9.0 is published and released**: on npm (`latest`, shasum `8dd4036a172f30da78fbd6d6e2649b83314a94e9`), tagged `v0.9.0` at `9fe2d7d`, GitHub release with the same tarball, and a fresh registry install passes the consumer check. The trusted publisher is configured for `publish.yml`, so 1.0.0 is the next cut and it goes over OIDC with provenance. The 0.9.0 tag run's only red job is `verify`, which demands provenance a token publish cannot carry; that is a coreforge lane gap, not a release defect.
 - Zero open issues. The three Dependabot PRs are taken as one tested PR: `actions/checkout` 4 to 7.0.1, `actions/setup-node` 4 to 7.2.0, and the freestruct docs lane 1.5 to 1.6. The action pins match what `publish.yml` has run since 0.9.0, so the tag lane already proves them.

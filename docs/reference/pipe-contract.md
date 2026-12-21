@@ -4,7 +4,7 @@ description: "What a pipe is, what a pack declares, and what a receipt has to sa
 author: "Creadev.org"
 lang: "en"
 date: 2026-12-17
-last_modified_at: 2026-12-17
+last_modified_at: 2026-12-21
 nav_order: 3
 permalink: reference/pipe-contract
 layout: default
@@ -43,6 +43,8 @@ Every pack directory holds a `pack.json` that satisfies SPEC v1.
 ```
 
 The name must be kebab case and must match the directory. The entry must exist and must be a string: there is no `index.js` default, because a default is a second opinion about a manifest the lint already refuses. Two packs may not claim one id. `pipestruct lint <tree>` enforces all four rules, walks a tiered tree, and exits non-zero on any refusal, and the loader and the sandboxed runner refuse the same manifest rather than reading it more generously.
+
+The entry is an ES module. Inside a package whose `package.json` does not set `"type": "module"`, name it `.mjs` so Node loads it as one; the loader refuses the CommonJS case with `bad_manifest` and names the fix.
 
 ## The pack module
 

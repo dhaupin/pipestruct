@@ -4,7 +4,7 @@ description: "The reference implementation: a pack is a directory, the harness s
 author: "Creadev.org"
 lang: "en"
 date: 2026-12-17
-last_modified_at: 2026-12-17
+last_modified_at: 2026-12-21
 nav_order: 12
 permalink: guides/run-node
 layout: default
@@ -16,23 +16,38 @@ The engine is the reference implementation, so on Node there is nothing to port 
 
 ## Try the shipped packs
 
+If you installed the package, its packs live beside it; if you cloned this repository, they are in `./packs/public`. Name the tree once:
+
 ```bash
 npx pipestruct version
 
+PACKS="$(npm root)/pipestruct/packs/public"   # an installed package
+# PACKS=./packs/public                         # a clone of this repository
+```
+
+Then run the coalescer over two writes and check the manifests:
+
+```bash
 cat > events.json <<'JSON'
 [{"id":"e1","key":"cart","class":"coalescible","seq":0,"payload":{"v":1}},
  {"id":"e2","key":"cart","class":"coalescible","seq":1,"payload":{"v":2}}]
 JSON
 
-npx pipestruct run --pack ./packs/public/pipe-write-coalesce --events ./events.json
-npx pipestruct lint ./packs/public
+npx pipestruct run --pack "$PACKS/pipe-write-coalesce" --events ./events.json
+npx pipestruct lint "$PACKS"
 ```
 
-`run` prints a receipt for every event plus the trace. Two coalescible writes on one key become one settle at the flush, and the receipt says so.
+`run` prints a receipt for every event plus the trace. The two writes merge, and one flush forwards the last write:
+
+| event | action | verdict | reason |
+| --- | --- | --- | --- |
+| e1 | merge | SHAPED | queued for last write wins on the key |
+| e2 | merge | SHAPED | queued for last write wins on the key |
+| e2 | forward | SHAPED | coalesced 2 writes of cart |
 
 ## A pack is a directory
 
-`pack.json` names the module, and the module decides. Nothing else is required.
+`pack.json` names the entry, and the entry decides. A pack needs two files; a `README.md` that states the rule is the convention.
 
 ```json
 {
@@ -40,12 +55,12 @@ npx pipestruct lint ./packs/public
   "name": "pipe-hello",
   "description": "Forwards a read and says why.",
   "version": "0.1.0",
-  "entry": "index.js"
+  "entry": "index.mjs"
 }
 ```
 
 ```javascript
-import { decision } from '../../../src/contract.mjs';
+import { ACTION, VERDICT, decision } from 'pipestruct/contract';
 
 export default {
   id: 'pipe-hello',
@@ -54,13 +69,15 @@ export default {
   appliesTo(event) {
     return event.class === 'read';
   },
-  decide({ event }) {
-    return decision({ verdict: 'HELD', action: 'forward', reason: 'a read, nothing to coalesce' });
+  decide() {
+    return decision({ verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'a read, nothing to coalesce' });
   },
 };
 ```
 
-A pack returns a decision and never performs one. The harness plans the trace entry, applies the decision, then settles, so the trace is never behind the effect.
+The entry is an ES module. Name it `.mjs` unless the nearest `package.json` sets `"type": "module"`, or Node reads the file as CommonJS and the import fails. The loader refuses that case with `bad_manifest` and names the fix.
+
+A pack imports only `pipestruct/contract` and `pipestruct/refusals`; the surface gate refuses anything else before the module is imported. A pack returns a decision and never performs one. The harness plans the trace entry, applies the decision, then settles, so the trace is never behind the effect.
 
 ## The verbs
 
@@ -107,4 +124,4 @@ One path is deliberately not exported: `pipestruct/src/worker-child`. That file 
 
 ## Next
 
-`reference/writing-a-pack` is the shape of a real one, `reference/pipe-contract` is what a decision may say, and `guides/run-python` and `guides/run-php` are the same contract in other languages.
+[Writing a pack](/pipestruct/reference/writing-a-pack) is the shape of a real one, [the pipe contract](/pipestruct/reference/pipe-contract) is what a decision may say, and [Recipes](/pipestruct/recipes) is the same frame applied to eight tasks. [Run it in Python](/pipestruct/guides/run-python) and [Run it in PHP](/pipestruct/guides/run-php) are the same contract in other languages.
