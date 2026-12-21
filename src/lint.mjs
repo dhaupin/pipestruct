@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { basename, join, resolve, sep } from 'node:path';
 import { scanSurface, moduleEntryProblem } from './surface.mjs';
 
@@ -60,6 +60,20 @@ export function lintPacks(root) {
       problems.push('entry must stay inside the pack directory');
     } else if (!existsSync(join(dir, manifest.entry))) {
       problems.push('entry must name an existing file');
+    } else {
+      // The loader resolves the real path, because a symlink inside the pack
+      // that points outside is the same escape with a file's blessing. The lint
+      // has to read the same rule or a clean report names a pack the loader
+      // refuses.
+      try {
+        const base = realpathSync(resolve(dir));
+        const target = realpathSync(join(dir, manifest.entry));
+        if (!target.startsWith(`${base}${sep}`)) {
+          problems.push('entry must stay inside the pack directory');
+        }
+      } catch {
+        problems.push('entry must name an existing file');
+      }
     }
     if (manifest.hooks !== undefined) {
       const points = ['beforeDecide', 'afterDecide', 'afterForward', 'onRefusal'];

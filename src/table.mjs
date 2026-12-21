@@ -86,7 +86,11 @@ export function packFromTable(declaration) {
     title,
     properties,
     appliesTo: () => true,
-    decide({ event }) {
+    decide(context = {}) {
+      if (!context || typeof context !== 'object' || Array.isArray(context) || !context.event || typeof context.event !== 'object' || Array.isArray(context.event)) {
+        refuse('bad_event', `${id}: a table decides an event object`);
+      }
+      const { event } = context;
       for (const rule of rules) {
         if (!matches(rule.when, event)) continue;
         // Presence, not truthiness: the loader refuses an empty code, so this

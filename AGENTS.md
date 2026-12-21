@@ -41,6 +41,16 @@ The full pass ran every CLI verb, the first-run docs, the recipes, the six shipp
 
 The honest limits: the WordPress live leg needs a WordPress install (`ports/php/wordpress/verify.sh`), so the walk ran the PHP harness instead; the agent guide's `spent: 42` line is a narrative summary, not a field `sendPlan` returns, and the code the guide shows reads `sent`, `deferred` and `plan.cancellations` as it says.
 
+## The usage and schema pass (2026-12-21)
+
+The wall walk found a broken recipe; the next pass asked the same question of every door it did not walk, and the shape it kept finding is that a flag with no value and a document with a null list are both values the engine read as something else.
+
+- **A flag with no value is a usage refusal.** The parser answers `true` for `--ledger` with nothing after it, and `run`, `core`, `layers` and `receipt` carried that boolean into `node:fs` or `path`, which is exit 70 on a command line mistake. Every optional `run` flag is checked before use, `core` and `layers` check their root, `receipt` checks `--pack` and `--events`, and `runForeignWorker` refuses a command that is not a list of non-empty strings. `test/cli-exit.test.mjs` holds the missing-value cases and `test/doors.test.mjs` holds the worker command.
+- **A null registry list is malformed, not empty.** `fabric.load` used `?? []` for `schemas`, `objects` and `groups`, so a document with `"groups": null` loaded no groups and said nothing. An absent list is empty and a null list is `schema_violation`; `test/fabric.test.mjs` pins all three.
+- **A table or a mash decides an event.** A direct `decide` with no event was a `TypeError` in the engine, a `KeyError` in Python and a PHP type error. The engine, `ports/python/pipestruct/table.py` and `ports/php/src/table.php` refuse `bad_event` now, `spec/SPEC.md` records the rule, and `test/table.test.mjs`, `test/mash.test.mjs` and `test/port.test.mjs` hold the cases.
+- **A linked pack entry is confined at lint too.** The loader refused a symlink that left the pack and the lint walk followed the same link and reported a clean tree. The lint resolves the real path now, and `test/lint-cli.test.mjs` pins it.
+- **The fs helpers refuse a path they cannot use.** `readJsonFile` and `writeJsonFile` check the path's type and length, so a missing argument is `bad_usage` instead of a `node:fs` stack (`test/doors.test.mjs`).
+
 ## Settled calls (do not re-litigate without new evidence)
 - **`src/` stays `src/`.** There is no build step, so the name carries no lie, monoforge stamps `src/`, and half the siblings use it. A rename would churn every citation in `spec/SPEC.md` and the reading-order table in `ports/README.md` for no functional gain. Revisit only if a build or a bundled artifact appears.
 - **Nine stages, not fourteen.** `before` decides and refuses, `during` acts and dials, `after` observes and never decides, across three lifecycles. The count is a consequence of the phases, not a target.

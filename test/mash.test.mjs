@@ -233,3 +233,14 @@ test('a mash refuses a bad id, a bad options object and a member hook the loader
     code('hook_capability'),
   );
 });
+
+test('a mash decider called without an event is bad_event', () => {
+  const composed = mash([pack('a', ACTION.FORWARD)]);
+  for (const context of [undefined, null, {}, { event: null }, { event: [] }, []]) {
+    assert.throws(
+      () => composed.decide(context),
+      code('bad_event'),
+      `context ${JSON.stringify(context)} must be refused`,
+    );
+  }
+});

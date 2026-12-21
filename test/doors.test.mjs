@@ -9,7 +9,7 @@ import { runPipe } from '../src/harness.mjs';
 import { forbiddenIn, assertService } from '../src/layers.mjs';
 import { createLedgerBudget } from '../src/ledger.mjs';
 import { loadPack } from '../src/packs.mjs';
-import { PipeRefusal } from '../src/refusals.mjs';
+import { PipeRefusal, readJsonFile, writeJsonFile } from '../src/refusals.mjs';
 import { assertRecord } from '../src/records.mjs';
 import { createRegistry } from '../src/registry.mjs';
 import { createRenderings, resolveRendering } from '../src/renderings.mjs';
@@ -120,6 +120,8 @@ test('a worker needs a directory, a command and a list of events', () => {
   assert.throws(() => runWorker(), code('bad_manifest'));
   assert.throws(() => runForeignWorker(), code('bad_usage'));
   assert.throws(() => runForeignWorker({ id: 'w', command: [] }), code('bad_usage'));
+  assert.throws(() => runForeignWorker({ id: 'w', command: ['node', {}] }), code('bad_usage'));
+  assert.throws(() => runForeignWorker({ id: 'w', command: [''] }), code('bad_usage'));
   assert.throws(
     () => runForeignWorker({ id: 'w', command: ['node'], events: null }),
     code('bad_event'),
@@ -136,4 +138,11 @@ test('a serving frame refuses a port it cannot bind', () => {
   assert.throws(() => httpSrv.bind({ registry, port: -1 }), code('bad_usage'));
   assert.throws(() => httpSrv.bind({ registry, port: 70000 }), code('bad_usage'));
   assert.throws(() => httpSrv.bind({ registry, host: '' }), code('bad_usage'));
+});
+
+test('a file door refuses a path that is not a non-empty string', () => {
+  for (const bad of [undefined, null, true, 1, '', {}]) {
+    assert.throws(() => readJsonFile(bad, 'bad_event'), code('bad_usage'));
+    assert.throws(() => writeJsonFile(bad, {}), code('bad_usage'));
+  }
 });

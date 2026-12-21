@@ -58,6 +58,15 @@ test('the Python port passes every table case and skips only the module packs', 
   t.diagnostic(`port: ${report.passed} passed, ${report.skipped.length} skipped (module packs)`);
 });
 
+test('the Python port refuses a table decision with no event', () => {
+  const result = spawnSync('python3', ['-c', [
+    'from pipestruct.table import pack_from_table',
+    "pack_from_table({'id':'t','rules':[],'fallback':{'verdict':'HELD','action':'forward','reason':'r'}})['decide']({})",
+  ].join('\n')], { cwd: portDir, encoding: 'utf8' });
+  assert.notEqual(result.status, 0, 'the port must refuse the call');
+  assert.match(result.stderr, /bad_event/);
+});
+
 test('the port and this engine produce the same receipts, field for field', () => {
   const spec = {
     id: 'parity-demo',

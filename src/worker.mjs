@@ -204,7 +204,7 @@ export function runForeignWorker({
   mode = 'live',
 } = {}) {
   if (typeof id !== 'string' || id.length === 0) refuse('bad_usage', 'a foreign worker needs an id');
-  if (!Array.isArray(command) || command.length === 0 || typeof command[0] !== 'string') {
+  if (!Array.isArray(command) || command.length === 0 || command.some((part) => typeof part !== 'string' || !part)) {
     refuse('bad_usage', 'a foreign worker needs a command as a non-empty list of strings');
   }
   if (!Array.isArray(events)) refuse('bad_event', 'a foreign worker needs a list of events');

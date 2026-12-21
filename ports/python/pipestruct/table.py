@@ -42,6 +42,8 @@ def _assert_answer(label, answer):
 
 
 def pack_from_table(spec):
+    if not isinstance(spec, dict):
+        refuse("bad_manifest", "a table pack is an object carrying an id, rules and a fallback")
     ident = spec.get("id")
     if not isinstance(ident, str) or not ident:
         refuse("bad_manifest", "a table pack needs an id")
@@ -67,6 +69,8 @@ def pack_from_table(spec):
             _assert_answer("%s: rule %s then" % (ident, index), rule["then"])
 
     def decide(context):
+        if not isinstance(context, dict) or not isinstance(context.get("event"), dict):
+            refuse("bad_event", "%s: a table decides an event object" % ident)
         event = context["event"]
         for rule in rules:
             if not _matches(rule["when"], event):

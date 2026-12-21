@@ -66,6 +66,12 @@ const assertList = (value, where) => {
   return value;
 };
 
+// An absent list is a document that does not carry that section; a null list is
+// a document that wrote the section and wrote it wrong. `?? []` turned both
+// into "none", so a registry with `"groups": null` loaded no groups and said
+// nothing, which is the fail-open shape this gate exists to refuse.
+const optionalList = (value, where) => (value === undefined ? [] : assertList(value, where));
+
 const assertShape = (value, where) => {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     refuse('schema_violation', `${where} is an object`);
@@ -255,12 +261,12 @@ export function createFabric() {
     load(request) {
       const { document } = assertShape(request, 'a registry load');
       assertShape(document, 'registry document');
-      assertList(document.schemas ?? [], 'the registry schemas');
-      assertList(document.objects ?? [], 'the registry objects');
-      assertList(document.groups ?? [], 'the registry groups');
-      for (const shape of document.schemas ?? []) fabric.schema(shape);
-      for (const object of document.objects ?? []) fabric.object(object);
-      for (const group of document.groups ?? []) fabric.group(group);
+      const schemas = optionalList(document.schemas, 'the registry schemas');
+      const objects = optionalList(document.objects, 'the registry objects');
+      const groups = optionalList(document.groups, 'the registry groups');
+      for (const shape of schemas) fabric.schema(shape);
+      for (const object of objects) fabric.object(object);
+      for (const group of groups) fabric.group(group);
       return fabric;
     },
 

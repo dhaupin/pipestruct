@@ -30,7 +30,7 @@ export const verbTable = {
   // what gate it runs behind, so it is checked before anything imports it: the
   // same reason a pack is linted before it is loaded.
   agent: ({ dir }) => {
-    if (!dir) refuse('bad_usage', 'pipestruct agent <file.md>');
+    if (typeof dir !== 'string' || dir.length === 0) refuse('bad_usage', 'pipestruct agent <file.md>');
     const agent = agentFromFile(dir);
     return {
       ok: true,
@@ -48,7 +48,7 @@ export const verbTable = {
   // reads the directory and names each file rather than stopping at the first
   // bad one. Exit 1 is a finding (some file is wrong); exit 2 stays a refusal.
   agents: ({ dir }) => {
-    if (!dir) refuse('bad_usage', 'pipestruct agents <dir>');
+    if (typeof dir !== 'string' || dir.length === 0) refuse('bad_usage', 'pipestruct agents <dir>');
     let files;
     try {
       files = readdirSync(dir).filter((file) => file.endsWith('.md')).sort();
@@ -80,7 +80,24 @@ export const verbTable = {
   // else: no clock beyond the one stamp, no dial, no state.
   receipt: ({ file, dir, pack, events, by, location, out }) => {
     const path = file ?? dir;
-    if (!path) refuse('bad_usage', 'pipestruct receipt <trace.json> [--pack <dir>] [--events <file>]');
+    if (typeof path !== 'string' || path.length === 0) {
+      refuse('bad_usage', 'pipestruct receipt <trace.json> [--pack <dir>] [--events <file>]');
+    }
+    if (pack !== undefined && pack !== null && (typeof pack !== 'string' || pack.length === 0)) {
+      refuse('bad_usage', 'pipestruct receipt <trace.json> [--pack <dir>] [--events <file>]');
+    }
+    if (events !== undefined && events !== null && (typeof events !== 'string' || events.length === 0)) {
+      refuse('bad_usage', 'pipestruct receipt <trace.json> [--pack <dir>] [--events <file>]');
+    }
+    if (by !== undefined && by !== null && (typeof by !== 'string' || by.length === 0)) {
+      refuse('bad_usage', 'pipestruct receipt <trace.json> [--by <producer>]');
+    }
+    if (location !== undefined && location !== null && (typeof location !== 'string' || location.length === 0)) {
+      refuse('bad_usage', 'pipestruct receipt <trace.json> [--location <body.json>]');
+    }
+    if (out !== undefined && out !== null && (typeof out !== 'string' || out.length === 0)) {
+      refuse('bad_usage', 'pipestruct receipt <trace.json> [--out <record.json>]');
+    }
     const records = recordsFor({
       tracePath: path,
       packDir: pack ?? null,
@@ -103,8 +120,17 @@ export const verbTable = {
   // under one action.
   fanout: ({ action, positional, location, out, by }) => {
     const traces = Array.isArray(positional) ? positional : [];
-    if (!action) {
+    if (typeof action !== 'string' || action.length === 0) {
       refuse('bad_usage', 'pipestruct fanout --action <id> <trace.json>... [--location <body.json>] [--out <record.json>]');
+    }
+    if (by !== undefined && by !== null && (typeof by !== 'string' || by.length === 0)) {
+      refuse('bad_usage', 'pipestruct fanout --by <producer>');
+    }
+    if (location !== undefined && location !== null && (typeof location !== 'string' || location.length === 0)) {
+      refuse('bad_usage', 'pipestruct fanout --location <body.json>');
+    }
+    if (out !== undefined && out !== null && (typeof out !== 'string' || out.length === 0)) {
+      refuse('bad_usage', 'pipestruct fanout --out <record.json>');
     }
     const bodyLocation = location ?? `fanout-${String(action).replace(/[^A-Za-z0-9._-]+/g, '-')}.json`;
     const result = fanoutFor({ action, traces, by: by ?? 'pipestruct', location: bodyLocation });
@@ -134,11 +160,13 @@ export const verbTable = {
   }),
 
   lint: ({ dir }) => {
+    if (typeof dir !== 'string' || dir.length === 0) refuse('bad_usage', 'pipestruct lint <packs-dir>');
     const result = lintPacks(dir);
     return { ok: result.ok, verb: 'lint', dir, verdicts: result.verdicts, refusals: result.refusals };
   },
 
   packs: async ({ dir }) => {
+    if (typeof dir !== 'string' || dir.length === 0) refuse('bad_usage', 'pipestruct packs <packs-dir>');
     const packs = await loadPacks(dir);
     return {
       ok: true,
@@ -153,6 +181,30 @@ export const verbTable = {
   },
 
   run: async ({ packDir, eventsPath, tier = 'staging', budget = 100, rendering = 'virtual', ledger = null, traveler: travelerPath = null, tracePath = null }) => {
+    if (typeof packDir !== 'string' || packDir.length === 0) {
+      refuse('bad_usage', 'pipestruct run --pack <dir> --events <file>');
+    }
+    if (typeof eventsPath !== 'string' || eventsPath.length === 0) {
+      refuse('bad_usage', 'pipestruct run --pack <dir> --events <file>');
+    }
+    if (typeof tier !== 'string' || tier.length === 0) {
+      refuse('bad_usage', 'pipestruct run --tier <tier>');
+    }
+    if (typeof rendering !== 'string' || rendering.length === 0) {
+      refuse('bad_usage', 'pipestruct run --rendering <name>');
+    }
+    if (typeof budget !== 'number' || !Number.isInteger(budget) || budget < 0) {
+      refuse('bad_usage', 'pipestruct run --budget <calls>');
+    }
+    if (ledger !== null && (typeof ledger !== 'string' || ledger.length === 0)) {
+      refuse('bad_usage', 'pipestruct run --ledger <file>');
+    }
+    if (travelerPath !== null && (typeof travelerPath !== 'string' || travelerPath.length === 0)) {
+      refuse('bad_usage', 'pipestruct run --traveler <file>');
+    }
+    if (tracePath !== null && (typeof tracePath !== 'string' || tracePath.length === 0)) {
+      refuse('bad_usage', 'pipestruct run --trace <file>');
+    }
     const manifestPath = join(packDir, 'pack.json');
     if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
     // A pack may be decided elsewhere (`spec/worker.md`). The manifest still
@@ -216,6 +268,9 @@ export const verbTable = {
   },
 
   replay: async ({ tracePath, packDir }) => {
+    if (typeof tracePath !== 'string' || tracePath.length === 0 || typeof packDir !== 'string' || packDir.length === 0) {
+      refuse('bad_usage', 'pipestruct replay --trace <file> --pack <dir>');
+    }
     const trace = fromJSON(readJsonFile(tracePath, 'trace_missing').value);
     // A pack decided elsewhere replays the same way it runs: the child answers
     // the recorded events and this engine settles them, so the determinism
@@ -262,17 +317,20 @@ export const verbTable = {
   },
 
   audit: ({ tracePath }) => {
+    if (typeof tracePath !== 'string' || tracePath.length === 0) refuse('bad_usage', 'pipestruct audit --trace <file>');
     const trace = readJsonFile(tracePath, 'trace_missing').value;
     const result = audit(trace);
     return { ...result, verb: 'audit', tracePath };
   },
 
   core: ({ dir = '.' }) => {
+    if (typeof dir !== 'string' || dir.length === 0) refuse('bad_usage', 'pipestruct core [<root>]');
     const report = lintCore(dir);
     return { ok: report.ok, verb: 'core', dir, findings: report.findings };
   },
 
   layers: ({ dir = '.' }) => {
+    if (typeof dir !== 'string' || dir.length === 0) refuse('bad_usage', 'pipestruct layers [<root>]');
     const report = lintLayers(dir);
     return { ok: report.ok, verb: 'layers', dir, layers: report.layers, findings: report.findings };
   },
@@ -280,6 +338,9 @@ export const verbTable = {
   // The publish gate, run by the repo on itself. A project adds its own steps;
   // this one ships the two gates that need nothing but the tree.
   stage: ({ positional = [] } = {}) => {
+    if (!Array.isArray(positional) || positional.length < 2 || typeof positional[0] !== 'string' || typeof positional[1] !== 'string') {
+      refuse('bad_usage', 'pipestruct stage <lifecycle> <phase>');
+    }
     const [lifecycle, phase] = positional;
     const root = process.cwd();
     const stage = createStage({ lifecycle, phase, require: ['layers', 'packs', 'schema'] });

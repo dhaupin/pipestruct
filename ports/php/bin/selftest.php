@@ -11,6 +11,7 @@ use Pipestruct\Examples\ReceiptLog;
 use Pipestruct\Examples\Throttle;
 use Pipestruct\Ledger;
 use Pipestruct\Refusal;
+use Pipestruct\Table;
 
 $checks = 0;
 $failures = array();
@@ -273,6 +274,19 @@ try {
 $next = $gate->before('visitor-2', 'GET /tickets?event=42');
 check('a failed attempt frees the key for the next request', $next['action'] === 'forward', $next['action']);
 cleanup($path);
+
+// 12. A table decides an event, and a table that is not an object is refused.
+$table = Table::packFromTable(array(
+    'id' => 'table-demo',
+    'rules' => array(),
+    'fallback' => array('verdict' => 'HELD', 'action' => 'forward', 'reason' => 'no rule'),
+));
+expectRefusal('a table decision with no event is bad_event', 'bad_event', function () use ($table) {
+    $table['decide'](array());
+});
+expectRefusal('a table spec that is not an array is bad_manifest', 'bad_manifest', function () {
+    Table::packFromTable(null);
+});
 
 if (count($failures) > 0) {
     echo "SELFTEST: FAIL\n";
