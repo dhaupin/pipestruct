@@ -10,7 +10,7 @@ version: 1.0.0
 
 pipestruct is the engine an extension calls when it needs something dangerous done: the frame holds the credential and the socket, the extension holds an intent. v1.0.0 is the release that says what will not move, and then makes the first five minutes usable.
 
-This post describes 1.0.0, which is staged in the tree and not yet on the registry. It goes live with the `v1.0.0` tag.
+This post describes 1.0.0, which is on the registry as `latest`. The `v1.0.0` tag published it through the OIDC trusted publisher and cut the GitHub release.
 
 ## The stable surface
 

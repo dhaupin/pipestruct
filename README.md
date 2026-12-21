@@ -124,7 +124,7 @@ A JSON surface needs the ordinary import attribute: `import schema from 'pipestr
 
 ## Status
 
-The tree is **1.0.0** and `CHANGELOG.md` is dated 2026-12-21. The registry's `latest` is **0.9.0** until the `v1.0.0` tag is cut; that tag is the first OIDC trusted-publisher release. `npm install pipestruct` therefore installs 0.9.0 today, and the two share the same contract and the same packs.
+The tree is **1.0.0** and `CHANGELOG.md` is dated 2026-12-21. The registry's `latest` is **1.0.0**, published from the `v1.0.0` tag through the OIDC trusted publisher, with the same tarball attached to the GitHub release. `npm install pipestruct` installs 1.0.0; 0.9.0 remains available and shares the same contract and the same packs.
 
 It is a runnable engine, not a general-purpose HTTP client. Nothing in this repository dials a network on its own, and the `http` and `forge` renderings are shapes that need an injected transport rather than a shipped client. What is real: the contract, the levers, the trace and its audit, the registry, the tenants, the response cache, the in-flight cap, the linter, the layer gate, the nine stages, the worker wire and the records. The five properties are enforced by `test/properties.test.mjs` and pass.
 

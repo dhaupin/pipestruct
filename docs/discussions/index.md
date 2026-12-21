@@ -22,5 +22,5 @@ The reason to keep them here rather than only in a forum: a release post is a cl
 
 | post | version | live |
 | --- | --- | --- |
-| [Announcing pipestruct v1.0.0](/pipestruct/discussions/announcing-v1.0.0/) | 1.0.0 | staged - not on npm yet |
+| [Announcing pipestruct v1.0.0](/pipestruct/discussions/announcing-v1.0.0/) | 1.0.0 | 2026-12-21 on npm |
 | [Announcing pipestruct v0.9.0](/pipestruct/discussions/announcing-v0.9.0/) | 0.9.0 | 2026-12-21 on npm |
