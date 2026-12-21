@@ -79,3 +79,32 @@ test('a table matches on primitives only, so a nested predicate refuses', () => 
   const nested = packFromTable({ id: 'x', fallback: FALLBACK, rules: [{ when: { payload: { v: 1 } }, then: { verdict: 'HELD', action: 'forward', reason: 'r' } }] });
   assert.throws(() => nested.decide({ event: { id: 'e1', payload: { v: 1 } } }), code('bad_manifest'));
 });
+
+// A rule that refuses carries a code, and the loader checked it with `typeof`
+// alone. An empty string is a string, so it passed, and then `decide` asked
+// `if (rule.refuse)` - which is false for `''` - fell through to `rule.then`,
+// which the same rule was not allowed to have, and threw
+// `TypeError: Cannot read properties of undefined (reading 'verdict')` out of a
+// manifest that had already been accepted. A table is data a caller writes, so
+// every way it can be wrong is a refusal at load, not a crash at decide.
+test('a rule whose refuse is not a code is refused when the table is built', () => {
+  for (const refuse of ['', null, 7, {}, []]) {
+    assert.throws(
+      () => packFromTable({ id: 'table-bad', fallback: FALLBACK, rules: [{ when: { id: 'leak' }, refuse }] }),
+      code('bad_manifest'),
+      `refuse ${JSON.stringify(refuse)} must not build`,
+    );
+  }
+});
+
+test('a rule that carries a code still refuses at decide, with its reason', () => {
+  const pack = packFromTable({
+    id: 'table-refuses',
+    fallback: FALLBACK,
+    rules: [{ when: { id: 'leak' }, refuse: 'secret_in_payload', reason: 'the payload carries a token' }],
+  });
+  assert.throws(
+    () => pack.decide({ event: { id: 'leak', class: 'serial' } }),
+    (error) => error instanceof PipeRefusal && error.code === 'secret_in_payload' && /leak: the payload carries a token/.test(error.detail),
+  );
+});

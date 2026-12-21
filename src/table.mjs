@@ -53,7 +53,10 @@ export function packFromTable({ id, title = null, properties = [], rules, fallba
     if (hasThen === hasRefuse) {
       refuse('bad_manifest', `${id}: rule ${index} must carry exactly one of then or refuse`);
     }
-    if (hasRefuse && typeof rule.refuse !== 'string') {
+    // A code is a name, and `typeof` alone accepts the empty string, which
+    // `decide` then reads as "no refusal" - the one shape a validated table
+    // could still crash on.
+    if (hasRefuse && (typeof rule.refuse !== 'string' || rule.refuse.length === 0)) {
       refuse('bad_manifest', `${id}: rule ${index} refuse must be a code`);
     }
     if (hasThen) assertAnswer(`${id}: rule ${index} then`, rule.then);
@@ -67,7 +70,9 @@ export function packFromTable({ id, title = null, properties = [], rules, fallba
     decide({ event }) {
       for (const rule of rules) {
         if (!matches(rule.when, event)) continue;
-        if (rule.refuse) refuse(rule.refuse, `${event.id}: ${rule.reason ?? 'refused by a table rule'}`);
+        // Presence, not truthiness: the loader refuses an empty code, so this
+        // branch is about whether the rule refuses at all.
+        if (rule.refuse !== undefined) refuse(rule.refuse, `${event.id}: ${rule.reason ?? 'refused by a table rule'}`);
         return decision({
           verdict: rule.then.verdict,
           action: rule.then.action,

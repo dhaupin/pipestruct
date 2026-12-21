@@ -23,6 +23,10 @@
  *   - every heading has a link reference and every reference a heading
  *   - the newest released section is the package version
  *   - package.json ships the file (`files` carries CHANGELOG.md)
+ *   - `[Unreleased]` is empty, because an entry is a file in `changelog.d/`
+ *     (`scripts/changelog-fragments.cjs` has why: a shared append point makes
+ *     every second PR CONFLICTING, and a merge driver cannot fix a server-side
+ *     merge), and every fragment there is a type and a bullet
  *
  * Exit 1 on any violation, evidence inline.
  */
@@ -34,7 +38,9 @@ const path = require('path');
 const rootArg = process.argv.indexOf('--root');
 const ROOT = rootArg !== -1 ? path.resolve(process.argv[rootArg + 1]) : path.resolve(__dirname, '..');
 
-const TYPES = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed', 'Security', 'Notes'];
+const fragments = require('./changelog-fragments.cjs');
+
+const TYPES = fragments.TYPES;
 const problems = [];
 const file = path.join(ROOT, 'CHANGELOG.md');
 
@@ -106,6 +112,17 @@ for (const v of versions) {
     }
 }
 
+// `[Unreleased]` is now a placeholder, not a place to write. The entries live in
+// `changelog.d/`, one file per change, so two branches never touch one file, and
+// `version:set` folds them into the section it dates.
+const unreleased = versions.find((v) => v.id === 'Unreleased');
+if (unreleased && unreleased.types.length) {
+    problems.push(`line ${unreleased.line}: [Unreleased] carries "### ${unreleased.types[0]}" - an entry is a file in changelog.d/, folded in by version:set`);
+}
+
+const open = fragments.read(ROOT);
+problems.push(...open.problems);
+
 const semver = (s) => {
     const m = s.match(/^(\d+)\.(\d+)\.(\d+)$/);
     return m ? m.slice(1).map(Number) : null;
@@ -155,4 +172,6 @@ if (problems.length) {
     for (const p of problems) console.error('  ' + p);
     process.exit(1);
 }
-console.log(`CHANGELOG: PASS (${versions.length} sections, ${versions.length - 1} released, npm ships the file)`);
+console.log(
+    `CHANGELOG: PASS (${versions.length} sections, ${versions.length - 1} released, ${open.fragments.length} fragment${open.fragments.length === 1 ? '' : 's'} open, npm ships the file)`,
+);

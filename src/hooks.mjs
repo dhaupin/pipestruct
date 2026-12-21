@@ -46,7 +46,7 @@ export function assertHook(value) {
 // is not a slower hook, it is a hook whose work happens after the run that
 // called it. The promise is disowned so its rejection cannot surface as an
 // unhandled one and take the process down; the refusal names the real mistake.
-function callHook(fn, label, context) {
+export function callHook(fn, label, context) {
   let result;
   try {
     result = fn(context);

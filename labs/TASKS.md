@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-17 (harness built and green: four packs, five properties, doctor PASS)
+Last updated: 2026-12-21 (promoted to main: 519 tests, version 0.9.0 in 32 places, doctor PASS, three changelog fragments open)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -349,6 +349,23 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] A payload JSON cannot carry (a cycle, a `BigInt`) crashed `planWrites` on a named write and reached the transport on a coalescible one. Every payload is serialized at plan time now and refused by name.
 - [x] The wire matched answers by position, so a child answering twice per event had its surplus ignored and shifted every later answer. A surplus is `worker_protocol` now. The Python child also crashed with an `AttributeError` on a `null` line; it refuses with `worker_protocol`.
 - [x] The Python port's hook runner called an async hook a "returned value" and left the coroutine open (a `RuntimeWarning` at collection). `_call_hook` closes it and names the coroutine; both runners share it.
+- [x] A table rule with `refuse: ''` passed the loader (`typeof` accepts it) and crashed the first matching event with a `TypeError`, because `decide` read the empty code as "no refusal". A code is non-empty now, refused at load.
+- [x] The mash kept a third copy of the hook loop, written before the promise rule: an `async` member hook was refused as "returned a value" and its rejection became an unhandled one. All three runners share `callHook` now.
+- [x] The worker wire and the `virtual` rendering still called `JSON.stringify` bare, so a cycle or a `BigInt` threw a `TypeError` from `runWorker` before the child existed and from a replay's byte count. One `payloadJson` helper refuses `bad_event` at all three doors now.
+- [x] `normalize` took the event key as it came, so `key: ""` was a merge group (`??` is not `or`) and two unrelated writes folded into one; the port's `or` read the same key as absent, so the two engines planned differently. A key is a non-empty string or nothing, refused at the door.
+- [x] The port's virtual rendering called `json.dumps` bare (a cycle was a `ValueError`) and counted the escaped form of non-ASCII, so one payload recorded 18 bytes there and 13 here - and 13 was code units. Both count UTF-8 bytes of unescaped JSON now, and the port refuses with `bad_event`.
+- [x] `fromJSON` checked the trace marker and not the shape, so `{"schema":"trace: 1"}` reached `audit` as a `TypeError` and the CLI exited 70 - an engine bug for the caller's file. `entries` is a list of objects, refused as `trace_missing`, for audit, replay and receipt.
+- [x] The pack surface allowed any file named `contract.mjs` outside the pack, because the allowlist was basenames. It compares the engine's resolved paths now, so a neighbour's `contract.mjs` is not the vocabulary.
+- [x] The pack surface mask read quotes and comments and not regex literals, so `const q = /['"]/;` blanked the rest of the file and hid every `fetch(` after it; a template's `${}` was blanked as text too. Both are read as code now.
+- [x] A tenant table: one credential and one line per installation, installation tokens minted once per burst and refreshed before they expire, a handle that can go in a receipt because the token cannot, and a connector that refuses a token it cannot send as a header.
+- [ ] Open: per-token in-flight concurrency cap and jitter beside the bucket, because secondary limits are about concurrency as much as rate.
+- [ ] Open: a keyed response cache with conditional revalidation, and single-flight coalescing so two identical in-flight requests are one call.
+- [ ] Open: the docs say the pack scan is a review gate and the worker wire is the boundary, and `worker: 1` is the default for a third-party pack.
+- [ ] Open: the scope statement, throttler plus cache plus receipt are load bearing and the CI runner is last.
+- [x] The docs say the pack scan is a review gate and the worker wire is the boundary, and `worker: 1` is the default for a pack from outside this repository.
+- [x] The scope order is written down in `labs/why.md`, `docs/reference/what-it-is.md` and the settled calls in `AGENTS.md`: throttler, cache and receipt first, the CI runner last.
+- [x] A changelog entry is a file in `changelog.d/`, so two PRs cannot conflict in `CHANGELOG.md`; `version:set` folds the fragments into the section it dates and moves the compare link. The probe result is recorded in `.gitattributes`: a merge driver does not cover the server-side merge.
+- [ ] Note for this file: it is bookkeeping, edited in the PR that changes a task's state or in the session's bookkeeping PR, not in every fix PR, because it is the one shared append point left.
 - [ ] Open: fan-out guidance is advice, not code. A tool call whose id names the attempt instead of the action is still the caller's bug.
 - [ ] Open: coreforge answered nothing directly (1.9.0 was a site-rig release); the agent schema adopts its `.agents/agents/*.md` shape without waiting.
 ## Queue watch (autopilot)

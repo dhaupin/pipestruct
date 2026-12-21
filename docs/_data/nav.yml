@@ -40,6 +40,8 @@
     url: /reference/writing-a-pack
   - title: The extension layers
     url: /reference/extension-layers
+  - title: Tenants
+    url: /reference/tenants
   - title: The registry
     url: /reference/registry
   - title: Stages

@@ -13,7 +13,7 @@ Two modules, by relative path or by package subpath:
 | `pipestruct/contract` | the verdict and action vocabulary, `decision`, `receipt` |
 | `pipestruct/refusals` | the refusal vocabulary, `refuse` |
 
-A pack in this repository may also reach them by path (`../../../src/contract.mjs`), because a pack that ships with the frame is not installed from a registry.
+A pack in this repository may also reach them by path (`../../../src/contract.mjs`), because a pack that ships with the frame is not installed from a registry. The path is resolved and compared to the engine's own two files (`src/surface.mjs`, the `VOCABULARY` set), so "by path" means those files and not any file with the name: the rule used to match the basename, and a pack shipped beside another pack could import its neighbour's `contract.mjs` - a module that decides - with the scan reporting a clean tree.
 
 Nothing else. Specifically refused:
 
@@ -42,6 +42,8 @@ The scan is static. It reads the file, follows relative imports inside the pack 
 
 A local helper is followed, so an import one file away is still found. Comments and string bodies are masked before the scan, so a pack that mentions `fetch` in a sentence is not a pack that calls it.
 
+A regular expression is masked as one token and a template's `${}` is read as code again inside the literal. Neither was true before: `/['"]/` opened a string that never closed and blanked the rest of the file, so one line at the top of a pack hid every `fetch(` after it, and a call inside `${}` was inside the literal as far as the mask was concerned. A `/` is a regex only where a value may start, so the character before it decides - after an identifier, a `)` or a `]` it is a division.
+
 A static scan reads what a file says and not what it computes. Three things it therefore does not catch:
 
 - a property reached through a value it cannot resolve, such as `(0, eval)('...')` or a global found by walking `Object.getPrototypeOf`,
@@ -49,6 +51,8 @@ A static scan reads what a file says and not what it computes. Three things it t
 - anything a native addon or a prototype mutation does after the module is loaded.
 
 For those, the answer is not a better regex. It is the worker boundary: a pack you do not trust runs out of process behind `worker: 1`, where it holds no state, no budget, no trace and no rendering, because none of them are in its process. `spec/worker.md` is that wire.
+
+So the rule has two halves, and the second is the one that holds. **The scan is a review gate:** it refuses the honest mistake and the lazy privilege grab, and it is not a boundary, because a static scan can never be complete. **The worker wire is the boundary:** a pack from outside this repository runs out of process by default, and the scan still runs, because a refusal before the process exists is cheaper than one after it. A repository pack runs in process with the scan, because the repository is the review.
 
 ## Where it is enforced
 

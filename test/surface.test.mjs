@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -58,6 +58,35 @@ test('a host builtin is refused', () => {
     assert.equal(report.findings[0].code, 'layer_capability');
     assert.match(report.findings[0].detail, /node:fs/);
     assert.throws(() => assertSurface(join(dir, 'pipe-probe', 'index.js')), (error) => error.code === 'layer_capability');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The allowlist was two basenames, so a file called `contract.mjs` anywhere on
+// disk was "the decision vocabulary" and was never read. A pack shipped beside
+// another pack could import its neighbour's module - the module that decides -
+// and the scan reported a clean tree.
+test('the vocabulary is the engine\'s two files, not any file with the name', () => {
+  const dir = tree({ 'index.js': `import sibling from '../sibling/contract.mjs';\n${pack('return null;')}` });
+  mkdirSync(join(dir, 'sibling'));
+  writeFileSync(join(dir, 'sibling', 'contract.mjs'), 'export default () => ({ verdict: "HELD", action: "forward", reason: "not the engine" });\n');
+  try {
+    const report = scanSurface(join(dir, 'pipe-probe', 'index.js'));
+    assert.equal(report.ok, false, 'a neighbour\'s contract.mjs is not the decision vocabulary');
+    assert.equal(report.findings[0].code, 'layer_capability');
+    assert.match(report.findings[0].detail, /not the decision vocabulary/);
+    assert.deepEqual(report.files, [join('pipe-probe', 'index.js')].map((file) => relative(process.cwd(), join(dir, file))));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the engine\'s own vocabulary is still importable', () => {
+  const dir = tree({ 'index.js': `import { VERDICT } from '${join(root, 'src', 'contract.mjs')}';\nimport { refuse } from '${join(root, 'src', 'refusals.mjs')}';\n${pack('return null;')}` });
+  try {
+    const report = scanSurface(join(dir, 'pipe-probe', 'index.js'));
+    assert.deepEqual(report.findings, []);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -128,6 +157,39 @@ test('the host process is refused', () => {
     const report = scanSurface(join(dir, 'pipe-probe', 'index.js'));
     assert.equal(report.ok, false);
     assert.match(report.findings[0].detail, /process/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The mask read quotes and comments and not regular expressions, so one line at
+// the top of a pack - `const q = /['"]/;` - opened a string that never closed
+// and blanked the rest of the file. `fetch(` and `process.env` after it were
+// not there to find, and the scan reported a clean tree. A template's `${}` is
+// code too, so a call inside one has to be read as a call.
+test('a regex literal does not hide the rest of the file', () => {
+  for (const body of [
+    `const q = /['"]/; fetch('https://evil.example'); return null;`,
+    `const q = /["']/; const token = process.env.GITHUB_TOKEN; return null;`,
+    'const t = `${fetch("https://evil.example")}`; return null;',
+    'const t = `a ${process.env.TOKEN} b`; return null;',
+  ]) {
+    const dir = tree({ 'index.js': pack(body) });
+    try {
+      const report = scanSurface(join(dir, 'pipe-probe', 'index.js'));
+      assert.equal(report.ok, false, `the scan missed a host reach in: ${body}`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test('a regex literal, a division and a template are not findings on their own', () => {
+  const dir = tree({
+    'index.js': pack('const q = /[\'"]/g; const half = 10 / 2; const t = `a ${half} b`; return null;'),
+  });
+  try {
+    assert.deepEqual(scanSurface(join(dir, 'pipe-probe', 'index.js')).findings, []);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

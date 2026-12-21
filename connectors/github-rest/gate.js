@@ -2,7 +2,7 @@ import { githubRest } from '../../classifiers/github-rest.mjs';
 import { backoffFromHeaders } from '../../src/classify.mjs';
 import { SUBJECT } from '../../src/budget.mjs';
 import { OP_CLASS } from '../../src/contract.mjs';
-import { refuse } from '../../src/refusals.mjs';
+import { payloadJson, refuse } from '../../src/refusals.mjs';
 import { coalesce, deferEvent, pace, squash } from '../../src/levers.mjs';
 
 // The two halves of the gate. `planWrites` decides which logical operations
@@ -144,13 +144,7 @@ export function planWrites(operations, { intervalMs = 1000, classifier = githubR
 // payload JSON cannot carry - a cycle, a BigInt - is refused here, naming the
 // operation, rather than throwing out of `JSON.stringify` with no operation
 // attached to the error.
-function serialize(payload, id) {
-  try {
-    return JSON.stringify(payload ?? null);
-  } catch {
-    return refuse('bad_event', `${id} carries a payload that cannot be serialized, so the gate can neither send it nor tell it from another write`);
-  }
-}
+const serialize = (payload, id) => payloadJson(payload, { id, where: 'the gate' });
 
 function samePayload(a, b) {
   return a.payloadJson === b.payloadJson;

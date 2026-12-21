@@ -91,3 +91,30 @@ test('an unknown rendering is a refusal', () => {
     (error) => error instanceof PipeRefusal && error.code === 'unknown_rendering',
   );
 });
+
+// A rendering is a door the payload crosses, and `virtual` counts the bytes it
+// would have carried with `JSON.stringify`. A cycle or a `BigInt` threw a
+// TypeError out of that count - a stack trace where the frame promises a code,
+// on a public function, after #40 had already made the same payload a refusal
+// at the plan. One helper, one answer, at every door.
+test('a rendering refuses a payload JSON cannot carry, naming the event', async () => {
+  const { createRenderings } = await import('../src/renderings.mjs');
+  const circular = { id: 'loop', payload: {} };
+  circular.payload.self = circular.payload;
+
+  for (const [event, why] of [[circular, /cannot be serialized/], [{ id: 'big', payload: { n: 1n } }, /cannot be serialized/]]) {
+    assert.throws(
+      () => createRenderings().virtual.send(event),
+      (error) => error instanceof PipeRefusal && error.code === 'bad_event' && why.test(error.detail) && error.detail.startsWith(event.id),
+    );
+  }
+});
+
+test('a rendering still counts the bytes of a payload JSON can carry', async () => {
+  const { createRenderings } = await import('../src/renderings.mjs');
+  assert.equal(createRenderings().virtual.send({ id: 'ok', payload: { a: 1 } }).bytes, 7);
+  assert.equal(createRenderings().virtual.send({ id: 'none' }).bytes, 0);
+  // UTF-8 bytes, not UTF-16 code units: the port counted the escaped form of
+  // this same payload as 18, so one event list recorded two sizes.
+  assert.equal(createRenderings().virtual.send({ id: 'accent', payload: { title: 'é' } }).bytes, 14);
+});

@@ -58,6 +58,26 @@ const refusals = [
     code: 'pipestruct_trace_missing',
   },
   {
+    what: 'an audit of a trace that carries the marker and no entries',
+    args: ['audit', '--trace', file('shape-audit.json', '{"schema":"trace: 1"}')],
+    code: 'pipestruct_trace_missing',
+  },
+  {
+    what: 'an audit of a trace whose entries are not objects',
+    args: ['audit', '--trace', file('shape-entry.json', '{"schema":"trace: 1","entries":[null]}')],
+    code: 'pipestruct_trace_missing',
+  },
+  {
+    what: 'a receipt of a trace that carries the marker and no entries',
+    args: ['receipt', file('shape-receipt.json', '{"schema":"trace: 1"}')],
+    code: 'pipestruct_trace_missing',
+  },
+  {
+    what: 'a replay of a trace that carries the marker and no entries',
+    args: ['replay', '--trace', file('shape-replay.json', '{"schema":"trace: 1"}'), '--pack', pack],
+    code: 'pipestruct_trace_missing',
+  },
+  {
     what: 'a packs directory that is not there',
     args: ['packs', join(scratch, 'absent-dir')],
     code: 'pipestruct_bad_manifest',
