@@ -52,6 +52,8 @@ A static scan reads what a file says and not what it computes. Three things it t
 
 For those, the answer is not a better regex. It is the worker boundary: a pack you do not trust runs out of process behind `worker: 1`, where it holds no state, no budget, no trace and no rendering, because none of them are in its process. `spec/worker.md` is that wire.
 
+So the rule has two halves, and the second is the one that holds. **The scan is a review gate:** it refuses the honest mistake and the lazy privilege grab, and it is not a boundary, because a static scan can never be complete. **The worker wire is the boundary:** a pack from outside this repository runs out of process by default, and the scan still runs, because a refusal before the process exists is cheaper than one after it. A repository pack runs in process with the scan, because the repository is the review.
+
 ## Where it is enforced
 
 | place | what it does |

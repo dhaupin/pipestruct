@@ -82,6 +82,24 @@ Each rung needs less context than the one below it, and that is the test of whet
 
 Rung three is the honest unknown. Everything below it works because we control both ends. Everything above it works only if the layer model is as legible to a stranger as it is to us, which is why the contribution is three files and a README that states the rule before it describes the module.
 
+## What is in scope, and in what order
+
+The thing has been called four products in one sentence: a CI runner, a gateway, a proxy and a throttler. That is a description of the shape, not the plan. The plan is the order in which each one earns its place, and the order is set by the problem that started this page.
+
+1. **The throttler, the cache and the receipt.** These three are the answer to "a user's account was damaged in an afternoon". A budget per subject and per tenant, a pace that is a bucket and not a sleep, conditional requests so a 304 costs nothing, and a receipt for every decision so the claim "we were under the limit" is a record and not a hope. All three exist. This is the load bearing part and it is the part that stays first.
+2. **The gateway and the proxy.** The shape is already here: the connector owns the destination, the token travels with the request, and the request may not name a host. What is missing is a real transport and an upstream table that binds an instance to a repository, so "route this to repo A and never to repo B" becomes expressible.
+3. **The CI runner.** A `before` that can stop a pipeline and an `after` that cannot rewrite it is a real thing this engine does, and it is last on purpose. It is the product that creates the most traffic, needs the most privilege and touches the most surface per unit of value, so it is the one that should arrive once the first two have been running under load. Building it first would put the widest surface in front of the least proven core.
+
+The order is not a rejection of the fourth. It is the recognition that a thing that claims four products at once gets judged on the weakest one, and the weakest one is always the newest.
+
+## Where the boundary is
+
+Two sentences that decide how much the rest of this page is worth.
+
+**The pack scan is a review gate.** It reads a file as text and refuses the honest mistake: an import of `node:fs`, a `fetch` where a rendering belongs, a specifier assembled at runtime. It is not a sandbox and it cannot be one, because a static scan can never be complete. Two holes in it were found and closed in one session (#53, #54), and the fact that they were found by trying rather than by reading is the point.
+
+**The worker wire is the boundary.** A pack you did not write runs out of process behind `worker: 1`, where it holds no budget, no trace, no rendering and no state, because none of them are in its process. That is a process boundary and not a rule, and it is the only claim in this repository that survives a determined author. So: a pack from outside the family runs as a worker, by default, and the scan runs as well because a refusal before the process exists is cheaper than a refusal after it.
+
 ## What this page is not
 
 It is not a positioning statement, because a positioning statement would claim to know who the customer is. It is a record of what hurt, what we built, what it covers and what it does not. When the answer to "what is this" becomes clear, this page is the raw material for it, and the coverage matrix is the part that will still be true.

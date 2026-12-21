@@ -71,8 +71,16 @@ Honest gaps, both already named in the coverage matrix:
 
 Not a gateway you configure with a file. The rules are code, in a layer, with a test, because a rule that lives in a config file is a rule nobody tested.
 
-Not a sandbox. The layer model is an import allowlist checked before the module runs, and it stops accidents and lazy privilege grabs, not a determined attacker with a zero day in Node.
+Not a sandbox. The layer model is an import allowlist checked before the module runs, and it stops accidents and lazy privilege grabs, not a determined attacker with a zero day in Node. Read it as a review gate, not a boundary: a pack you did not write runs out of process behind `worker: 1`, where the boundary is a process rather than a rule, and the scan runs as well because a refusal before the process exists is cheaper than one after it.
 
 Not a service mesh. It knows about pipes and events, not about services, sidecars or certificates.
 
 Not finished. The proxy has no transport in this repository yet, and rung three of the adopter ladder in [why](https://pipestruct.creadev.org/why) is unproven.
+
+## What is in scope, in order
+
+The shape is a CI runner, a gateway, a proxy and a throttler at once, and the order they earn is the order the problem asks for:
+
+1. **The throttler, the cache and the receipt.** A budget per subject and per tenant, a pace that is a bucket and not a sleep, conditional requests so a 304 costs nothing, and a receipt for every decision. This is the load bearing part, it exists today, and it stays first.
+2. **The gateway and the proxy.** The destination rule is already enforced (a request may not name a host). A real transport and an upstream table that binds an instance to one repository are the missing pieces.
+3. **The CI runner.** A `before` that can stop a pipeline and an `after` that cannot rewrite it is real, and it is last on purpose: it creates the most traffic, needs the most privilege and touches the most surface per unit of value, so it should arrive once the first two have run under load.
