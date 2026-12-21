@@ -1,5 +1,7 @@
 # pipestruct 0.9.0
 
+**Landing:** [pipestruct.creadev.org](https://pipestruct.creadev.org) | **Docs:** [docs.creadev.org/pipestruct](https://docs.creadev.org/pipestruct) | **npm:** [npmjs.com/package/pipestruct](https://www.npmjs.com/package/pipestruct) | **Creadev:** [creadev.org](https://creadev.org)
+
 An engine for extensions that need to do dangerous things safely.
 
 The pattern is the one a phone uses to hand an app a privileged call without handing it root: the app asks, the broker holds the privilege, checks the grant, does the dangerous part, and tells the app what happened. Here the frame holds the credential and the socket, the registry says which extension may ask for what, and every answer is a receipt you can read later.
@@ -11,6 +13,15 @@ Build on it at any size. A gate that refuses a bad payload. A firewall with an e
 Extensions do not get privilege. They get **access to a level** of the frame: routing, egress, scheduling, state, a port. Each level is a layer, each layer has a fixed capability, and the registry decides who holds which level over which object. That is what makes it safe to accept an extension from someone you have never met.
 
 The frame is extensible at four named hook points and the policy at five layers, and neither can rewrite the record. What each part is, and the limit of each, is in [what it is](./docs/reference/what-it-is.md). Why it exists, and what it does not cover yet, is in [labs/why.md](./labs/why.md).
+
+## Get it
+
+```bash
+npm install pipestruct
+npx pipestruct@0.9.0 --help
+```
+
+`pipestruct` is on npm. The landing says what it is and who it is for; the docs carry the guides, the normative contract and the reference pages. Both are linked at the top of this file.
 
 ## What this shipping skeleton provides
 
@@ -77,7 +88,7 @@ node examples/dotthis-consumer/run.mjs /path/to/project
 
 0.9.0 is on npm, published 2026-12-21. It is a runnable engine, not a general-purpose HTTP client: nothing in this repository dials a network on its own, and the `http` and `forge` renderings are shapes that need an injected transport rather than a shipped client. What is real: the contract, the levers, the trace and its audit, the registry, the tenants, the response cache, the in-flight cap, the linter, the layer gate, the nine stages, the worker wire and the records. The five properties are enforced by `test/properties.test.mjs` and pass.
 
-The release ladder is in `DEPLOY.md`; the 0.9.x cuts are manual `npm publish` releases, and 1.0.0 flips trusted publishing. The normative contract is `docs/reference/pipe-contract.md`. The design record is `labs/prd-pipestruct.md`, and the landing queue is `labs/TASKS.md`.
+The release ladder is in `DEPLOY.md`; the 0.9.x cuts are manual `npm publish` releases, and 1.0.0 uses the trusted publisher now configured for this repository. The normative contract is `docs/reference/pipe-contract.md`. The design record is `labs/prd-pipestruct.md`, and the landing queue is `labs/TASKS.md`.
 
 ## Related
 
