@@ -5,13 +5,17 @@ import { OP_CLASS } from '../src/contract.mjs';
 import {
   coalesce,
   createBudget,
+  createInFlight,
   deferEvent,
   expire,
+  jitter,
   orderPerKey,
   pace,
   squash,
 } from '../src/levers.mjs';
-import { PipeRefusal } from '../src/refusals.mjs';
+import { PipeRefusal, isRefusal } from '../src/refusals.mjs';
+
+const code = (expected) => (error) => isRefusal(error) && error.code === expected;
 
 const coalescible = (id, key, seq = 0, payload = {}) => ({
   id,
@@ -97,4 +101,52 @@ test('an event that ages out is named, not deleted', () => {
 test('per key ordering catches a late arrival', () => {
   assert.equal(orderPerKey([coalescible('e1', 'k', 1), coalescible('e2', 'k', 2)]).ok, true);
   assert.equal(orderPerKey([coalescible('e1', 'k', 2), coalescible('e2', 'k', 1)]).ok, false);
+});
+
+// A rate limit counts calls per window; a secondary limit also counts calls open
+// at once, and a bucket cannot see the difference. The cap is per subject, so one
+// credential at its ceiling does not defer another credential's traffic.
+test('an in-flight cap holds one row per subject and refuses to overfill it', () => {
+  const gate = createInFlight({ limit: 2 });
+  const alpha = { kind: 'token', value: 'ghp-alpha' };
+  const beta = { kind: 'token', value: 'ghp-beta' };
+
+  assert.equal(gate.acquire(alpha), true);
+  assert.equal(gate.acquire(alpha), true);
+  assert.equal(gate.acquire(alpha), false, 'the third call over the cap is refused');
+  assert.equal(gate.inFlightFor(alpha), 2);
+  assert.equal(gate.remaining(alpha), 0);
+  assert.equal(gate.acquire(beta), true, 'another subject has its own row');
+  assert.equal(gate.inFlight, 3);
+
+  assert.equal(gate.release(alpha), true);
+  assert.equal(gate.inFlightFor(alpha), 1);
+  assert.equal(gate.acquire(alpha), true);
+});
+
+test('an in-flight cap needs a positive limit, a positive wait and a subject value', () => {
+  for (const limit of [0, -1, 1.5, '2', null]) {
+    assert.throws(() => createInFlight({ limit }), code('bad_event'), `limit ${JSON.stringify(limit)}`);
+  }
+  assert.throws(() => createInFlight({ limit: 1, waitMs: 0 }), code('bad_event'));
+  const gate = createInFlight({ limit: 1 });
+  assert.throws(() => gate.acquire({ kind: 'token', value: null }), code('bad_event'));
+  assert.throws(() => gate.acquire({ kind: 'nope', value: 'x' }), code('bad_event'));
+  assert.throws(() => gate.release({ kind: 'token', value: 'ghp-alpha' }), code('bad_event'));
+});
+
+// Jitter is derived from the call's own id, not a clock or a random source, so a
+// replay of the same plan produces the same schedule and two calls deferred
+// together retry apart.
+test('jitter spreads by seed, is bounded by the ratio and replays identically', () => {
+  assert.equal(jitter(10), 10, 'no ratio is no spread');
+  assert.equal(jitter(10, { ratio: 0 }), 10);
+  const waits = ['a', 'b', 'c', 'd'].map((seed) => jitter(10, { ratio: 0.5, seed }));
+  for (const wait of waits) assert.ok(wait >= 10 && wait <= 15, `wait ${wait} is inside the band`);
+  assert.ok(new Set(waits).size > 1, 'different seeds do not all land on one value');
+  assert.deepEqual(waits, ['a', 'b', 'c', 'd'].map((seed) => jitter(10, { ratio: 0.5, seed })), 'a replay is identical');
+  for (const ratio of [-0.1, 1.5, Number.NaN]) {
+    assert.throws(() => jitter(10, { ratio }), code('bad_event'), `ratio ${ratio}`);
+  }
+  assert.throws(() => jitter(0), code('bad_event'));
 });

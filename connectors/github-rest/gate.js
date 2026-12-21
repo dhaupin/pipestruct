@@ -3,7 +3,7 @@ import { backoffFromHeaders } from '../../src/classify.mjs';
 import { SUBJECT } from '../../src/budget.mjs';
 import { OP_CLASS } from '../../src/contract.mjs';
 import { payloadJson, refuse } from '../../src/refusals.mjs';
-import { coalesce, deferEvent, pace, squash } from '../../src/levers.mjs';
+import { coalesce, deferEvent, jitter, pace, squash } from '../../src/levers.mjs';
 
 // The two halves of the gate. `planWrites` decides which logical operations
 // become which physical calls; `sendPlan` makes the calls and turns a throttle
@@ -188,17 +188,17 @@ const MAX_WAIT_SECONDS = 60 * 60;
  *
  * @param {{calls: Array<object>}} plan
  * @param {(call: object) => Promise<{status?: number, headers?: object}>|{status?: number, headers?: object}} transport
- * @param {{at?: number, maxAgeMs?: number, backoff?: Function, budgets?: object, subject?: object, subjects?: object|Function}} [options]
+ * @param {{at?: number, maxAgeMs?: number, backoff?: Function, budgets?: object, subject?: object, subjects?: object|Function, inFlight?: object, jitterRatio?: number}} [options]
  * @returns {Promise<{sent: Array<object>, deferred: Array<object>}>}
  */
-export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000, backoff = backoffFromHeaders, budgets = null, subject = null, subjects = null } = {}) {
+export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000, backoff = backoffFromHeaders, budgets = null, subject = null, subjects = null, inFlight = null, jitterRatio = 0 } = {}) {
   if (!plan || !Array.isArray(plan.calls)) refuse('bad_event', 'sendPlan needs a plan with calls');
   if (typeof transport !== 'function') refuse('bad_event', 'sendPlan needs a transport');
   // A budget without a subject is a number with no owner. The classifier names
   // the kind; the caller supplies the credential, because only the caller holds
   // it and a gate that derived a token from a payload would be logging secrets.
-  if (budgets && !subject && !subjects) {
-    refuse('bad_event', 'a budget needs a subject: pass the credential or channel you are spending from');
+  if ((budgets || inFlight) && !subject && !subjects) {
+    refuse('bad_event', 'a budget or an in-flight cap needs a subject: pass the credential or channel you are spending from');
   }
 
   // One plan can spend from more than one row: a provider that publishes to npm,
@@ -226,28 +226,45 @@ export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000, bac
   const sent = [];
   const deferred = [];
   for (const entry of plan.calls) {
-    // A full budget is a deferral, not a drop: the call still happens, in the
-    // next window, and the wait is the window the limit is counted over.
-    if (budgets && !budgets.spend(rowFor(entry), entry.weight ?? 1)) {
-      const wait = Math.max(1, Math.ceil(budgets.windowMs / 1000));
+    const row = budgets || inFlight ? rowFor(entry) : null;
+    // A cap that is full is a deferral, not a drop. The wait is jittered because
+    // every caller that hit the same ceiling would otherwise retry at the same
+    // instant, which is the herd the cap was meant to avoid.
+    if (inFlight && !inFlight.acquire(row)) {
+      const wait = jitter(inFlight.waitSeconds, { ratio: jitterRatio, seed: entry.id });
       deferred.push(deferEvent(
-        { ...entry, retryAfterSeconds: wait, reason: 'budget' },
+        { ...entry, retryAfterSeconds: wait, reason: 'in-flight' },
         { at, maxAgeMs: Math.max(maxAgeMs, wait * 1000) },
       ));
       continue;
     }
-    const response = await transport(entry);
-    const wait = backoff(response ?? {}, Math.floor(at / 1000));
-    if (wait === null) {
-      sent.push(Object.freeze({ ...entry, response: response ?? null }));
-      continue;
+    try {
+      // A full budget is a deferral, not a drop: the call still happens, in the
+      // next window, and the wait is the window the limit is counted over.
+      if (budgets && !budgets.spend(row, entry.weight ?? 1)) {
+        const wait = jitter(Math.max(1, Math.ceil(budgets.windowMs / 1000)), { ratio: jitterRatio, seed: entry.id });
+        deferred.push(deferEvent(
+          { ...entry, retryAfterSeconds: wait, reason: 'budget' },
+          { at, maxAgeMs: Math.max(maxAgeMs, wait * 1000) },
+        ));
+        continue;
+      }
+      const response = await transport(entry);
+      const wait = backoff(response ?? {}, Math.floor(at / 1000));
+      if (wait === null) {
+        sent.push(Object.freeze({ ...entry, response: response ?? null }));
+        continue;
+      }
+      const clamped = wait > MAX_WAIT_SECONDS;
+      // Jitter never lifts a wait above the cap the header already has.
+      const seconds = Math.min(MAX_WAIT_SECONDS, jitter(clamped ? MAX_WAIT_SECONDS : wait, { ratio: jitterRatio, seed: entry.id }));
+      deferred.push(deferEvent(
+        { ...entry, retryAfterSeconds: seconds, ...(clamped ? { retryAfterAsked: wait } : {}) },
+        { at, maxAgeMs: Math.max(maxAgeMs, seconds * 1000) },
+      ));
+    } finally {
+      if (inFlight && row) inFlight.release(row);
     }
-    const clamped = wait > MAX_WAIT_SECONDS;
-    const seconds = clamped ? MAX_WAIT_SECONDS : wait;
-    deferred.push(deferEvent(
-      { ...entry, retryAfterSeconds: seconds, ...(clamped ? { retryAfterAsked: wait } : {}) },
-      { at, maxAgeMs: Math.max(maxAgeMs, seconds * 1000) },
-    ));
   }
   return { sent, deferred };
 }
