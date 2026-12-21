@@ -42,27 +42,35 @@ class BudgetView:
     def __init__(self, budget):
         object.__setattr__(self, "_budget", budget)
 
+    def __getattribute__(self, name):
+        if name == "_budget":
+            refuse("bad_spend", "a pack cannot reach the budget behind the view")
+        return object.__getattribute__(self, name)
+
     def __setattr__(self, name, value):
         refuse("bad_spend", "a pack cannot replace the budget it is handed")
 
+    def _inner(self):
+        return object.__getattribute__(self, "_budget")
+
     @property
     def limit(self):
-        return self._budget.limit
+        return self._inner().limit
 
     @property
     def spent(self):
-        return self._budget.spent
+        return self._inner().spent
 
     @property
     def remaining(self):
-        return self._budget.remaining
+        return self._inner().remaining
 
     @property
     def exhausted(self):
-        return self._budget.exhausted
+        return self._inner().exhausted
 
     def spend(self, n=1):
-        return self._budget.spend(n)
+        return self._inner().spend(n)
 
 
 def coalesce(events):
