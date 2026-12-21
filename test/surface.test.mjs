@@ -352,6 +352,17 @@ test('a linked pack is loaded, and a link to nothing is refused', async () => {
   }
 });
 
+test('a named pack is one directory, not a path', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-names-'));
+  try {
+    for (const names of [['../outside'], ['.'], [''], ['a/b'], ['a\\b'], [7]]) {
+      await assert.rejects(() => loadPacks(dir, names), (error) => error.code === 'bad_usage', `${JSON.stringify(names)} is a path, not a pack name`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('lint reports an entry that leaves the pack directory', () => {
   const dir = tree({ 'index.js': pack('return null;') });
   writeFileSync(join(dir, 'outside.mjs'), `export default { id: 'pipe-probe', decide: () => null };\n`);

@@ -205,8 +205,11 @@ function assertGate(gate, name) {
     refuse('bad_manifest', `${name} gate counts per "${String(subject)}", not one of ${SUBJECTS.join(', ')}`);
   }
   if (!Array.isArray(stages) || stages.length === 0) refuse('bad_manifest', `${name} gate names no stages`);
+  const seenStages = new Set();
   for (const stage of stages) {
     if (!STAGE_NAMES.includes(stage)) refuse('bad_manifest', `${name} gate names stage "${stage}", not one of the nine (${STAGE_NAMES.join(', ')})`);
+    if (seenStages.has(stage)) refuse('bad_manifest', `${name} gate names stage "${stage}" twice`);
+    seenStages.add(stage);
   }
 
   let limits = null;
@@ -216,8 +219,8 @@ function assertGate(gate, name) {
       if (!BUDGET_FIELDS.includes(key)) refuse('bad_manifest', `${name} budget field "${key}" is not in the schema (${BUDGET_FIELDS.join(', ')})`);
     }
     if (!Number.isInteger(budget.limit) || budget.limit < 1) refuse('bad_manifest', `${name} budget limit must be a positive integer`);
-    if (!isString(budget.window) || !DURATION.test(budget.window)) {
-      refuse('bad_manifest', `${name} budget window must be a duration like 30m or 1h, got ${JSON.stringify(budget.window)}`);
+    if (!isString(budget.window) || !DURATION.test(budget.window) || Number(budget.window.slice(0, -1)) <= 0) {
+      refuse('bad_manifest', `${name} budget window must be a positive duration like 30m or 1h, got ${JSON.stringify(budget.window)}`);
     }
     limits = Object.freeze({ limit: budget.limit, window: budget.window });
   }
@@ -257,6 +260,7 @@ export function agentFromFile(path) {
 export function windowMs(window) {
   if (!isString(window) || !DURATION.test(window)) refuse('bad_manifest', `not a duration: ${JSON.stringify(window)}`);
   const amount = Number(window.slice(0, -1));
+  if (amount <= 0) refuse('bad_manifest', `a budget window is positive, got ${JSON.stringify(window)}`);
   const unit = window.slice(-1);
   const scale = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }[unit];
   return amount * scale;
@@ -287,8 +291,12 @@ export function budgetsFor(agent, { maxSubjects = 64 } = {}) {
  * @param {string} stageName
  */
 export function assertStageAllowed(agent, stageName) {
-  const stages = agent?.gate?.stages ?? null;
+  const gate = agent?.gate ?? null;
+  if (gate === null) return true;
+  if (typeof gate !== 'object' || Array.isArray(gate)) refuse('bad_manifest', 'an agent gate is a map');
+  const stages = gate.stages ?? null;
   if (stages === null) return true;
+  if (!Array.isArray(stages)) refuse('bad_manifest', 'an agent gate stages is a list or null');
   if (!stages.includes(stageName)) {
     refuse('stage_refused', `${agent.name} does not declare ${stageName} (it declares ${stages.join(', ')})`);
   }
@@ -303,8 +311,12 @@ export function assertStageAllowed(agent, stageName) {
  * @param {{id: string}} classifier
  */
 export function assertProvider(agent, classifier) {
-  const provider = agent?.gate?.provider ?? null;
+  const gate = agent?.gate ?? null;
+  if (gate === null) return true;
+  if (typeof gate !== 'object' || Array.isArray(gate)) refuse('bad_manifest', 'an agent gate is a map');
+  const provider = gate.provider ?? null;
   if (provider === null) return true;
+  if (!isString(provider)) refuse('bad_manifest', 'an agent gate provider must be a non-empty string or null');
   if (!classifier || classifier.id !== provider) {
     refuse('bad_manifest', `${agent.name} is bound to ${provider}, and this classifier is ${classifier?.id ?? 'none'}`);
   }

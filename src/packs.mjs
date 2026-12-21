@@ -53,14 +53,38 @@ export async function loadPack(dir) {
   };
 }
 
+// A caller may name the packs it wants, and a name is one directory in the
+// root. A name that carries a separator, a parent step or a NUL is a path, not a
+// pack, so it is refused before the join can leave the directory the caller
+// handed us.
+const assertPackNames = (names) => {
+  if (!Array.isArray(names)) refuse('bad_usage', 'loadPacks names a list of pack directory names');
+  for (const name of names) {
+    if (
+      typeof name !== 'string'
+      || name.length === 0
+      || name === '.'
+      || name === '..'
+      || name.includes('/')
+      || name.includes('\\')
+      || name.includes('\0')
+    ) {
+      refuse('bad_usage', `${JSON.stringify(name)} is not a pack directory name`);
+    }
+  }
+  return names;
+};
+
 export async function loadPacks(root, names = null) {
+  if (typeof root !== 'string' || root.length === 0) refuse('bad_manifest', 'packs are loaded from a directory');
+  const requested = names === null ? null : assertPackNames(names);
   let entries;
   try {
     entries = readdirSync(root, { withFileTypes: true });
   } catch (error) {
     refuse('bad_manifest', `${root}: ${error?.code === 'ENOENT' ? 'no such packs directory' : error.message}`);
   }
-  const dirs = names ?? entries
+  const dirs = requested ?? entries
     // A pack is a directory, and a link to one is a directory too: a linked
     // pack that fell out of the walk would be an empty result where the caller
     // asked for a set, and the one thing this loader does not do is go quiet. A
