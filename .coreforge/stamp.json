@@ -1,10 +1,10 @@
 {
-  "coreforge": "1.10.1",
+  "coreforge": "1.10.2",
   "files": {
     ".gitattributes": "9f5ea640a988ce4333ee8f46e36eeb2f117fd2100c3c3c73ab8dbc66e1cf7412",
     ".github/dependabot.yml": "423af5848825db834fdcf314feec50dbcec8354213a5bf085cb503ad18a25bb1",
     ".github/workflows/docs-deploy.yml": "e5904aa242ddb1828d34dd31c077aa999544b37b0b09f498edacfe36785b2683",
-    ".github/workflows/publish.yml": "c42796630fe1c0f90a061350fbe39036c2c09bea0b4625fb3d18bc8fe78b9452",
+    ".github/workflows/publish.yml": "2e75423990e3df57244c1b656148cdb9c31b343cdec6543d8d27969a1995923b",
     ".github/workflows/staging-ff-sync.yml": "d438b51951f3a12af0222e187aa0d52d1a437c4784411103d27f5a9d44235993",
     ".github/workflows/test.yml": "068244a699ba1c551eb9bce1a596ff2bb4938a880425b3f557b409f9563e6c16",
     ".gitignore": "cde6cf93679699dfe66eabb8569cff83ffc9ade2a1378d1ca5f8ef673448caf6",
@@ -33,7 +33,7 @@
     "docs/what.md": "bd516bf891b794e59ef68255c6d3612badd0bc42cbb14ed8239b34ecb4add21d",
     "docs/why.md": "55cb205d0ab0acd7952561d21ce883acf58e0fc6e3ad5844adb758b8005a646f",
     "labs/TASKS.md": "7f3fe04c10fa72cfcee6e7203fdecbea8aa00ab7fd9c661f10fccbc70b94cd0e",
-    "package.json": "3eb63572e55aad7b2448776228bca2dffe8229cfefa72f398e9f648c5a0a1172",
+    "package.json": "57304b3eac34948f2b74b5e1f2b7ad4639406a5d8a3ccb3bd146bc3b5890e8a5",
     "packs/README.md": "77fdc06282148c0adbc7dda0a73f0ea0db273ba246232ea59d1ac411774f6702",
     "site.config.js": "e96db8a930408297200486f80ac53399d60fc085512a61fd0e1fc2b911a1d451",
     "web/.gitignore": "d7ebb32c29b352960c900921be36af35d5176802dd8fa1bdee18647c3802968e",
