@@ -170,4 +170,4 @@ The next pass asked the same question of the worker wire, the trace door, the li
 - `npm run check` runs `node --check` over every source file.
 - `npm run lint:packs` runs the manifest gate over the shipped packs.
 - `npm run lint:docs` runs the docs gates (frontmatter, links, style, fiction signatures, Jekyll filters).
-- `npx monoforge doctor .` must be green before a push. It fails on an unfilled factory slot, on an unset canon pin, and on a repo that still carries a stub where a fact belongs.
+- `npm run doctor` must be green before a push. It runs the pinned coreforge, so `npx monoforge doctor .` is not the gate: npx resolves the latest monoforge, which is a different tool with a different rule set. The doctor fails on an unfilled factory slot, on an unset canon pin, and on a repo that still carries a stub where a fact belongs.
