@@ -44,7 +44,16 @@ export default {
     }
 
     const headers = { accept: 'application/vnd.github+json' };
-    if (token) headers.authorization = `Bearer ${token}`;
+    // The token is the one value here that is a secret, so it is held to the
+    // same rule as the etag below and one more: a credential that is not a
+    // non-empty string cannot be sent, and a truthiness test would have dropped
+    // `0` silently and written `[object Object]` into a header.
+    if (token !== undefined && token !== null) {
+      if (typeof token !== 'string' || token.length === 0 || UNSENDABLE.test(token)) {
+        refuse('bad_tenant', `${event.id}: the token cannot be sent as an Authorization header`);
+      }
+      headers.authorization = `Bearer ${token}`;
+    }
     const etag = event.payload?.etag;
     if (etag !== undefined && etag !== null) {
       if (typeof etag !== 'string' || UNSENDABLE.test(etag)) {

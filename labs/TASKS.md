@@ -357,6 +357,11 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `fromJSON` checked the trace marker and not the shape, so `{"schema":"trace: 1"}` reached `audit` as a `TypeError` and the CLI exited 70 - an engine bug for the caller's file. `entries` is a list of objects, refused as `trace_missing`, for audit, replay and receipt.
 - [x] The pack surface allowed any file named `contract.mjs` outside the pack, because the allowlist was basenames. It compares the engine's resolved paths now, so a neighbour's `contract.mjs` is not the vocabulary.
 - [x] The pack surface mask read quotes and comments and not regex literals, so `const q = /['"]/;` blanked the rest of the file and hid every `fetch(` after it; a template's `${}` was blanked as text too. Both are read as code now.
+- [x] A tenant table: one credential and one line per installation, installation tokens minted once per burst and refreshed before they expire, a handle that can go in a receipt because the token cannot, and a connector that refuses a token it cannot send as a header.
+- [ ] Open: per-token in-flight concurrency cap and jitter beside the bucket, because secondary limits are about concurrency as much as rate.
+- [ ] Open: a keyed response cache with conditional revalidation, and single-flight coalescing so two identical in-flight requests are one call.
+- [ ] Open: the docs say the pack scan is a review gate and the worker wire is the boundary, and `worker: 1` is the default for a third-party pack.
+- [ ] Open: the scope statement, throttler plus cache plus receipt are load bearing and the CI runner is last.
 - [ ] Open: fan-out guidance is advice, not code. A tool call whose id names the attempt instead of the action is still the caller's bug.
 - [ ] Open: coreforge answered nothing directly (1.9.0 was a site-rig release); the agent schema adopts its `.agents/agents/*.md` shape without waiting.
 ## Queue watch (autopilot)
