@@ -364,6 +364,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [ ] Open: the scope statement, throttler plus cache plus receipt are load bearing and the CI runner is last.
 - [x] The docs say the pack scan is a review gate and the worker wire is the boundary, and `worker: 1` is the default for a pack from outside this repository.
 - [x] The scope order is written down in `labs/why.md`, `docs/reference/what-it-is.md` and the settled calls in `AGENTS.md`: throttler, cache and receipt first, the CI runner last.
+- [ ] Open: scratch item a
 - [ ] Open: fan-out guidance is advice, not code. A tool call whose id names the attempt instead of the action is still the caller's bug.
 - [ ] Open: coreforge answered nothing directly (1.9.0 was a site-rig release); the agent schema adopts its `.agents/agents/*.md` shape without waiting.
 ## Queue watch (autopilot)
