@@ -6,13 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Added
-- **A tenant table, one credential and one line each** (`src/tenants.mjs`, `docs/reference/tenants.md`): a forge counts per credential, so one token shared by every installation spends one customer's quota on another's traffic. `createTenants` keeps a row per tenant, and a row is exactly one of `token` or `installation`. An id that is not in the table is `unknown_tenant` with no default row to fall back to, so a typo cannot spend a credential that is in it. A handle carries `id`, a twelve-character SHA-256 `fingerprint` and `describe()`, never the token, so it can go in a receipt or a log line. Installation tokens are minted through a caller-supplied function, shared by every caller waiting on the same mint, and refreshed sixty seconds before they expire. Each tenant spends from its own subject-budget row (`account:<id>`) with the shape `runPipe` already spends, so one exhausted tenant defers on its own line and the rest keep going.
-- **A credential the connector cannot send is refused at the connector too** (`connectors/github-rest/index.js`): `token` went into `Authorization` behind a truthiness test, so `0` was dropped silently and an object was written as `[object Object]`, while the etag two lines below was already held to the control-character rule. A token that is not a non-empty string, or that carries a control character, is `bad_tenant` now.
-### Changed
-- **The scope order is written down** (`labs/why.md`, `docs/reference/what-it-is.md`): the engine is a CI runner, a gateway, a proxy and a throttler at once, and that is the shape rather than the plan. The order is throttler, cache and receipt first, because those three answer the problem the project was built for and all three exist; then the gateway and proxy, which need a real transport and an upstream table that binds an instance to one repository; then the CI runner, last on purpose, because it creates the most traffic, needs the most privilege and touches the most surface per unit of value.
-- **The boundary is named in the docs** (`spec/pack-surface.md`, `docs/reference/writing-a-pack.md`, `docs/reference/what-it-is.md`): the import scan is a review gate that refuses the honest mistake and can never be complete, and the worker wire is the boundary. A pack from outside this repository runs out of process behind `worker: 1` by default, with the scan still running because a refusal before the process exists is cheaper than one after it. The prose no longer lets a reader believe the scan is a sandbox.
-
 ## [0.9.0] - 2026-12-20
 
 ### Added

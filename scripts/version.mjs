@@ -15,6 +15,10 @@
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
+import fragments from './changelog-fragments.cjs';
+
+const { fold } = fragments;
+
 const root = new URL('..', import.meta.url).pathname;
 const at = (path) => join(root, path);
 const rel = (path) => relative(root, path);
@@ -171,16 +175,50 @@ if (command === 'set') {
   // The changelog section is opened once. `set` is idempotent on purpose: a
   // second run at the same version must not mint a second heading, and a version
   // that already has a section keeps the one it has.
+  // The entries live in `changelog.d/`, one file per change, because a shared
+  // append point under `[Unreleased]` makes every second PR CONFLICTING and a
+  // merge driver cannot fix a merge the server runs. So a cut is where the
+  // fragments become prose: render them into the section it dates, consume
+  // them, and leave `[Unreleased]` empty again.
   const changelogPath = at('CHANGELOG.md');
   const changelog = readFileSync(changelogPath, 'utf8');
   const dated = new Date().toISOString().slice(0, 10);
-  const shipped = `## [${next}] - ${dated}`;
   const already = new RegExp(`^## \\[${next.replaceAll('.', '\\.')}\\]`, 'm').test(changelog);
   if (!already) {
-    const nextChangelog = changelog.includes('## [Unreleased]')
-      ? changelog.replace('## [Unreleased]', `## [Unreleased]\n\n## [${next}] - ${dated}`)
-      : changelog.replace(/^(# Changelog\n)/, `$1\n${shipped}\n`);
-    writeFileSync(changelogPath, nextChangelog);
+    const unreleased = changelog.match(/^## \[Unreleased\][ \t]*\n([\s\S]*?)(?=^## \[)/m);
+    if (!unreleased) {
+      console.error('version: set refused: CHANGELOG.md has no [Unreleased] section to open a release above');
+      process.exit(1);
+    }
+    // Prose that is already in `[Unreleased]` is carried into the release rather
+    // than dropped, so a tree that predates the fragments still cuts cleanly.
+    const legacy = unreleased[1].trim();
+    let folded;
+    try {
+      folded = fold(root);
+    } catch (error) {
+      console.error(`version: set refused: ${error.message}`);
+      process.exit(1);
+    }
+    const body = [folded.body.trim(), legacy].filter(Boolean).join('\n\n');
+    if (!body) {
+      console.error('version: set refused: nothing to release - no fragment in changelog.d/ and no entry in [Unreleased]');
+      process.exit(1);
+    }
+    const section = `## [Unreleased]\n\n## [${next}] - ${dated}\n\n${body}\n\n`;
+    let updated = changelog.replace(/^## \[Unreleased\][ \t]*\n[\s\S]*?(?=^## \[)/m, section);
+    // The reference block is part of the format the gate checks, so a cut that
+    // leaves it stale is a red gate on the release commit: `[Unreleased]` moves
+    // to the version that just shipped, and that version gets its own compare
+    // link against the one before it.
+    const repo = (JSON.parse(readFileSync(at('package.json'), 'utf8')).repository?.url ?? '')
+      .replace(/^git\+/, '')
+      .replace(/\.git$/, '');
+    if (repo) {
+      updated = updated.replace(/^\[Unreleased\]: .*$/m, `[Unreleased]: ${repo}/compare/v${next}...HEAD\n[${next}]: ${repo}/compare/v${previous}...v${next}`);
+    }
+    writeFileSync(changelogPath, updated);
+    console.log(`changelog: folded ${folded.count} fragment${folded.count === 1 ? '' : 's'} into [${next}]`);
   }
 
   console.log(`version ${previous} -> ${next} in ${all.length} place(s), changelog ${already ? 'already has a section' : `dated ${dated}`}`);
