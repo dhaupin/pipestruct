@@ -13,7 +13,7 @@ version: 0.9.0
 
 # The runtime
 
-The core is the runtime: the contract, the four levers, the budget, the trace, the renderings and the settle loop. It knows nothing about any extension.
+The core is the runtime: the contract, the levers, the budget, the trace, the renderings and the settle loop. It knows nothing about any extension.
 
 ```console
 $ pipestruct core .

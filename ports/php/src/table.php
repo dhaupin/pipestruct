@@ -28,9 +28,10 @@ final class Table
             if (!is_array($rule)) {
                 Refusals::refuse('bad_manifest', $ident . ': rule ' . $index . ' is not an object');
             }
-            if (!isset($rule['when']) || !is_array($rule['when'])) {
+            if (!array_key_exists('when', $rule)) {
                 Refusals::refuse('bad_manifest', $ident . ': rule ' . $index . ' has no when');
             }
+            self::assertWhen($ident . ': rule ' . $index . ' when', $rule['when']);
             $hasThen = array_key_exists('then', $rule);
             $hasRefuse = array_key_exists('refuse', $rule);
             if ($hasThen === $hasRefuse) {
@@ -89,6 +90,25 @@ final class Table
             $value = is_array($answer) && isset($answer[$field]) ? $answer[$field] : null;
             if (!is_string($value) || $value === '') {
                 Refusals::refuse('bad_manifest', $label . '.' . $field . ' must be a non-empty string');
+            }
+        }
+    }
+
+    // A when is a map of field to primitive, and it names at least one field.
+    // JSON decodes both {} and [] to an empty PHP array, so the empty check is
+    // what keeps either spelling from matching every event and shadowing the
+    // fallback the loader requires.
+    private static function assertWhen($label, $when)
+    {
+        if (!is_array($when)) {
+            Refusals::refuse('bad_manifest', $label . ' must be an object of field to primitive');
+        }
+        if (count($when) === 0) {
+            Refusals::refuse('bad_manifest', $label . ' names no field, so it would match every event and the fallback would be dead');
+        }
+        foreach ($when as $field => $value) {
+            if (!is_scalar($value) && $value !== null) {
+                Refusals::refuse('bad_manifest', 'rule for ' . $field . ' matches on ' . gettype($value) . ', and a table matches on equality only');
             }
         }
     }

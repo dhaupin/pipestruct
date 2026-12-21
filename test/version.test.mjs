@@ -40,3 +40,12 @@ test('the release section is not empty, because the publish ladder extracts note
   const body = next === -1 ? rest : rest.slice(0, next);
   assert.ok(body.replace(/^## \[.*$/m, '').trim().length > 0, 'the release notes would be empty');
 });
+
+// The lockfile repeats the root version twice, and `npm ci` installs from it.
+// It sat at 0.4.0 through the 0.9.0 cut because the census never read it, so
+// this asserts the copy the census now owns.
+test('the lockfile carries the packaged version in both places it is written', () => {
+  const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages[''].version, pkg.version);
+});

@@ -1,0 +1,40 @@
+{
+  "id": "table-when-is-not-a-field-map",
+  "spec": "SPEC v1 section 9, a rule's when is a map of field to primitive, so an array is refused as bad_manifest at load rather than matching every event",
+  "given": {
+    "tier": "private",
+    "budget": 10,
+    "pack": {
+      "id": "table-array-when",
+      "rules": [
+        {
+          "when": [],
+          "then": {
+            "verdict": "SHAPED",
+            "action": "forward",
+            "reason": "an empty array matches everything"
+          }
+        }
+      ],
+      "fallback": {
+        "verdict": "HELD",
+        "action": "forward",
+        "reason": "no rule for this event"
+      }
+    }
+  },
+  "events": [
+    {
+      "id": "e1",
+      "key": "a",
+      "class": "serial",
+      "seq": 0,
+      "payload": {
+        "v": 1
+      }
+    }
+  ],
+  "expect": {
+    "refuses": "bad_manifest"
+  }
+}

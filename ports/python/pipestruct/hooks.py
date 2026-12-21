@@ -85,8 +85,10 @@ def create_hooks():
             refuse("hook_capability", "%s is not a function" % ident)
 
         allowed = POINTS[point]
+        if not isinstance(may, (list, tuple)):
+            refuse("hook_capability", "%s: may must be a list of capabilities" % ident)
         for capability in may:
-            if capability not in allowed:
+            if not isinstance(capability, str) or capability not in allowed:
                 refuse("hook_capability", "%s asks for %s at %s, which allows %s"
                        % (ident, capability, point, ", ".join(allowed)))
 

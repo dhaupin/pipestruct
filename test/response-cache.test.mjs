@@ -1,0 +1,187 @@
+// The read path and the cache. A rate limit is not the only cost: a conditional
+// read answered 304 costs nothing at the forge, so the body a reader already has
+// is worth keeping. These drive the shipped gate: single-flight, revalidation,
+// the free 304, and the subject in the key.
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { planWrites, sendReads } from '../connectors/github-rest/gate.js';
+import { SUBJECT, createSubjectBudgets } from '../src/budget.mjs';
+import { createResponseCache } from '../src/cache.mjs';
+import { createInFlight } from '../src/levers.mjs';
+import { isRefusal } from '../src/refusals.mjs';
+
+const code = (expected) => (error) => isRefusal(error) && error.code === expected;
+const token = (value) => ({ kind: SUBJECT.TOKEN, value });
+const readPlan = (...paths) => planWrites(paths.map((path, index) => ({ id: `r${index}`, method: 'GET', path })));
+
+test('two identical reads in flight are one call', async () => {
+  const cache = createResponseCache();
+  const plan = readPlan('/repos/o/r/issues/7');
+  let calls = 0;
+  const transport = async () => {
+    calls += 1;
+    await new Promise((resolve) => setImmediate(resolve));
+    return { status: 200, headers: { etag: 'W/"v1"' }, body: { title: 'issue' } };
+  };
+
+  const [first, second] = await Promise.all([
+    sendReads(plan, transport, { cache, subject: token('ghp_1') }),
+    sendReads(plan, transport, { cache, subject: token('ghp_1') }),
+  ]);
+
+  assert.equal(calls, 1, 'the second read shared the first call');
+  assert.equal(first.sent.length, 1);
+  assert.equal(second.sent.length, 1);
+  assert.deepEqual(first.sent[0].body, { title: 'issue' });
+  assert.deepEqual(second.sent[0].body, { title: 'issue' });
+});
+
+test('a cached etag revalidates, and a 304 reuses the body', async () => {
+  const cache = createResponseCache();
+  const plan = readPlan('/repos/o/r/issues/7');
+  const seen = [];
+  const transport = (request) => {
+    seen.push(request.headers?.['if-none-match'] ?? null);
+    if (seen.length === 1) return { status: 200, headers: { etag: 'W/"v1"' }, body: { title: 'issue' } };
+    return { status: 304, headers: {} };
+  };
+
+  const first = await sendReads(plan, transport, { cache, subject: token('ghp_1') });
+  const second = await sendReads(plan, transport, { cache, subject: token('ghp_1') });
+
+  assert.deepEqual(seen, [null, 'W/"v1"'], 'the second request carries the etag');
+  assert.equal(first.sent[0].revalidated, undefined);
+  assert.equal(second.sent[0].revalidated, true);
+  assert.deepEqual(second.sent[0].body, { title: 'issue' }, 'a 304 carries no body, so the cached one is used');
+  assert.equal(cache.size, 1);
+});
+
+test('a 304 with no etag to revalidate is refused', async () => {
+  const cache = createResponseCache();
+  await assert.rejects(
+    sendReads(readPlan('/repos/o/r/issues/7'), () => ({ status: 304, headers: {} }), { cache, subject: token('ghp_1') }),
+    code('bad_event'),
+  );
+});
+
+test('a response without an etag is not cached', async () => {
+  const cache = createResponseCache();
+  const plan = readPlan('/repos/o/r/issues/7');
+  let calls = 0;
+  const transport = () => { calls += 1; return { status: 200, body: { title: 'issue' } }; };
+
+  await sendReads(plan, transport, { cache, subject: token('ghp_1') });
+  await sendReads(plan, transport, { cache, subject: token('ghp_1') });
+
+  assert.equal(calls, 2, 'an entry that cannot be revalidated is not served');
+  assert.equal(cache.size, 0);
+});
+
+test('the cache key separates subjects and folds the method case', () => {
+  const cache = createResponseCache();
+  assert.notEqual(
+    cache.key({ subject: token('ghp_a'), method: 'GET', path: '/repos/o/r/issues/7' }),
+    cache.key({ subject: token('ghp_b'), method: 'GET', path: '/repos/o/r/issues/7' }),
+    "a private body is not another tenant's",
+  );
+  assert.equal(
+    cache.key({ subject: token('ghp_a'), method: 'get', path: '/repos/o/r/issues/7' }),
+    cache.key({ subject: token('ghp_a'), method: 'GET', path: '/repos/o/r/issues/7' }),
+    'the method is case-insensitive',
+  );
+});
+
+test('two subjects reading one path make two calls and two entries', async () => {
+  const cache = createResponseCache();
+  const plan = readPlan('/repos/o/r/issues/7');
+  let calls = 0;
+  const transport = () => { calls += 1; return { status: 200, headers: { etag: 'W/"v1"' }, body: { ok: true } }; };
+
+  await sendReads(plan, transport, { cache, subject: token('ghp_a') });
+  await sendReads(plan, transport, { cache, subject: token('ghp_b') });
+
+  assert.equal(calls, 2);
+  assert.equal(cache.size, 2);
+});
+
+test('a 304 does not spend from the budget, so a full row still revalidates', async () => {
+  const cache = createResponseCache();
+  const budget = createSubjectBudgets({ limit: 1, windowMs: 60_000 });
+  const plan = readPlan('/repos/o/r/issues/7');
+  const transport = (request) => (request.headers?.['if-none-match']
+    ? { status: 304, headers: {} }
+    : { status: 200, headers: { etag: 'W/"v1"' }, body: { title: 'issue' } });
+
+  const first = await sendReads(plan, transport, { cache, budgets: budget, subject: token('ghp_1') });
+  assert.equal(first.sent.length, 1);
+  assert.equal(budget.peek(token('ghp_1')).spent, 1);
+
+  const second = await sendReads(plan, transport, { cache, budgets: budget, subject: token('ghp_1') });
+  assert.equal(second.sent.length, 1, 'the row is full but the conditional read is allowed');
+  assert.equal(second.sent[0].revalidated, true);
+  assert.equal(budget.peek(token('ghp_1')).spent, 1, 'a 304 costs nothing');
+
+  const third = await sendReads(readPlan('/repos/o/r/issues/8'), transport, { cache, budgets: budget, subject: token('ghp_1') });
+  assert.equal(third.sent.length, 0);
+  assert.equal(third.deferred[0].reason, 'budget', 'a plain read that would spend is deferred');
+});
+
+test('the in-flight cap applies to reads too, and a throwing transport releases the slot', async () => {
+  const gate = createInFlight({ limit: 1 });
+  const plan = readPlan('/repos/o/r/issues/7');
+  let active = 0;
+  let peak = 0;
+  const transport = async () => {
+    active += 1;
+    peak = Math.max(peak, active);
+    await new Promise((resolve) => setImmediate(resolve));
+    active -= 1;
+    return { status: 200, headers: { etag: 'W/"v1"' }, body: {} };
+  };
+
+  const [first, second] = await Promise.all([
+    sendReads(plan, transport, { inFlight: gate, subject: token('ghp_1') }),
+    sendReads(plan, transport, { inFlight: gate, subject: token('ghp_1') }),
+  ]);
+  assert.equal(peak, 1, 'the transport never sees more than the cap in flight');
+  assert.equal([...first.deferred, ...second.deferred][0].reason, 'in-flight');
+  assert.equal(gate.inFlight, 0);
+
+  await assert.rejects(
+    sendReads(plan, () => { throw new Error('boom'); }, { inFlight: gate, subject: token('ghp_1') }),
+    /boom/,
+  );
+  assert.equal(gate.inFlight, 0, 'the slot is released on the throw path too');
+});
+
+test('the cache evicts the oldest entry at its cap', () => {
+  let clock = 0;
+  const cache = createResponseCache({ maxEntries: 2, now: () => clock });
+  const a = cache.key({ subject: token('t'), method: 'GET', path: '/a' });
+  const b = cache.key({ subject: token('t'), method: 'GET', path: '/b' });
+  const c = cache.key({ subject: token('t'), method: 'GET', path: '/c' });
+
+  cache.set(a, { etag: 'a' }); clock += 1;
+  cache.set(b, { etag: 'b' }); clock += 1;
+  cache.set(c, { etag: 'c' });
+
+  assert.equal(cache.size, 2);
+  assert.equal(cache.get(a), null, 'the oldest entry went');
+  assert.ok(cache.get(b) && cache.get(c));
+});
+
+test('a read plan and a read entry are checked before use', async () => {
+  await assert.rejects(sendReads({ calls: [] }, () => ({ status: 200 }), {}), code('bad_event'), 'no reads');
+  await assert.rejects(
+    sendReads({ reads: [{ id: 'x' }] }, () => ({ status: 200 }), { cache: createResponseCache() }),
+    code('bad_event'),
+    'a cache needs a subject',
+  );
+  await assert.rejects(
+    sendReads({ reads: [{ id: 'x' }] }, () => ({ status: 200 }), { subject: token('t') }),
+    code('bad_event'),
+    'a read needs an op',
+  );
+});

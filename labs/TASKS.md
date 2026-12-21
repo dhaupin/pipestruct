@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (promoted to main: 519 tests, version 0.9.0 in 32 places, doctor PASS, three changelog fragments open)
+Last updated: 2026-12-21 (third hardening pass on the four extension doors: 548 tests, version 0.9.0 in 34 places, doctor PASS, six changelog fragments open)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -158,6 +158,14 @@ Newest last, the coreforge convention.
 **The first consumer exists, and it is a real binding rather than a sketch.** `examples/dotthis-consumer/` reads a `.this` tree and emits the events a pipe would carry. The four states map onto the four tiers as the identity function, because a state and a tier are the same claim about who may read the thing. Kinds are split into values (`brain`, `origin`, `recipe`) which may be squashed and events (`receipt`, `snapshot`, `tombstone`, `claim`, `grant`, `approval`, `escalation`) which may not, with an explicit allowlist so an unclassified kind defaults to serial. Two refusals come straight out of the other spec: `this_ref_staging` for rule 7, and `undeclared_kind` for a record the manifest cannot explain. Against the real `dhaupin/.this` tree it reports zero events, which is the honest answer because that tree holds no records yet.
 
 **Still open, and named rather than skipped:** the ledger (`labs/pipeledger.json`), the differential guard, per-forward attribution, `spec/trace.md`, `spec/SPEC.md`, and the `burst-wall` and `cost-amplification` migration out of crashtest. None of them are blocked; all of them are next.
+
+### 2026-12-21 - the four doors, and a first publish that answers `--version`
+
+**The doors the review named were all one bug at four addresses.** `fabric`, `hooks`, `mash` and `table` each read a caller's declaration with a destructuring pattern before checking its shape, so a `null` entry, a missing `may`, an `id` of `5`, or a `"when": []` was a stack or a silent drop where the contract promised a refusal. `"when": []` was the worst of the four: `typeof [] === 'object'` let it past the loader, `Object.entries([])` is empty, so the rule matched every event and shadowed the fallback the loader exists to require, which is the exact failure the fallback rule was written for. A destructuring pattern is a promise that the shape is already right, and the lesson is one level below "a rule enforced at one door is not enforced": **a declaration read before it is checked is a stack waiting for a `null`.**
+
+**The table rule had to land in three engines or it was not a rule.** The JavaScript fix refused `[]` and `{}`, but PHP decodes both to the same empty array and the Python port had no `when` check at all, so the new conformance cases went red on both ports until each held the same rule at load. That is the dialect test doing its job: a rule that only the reference engine keeps is a rule a ported pack loses.
+
+**The first publish had no `--version`.** `pipestruct version` was the only spelling, so `--version` and `-v` came back `pipestruct_unknown_verb`, which is the first command a new installer runs. Both flags answer like the verb now. The rest of the publish path was verified by packing the tarball and installing it into a clean project: every documented specifier resolves, the JSON surfaces need the ordinary `with { type: 'json' }`, `pipestruct/src/<name>` is the wildcard form, and the rendered publish lane's battery is satisfied by the runner image (`ubuntu-latest` carries PHP 8.3 and python3, which the two ports need).
 
 ## P6 - the security posture across the family
 
@@ -358,8 +366,8 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] The pack surface allowed any file named `contract.mjs` outside the pack, because the allowlist was basenames. It compares the engine's resolved paths now, so a neighbour's `contract.mjs` is not the vocabulary.
 - [x] The pack surface mask read quotes and comments and not regex literals, so `const q = /['"]/;` blanked the rest of the file and hid every `fetch(` after it; a template's `${}` was blanked as text too. Both are read as code now.
 - [x] A tenant table: one credential and one line per installation, installation tokens minted once per burst and refreshed before they expire, a handle that can go in a receipt because the token cannot, and a connector that refuses a token it cannot send as a header.
-- [ ] Open: per-token in-flight concurrency cap and jitter beside the bucket, because secondary limits are about concurrency as much as rate.
-- [ ] Open: a keyed response cache with conditional revalidation, and single-flight coalescing so two identical in-flight requests are one call.
+- [x] A per-token in-flight concurrency cap and jitter beside the bucket (`src/levers.mjs`, `connectors/github-rest/gate.js`), because secondary limits are about concurrency as much as rate: a full row defers with `reason: 'in-flight'`, the slot is released in a `finally`, and the jitter is derived from the call's own id so a replay is identical.
+- [x] A keyed response cache with conditional revalidation and single-flight coalescing (`src/cache.mjs`, `sendReads` in `connectors/github-rest/gate.js`): the read path it needed is `sendReads`, a read is the same read when the subject, method and path agree, a cached etag revalidates, a 304 reuses the body and does not spend, and an entry without an etag is not stored.
 - [ ] Open: the docs say the pack scan is a review gate and the worker wire is the boundary, and `worker: 1` is the default for a third-party pack.
 - [ ] Open: the scope statement, throttler plus cache plus receipt are load bearing and the CI runner is last.
 - [x] The docs say the pack scan is a review gate and the worker wire is the boundary, and `worker: 1` is the default for a pack from outside this repository.

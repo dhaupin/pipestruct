@@ -3,7 +3,7 @@ import { backoffFromHeaders } from '../../src/classify.mjs';
 import { SUBJECT } from '../../src/budget.mjs';
 import { OP_CLASS } from '../../src/contract.mjs';
 import { payloadJson, refuse } from '../../src/refusals.mjs';
-import { coalesce, deferEvent, pace, squash } from '../../src/levers.mjs';
+import { coalesce, deferEvent, jitter, pace, squash } from '../../src/levers.mjs';
 
 // The two halves of the gate. `planWrites` decides which logical operations
 // become which physical calls; `sendPlan` makes the calls and turns a throttle
@@ -181,32 +181,14 @@ function oneSubject(events, what) {
 // cares to say.
 const MAX_WAIT_SECONDS = 60 * 60;
 
-/**
- * Make the calls in order, and turn a throttle into a deferral carrying the
- * forge's own number. A deferral always outlives the wait it was given, so a
- * queue cannot expire an event before the forge said to retry it.
- *
- * @param {{calls: Array<object>}} plan
- * @param {(call: object) => Promise<{status?: number, headers?: object}>|{status?: number, headers?: object}} transport
- * @param {{at?: number, maxAgeMs?: number, backoff?: Function, budgets?: object, subject?: object, subjects?: object|Function}} [options]
- * @returns {Promise<{sent: Array<object>, deferred: Array<object>}>}
- */
-export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000, backoff = backoffFromHeaders, budgets = null, subject = null, subjects = null } = {}) {
-  if (!plan || !Array.isArray(plan.calls)) refuse('bad_event', 'sendPlan needs a plan with calls');
-  if (typeof transport !== 'function') refuse('bad_event', 'sendPlan needs a transport');
-  // A budget without a subject is a number with no owner. The classifier names
-  // the kind; the caller supplies the credential, because only the caller holds
-  // it and a gate that derived a token from a payload would be logging secrets.
-  if (budgets && !subject && !subjects) {
-    refuse('bad_event', 'a budget needs a subject: pass the credential or channel you are spending from');
-  }
-
-  // One plan can spend from more than one row: a provider that publishes to npm,
-  // PyPI and a container registry counts per token, per account and per address,
-  // and the plan carries the kind on each call. `subjects` supplies a value per
-  // kind; a single `subject` is allowed only when every call shares that kind,
-  // because one value answering for two rows is the engine guessing.
-  const rowFor = (entry) => {
+// One plan can spend from more than one row: a provider that publishes to npm,
+// PyPI and a container registry counts per token, per account and per address,
+// and the plan carries the kind on each call. `subjects` supplies a value per
+// kind; a single `subject` is allowed only when every call shares that kind,
+// because one value answering for two rows is the engine guessing. The same
+// reading is used by writes and reads, so one call cannot be counted two ways.
+function subjectRow({ subject, subjects }) {
+  return (entry) => {
     const kind = entry.subject?.kind ?? SUBJECT.TOKEN;
     let value = null;
     if (typeof subjects === 'function') value = subjects({ ...entry, kind });
@@ -222,32 +204,176 @@ export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000, bac
     }
     return { kind, value };
   };
+}
+
+/**
+ * Make the calls in order, and turn a throttle into a deferral carrying the
+ * forge's own number. A deferral always outlives the wait it was given, so a
+ * queue cannot expire an event before the forge said to retry it.
+ *
+ * @param {{calls: Array<object>}} plan
+ * @param {(call: object) => Promise<{status?: number, headers?: object}>|{status?: number, headers?: object}} transport
+ * @param {{at?: number, maxAgeMs?: number, backoff?: Function, budgets?: object, subject?: object, subjects?: object|Function, inFlight?: object, jitterRatio?: number}} [options]
+ * @returns {Promise<{sent: Array<object>, deferred: Array<object>}>}
+ */
+export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000, backoff = backoffFromHeaders, budgets = null, subject = null, subjects = null, inFlight = null, jitterRatio = 0 } = {}) {
+  if (!plan || !Array.isArray(plan.calls)) refuse('bad_event', 'sendPlan needs a plan with calls');
+  if (typeof transport !== 'function') refuse('bad_event', 'sendPlan needs a transport');
+  // A budget without a subject is a number with no owner. The classifier names
+  // the kind; the caller supplies the credential, because only the caller holds
+  // it and a gate that derived a token from a payload would be logging secrets.
+  if ((budgets || inFlight) && !subject && !subjects) {
+    refuse('bad_event', 'a budget or an in-flight cap needs a subject: pass the credential or channel you are spending from');
+  }
+
+  const rowFor = subjectRow({ subject, subjects });
 
   const sent = [];
   const deferred = [];
   for (const entry of plan.calls) {
-    // A full budget is a deferral, not a drop: the call still happens, in the
-    // next window, and the wait is the window the limit is counted over.
-    if (budgets && !budgets.spend(rowFor(entry), entry.weight ?? 1)) {
-      const wait = Math.max(1, Math.ceil(budgets.windowMs / 1000));
+    const row = budgets || inFlight ? rowFor(entry) : null;
+    // A cap that is full is a deferral, not a drop. The wait is jittered because
+    // every caller that hit the same ceiling would otherwise retry at the same
+    // instant, which is the herd the cap was meant to avoid.
+    if (inFlight && !inFlight.acquire(row)) {
+      const wait = jitter(inFlight.waitSeconds, { ratio: jitterRatio, seed: entry.id });
+      deferred.push(deferEvent(
+        { ...entry, retryAfterSeconds: wait, reason: 'in-flight' },
+        { at, maxAgeMs: Math.max(maxAgeMs, wait * 1000) },
+      ));
+      continue;
+    }
+    try {
+      // A full budget is a deferral, not a drop: the call still happens, in the
+      // next window, and the wait is the window the limit is counted over.
+      if (budgets && !budgets.spend(row, entry.weight ?? 1)) {
+        const wait = jitter(Math.max(1, Math.ceil(budgets.windowMs / 1000)), { ratio: jitterRatio, seed: entry.id });
+        deferred.push(deferEvent(
+          { ...entry, retryAfterSeconds: wait, reason: 'budget' },
+          { at, maxAgeMs: Math.max(maxAgeMs, wait * 1000) },
+        ));
+        continue;
+      }
+      const response = await transport(entry);
+      const wait = backoff(response ?? {}, Math.floor(at / 1000));
+      if (wait === null) {
+        sent.push(Object.freeze({ ...entry, response: response ?? null }));
+        continue;
+      }
+      const clamped = wait > MAX_WAIT_SECONDS;
+      // Jitter never lifts a wait above the cap the header already has.
+      const seconds = Math.min(MAX_WAIT_SECONDS, jitter(clamped ? MAX_WAIT_SECONDS : wait, { ratio: jitterRatio, seed: entry.id }));
+      deferred.push(deferEvent(
+        { ...entry, retryAfterSeconds: seconds, ...(clamped ? { retryAfterAsked: wait } : {}) },
+        { at, maxAgeMs: Math.max(maxAgeMs, seconds * 1000) },
+      ));
+    } finally {
+      if (inFlight && row) inFlight.release(row);
+    }
+  }
+  return { sent, deferred };
+}
+
+// A conditional read is the same read with one header added. The entry is not
+// mutated, because a plan is data and a second caller may hold the same one.
+function withConditional(entry, etag) {
+  if (typeof etag !== 'string' || etag.length === 0) return entry;
+  return { ...entry, headers: Object.freeze({ ...(entry.headers ?? {}), 'if-none-match': etag }) };
+}
+
+/**
+ * Make the reads in a plan, revalidating against a cache when one is passed.
+ *
+ * A read is the same read when the subject, the method and the path agree, so
+ * two identical reads in flight are one call. When the cache holds an etag the
+ * request carries `headers['if-none-match']`, a 304 reuses the cached body and
+ * costs nothing, and a 2xx stores the body and its etag. A response without an
+ * etag is not stored, because an entry that cannot be revalidated is a guess.
+ *
+ * @param {{reads: Array<object>}} plan
+ * @param {(read: object) => Promise<{status?: number, headers?: object, body?: *}>|{status?: number, headers?: object, body?: *}} transport
+ * @param {{cache?: object, at?: number, maxAgeMs?: number, backoff?: Function, budgets?: object, subject?: object, subjects?: object|Function, inFlight?: object, jitterRatio?: number}} [options]
+ * @returns {Promise<{sent: Array<object>, deferred: Array<object>}>}
+ */
+export async function sendReads(plan, transport, { cache = null, at = 0, maxAgeMs = 60_000, backoff = backoffFromHeaders, budgets = null, subject = null, subjects = null, inFlight = null, jitterRatio = 0 } = {}) {
+  if (!plan || !Array.isArray(plan.reads)) refuse('bad_event', 'sendReads needs a plan with reads');
+  if (typeof transport !== 'function') refuse('bad_event', 'sendReads needs a transport');
+  if (cache !== null && (typeof cache !== 'object' || typeof cache.run !== 'function' || typeof cache.key !== 'function')) {
+    refuse('bad_event', 'a response cache is the object createResponseCache returns');
+  }
+  // A read is counted against the same subject a write is, and a cache keyed by
+  // subject cannot key on nothing, so the value is required whenever either is
+  // in play.
+  if ((budgets || inFlight || cache) && !subject && !subjects) {
+    refuse('bad_event', 'a budget, an in-flight cap or a cache needs a subject: pass the credential or channel the read belongs to');
+  }
+
+  const rowFor = subjectRow({ subject, subjects });
+  const sent = [];
+  const deferred = [];
+  for (const entry of plan.reads) {
+    if (!entry || typeof entry.id !== 'string' || entry.id.length === 0) {
+      refuse('bad_event', 'every read needs an id');
+    }
+    const method = entry.op?.method;
+    const path = entry.op?.path;
+    if (typeof method !== 'string' || typeof path !== 'string') {
+      refuse('bad_event', `${entry.id}: a read needs an op with a method and a path`);
+    }
+    const row = budgets || inFlight || cache ? rowFor(entry) : null;
+    const cacheKey = cache ? cache.key({ subject: row, method, path }) : null;
+    const conditional = cacheKey ? cache.get(cacheKey)?.etag ?? null : null;
+    // A conditional read may be free, so a full row still lets it through. A
+    // plain read will spend, so it is deferred until the window opens.
+    if (budgets && !conditional && budgets.peek(row).exhausted) {
+      const wait = jitter(Math.max(1, Math.ceil(budgets.windowMs / 1000)), { ratio: jitterRatio, seed: entry.id });
       deferred.push(deferEvent(
         { ...entry, retryAfterSeconds: wait, reason: 'budget' },
         { at, maxAgeMs: Math.max(maxAgeMs, wait * 1000) },
       ));
       continue;
     }
-    const response = await transport(entry);
-    const wait = backoff(response ?? {}, Math.floor(at / 1000));
-    if (wait === null) {
-      sent.push(Object.freeze({ ...entry, response: response ?? null }));
+    if (inFlight && !inFlight.acquire(row)) {
+      const wait = jitter(inFlight.waitSeconds, { ratio: jitterRatio, seed: entry.id });
+      deferred.push(deferEvent(
+        { ...entry, retryAfterSeconds: wait, reason: 'in-flight' },
+        { at, maxAgeMs: Math.max(maxAgeMs, wait * 1000) },
+      ));
       continue;
     }
-    const clamped = wait > MAX_WAIT_SECONDS;
-    const seconds = clamped ? MAX_WAIT_SECONDS : wait;
-    deferred.push(deferEvent(
-      { ...entry, retryAfterSeconds: seconds, ...(clamped ? { retryAfterAsked: wait } : {}) },
-      { at, maxAgeMs: Math.max(maxAgeMs, seconds * 1000) },
-    ));
+    try {
+      const load = async (cached) => ({
+        cached,
+        response: await transport(withConditional(entry, cached?.etag)),
+      });
+      const { cached, response } = cacheKey ? await cache.run(cacheKey, load) : await load(null);
+      if (response?.status === 304) {
+        if (!cached) refuse('bad_event', `${entry.id}: the transport answered 304 to a request with no etag`);
+        cache.set(cacheKey, { etag: response.headers?.etag ?? cached.etag, body: cached.body, status: cached.status });
+        sent.push(Object.freeze({ ...entry, response: response ?? null, body: cached.body, revalidated: true }));
+        continue;
+      }
+      // A 304 is the only free answer. Anything else was a request the forge
+      // answered, so it spends; the count is the truth, and a read that raced
+      // another past the check is the overshoot the in-flight cap bounds.
+      if (budgets) budgets.spend(row, entry.weight ?? 1);
+      if (cacheKey && response && Number.isInteger(response.status) && response.status >= 200 && response.status < 300) {
+        cache.set(cacheKey, { etag: response.headers?.etag, body: response.body ?? null, status: response.status });
+      }
+      const wait = backoff(response ?? {}, Math.floor(at / 1000));
+      if (wait === null) {
+        sent.push(Object.freeze({ ...entry, response: response ?? null, body: response?.body ?? null }));
+        continue;
+      }
+      const clamped = wait > MAX_WAIT_SECONDS;
+      const seconds = Math.min(MAX_WAIT_SECONDS, jitter(clamped ? MAX_WAIT_SECONDS : wait, { ratio: jitterRatio, seed: entry.id }));
+      deferred.push(deferEvent(
+        { ...entry, retryAfterSeconds: seconds, ...(clamped ? { retryAfterAsked: wait } : {}) },
+        { at, maxAgeMs: Math.max(maxAgeMs, seconds * 1000) },
+      ));
+    } finally {
+      if (inFlight && row) inFlight.release(row);
+    }
   }
   return { sent, deferred };
 }

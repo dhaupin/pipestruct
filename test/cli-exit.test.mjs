@@ -135,3 +135,15 @@ test('a run that decides nothing still exits 0 with a trace on disk', () => {
   assert.equal(body.ok, true);
   assert.deepEqual(JSON.parse(readFileSync(trace, 'utf8')).entries, []);
 });
+
+// The flags an npm binary is expected to answer. `pipestruct version` was the
+// only spelling, so `--version` and `-v` came back as unknown verbs, which is
+// the first thing a new installer runs.
+test('version answers to the verb and to the flags npm taught everyone', () => {
+  const expected = JSON.parse(run('version').stdout);
+  for (const flag of ['--version', '-v', '-V']) {
+    const result = run(flag);
+    assert.equal(result.status, 0, `${flag}: ${result.stderr}`);
+    assert.deepEqual(JSON.parse(result.stdout), expected, `${flag} must answer like the verb`);
+  }
+});

@@ -1,0 +1,40 @@
+{
+  "id": "table-when-names-no-field",
+  "spec": "SPEC v1 section 9, a when that names no field would match every event and shadow the required fallback, so it is refused as bad_manifest at load",
+  "given": {
+    "tier": "private",
+    "budget": 10,
+    "pack": {
+      "id": "table-empty-when",
+      "rules": [
+        {
+          "when": {},
+          "then": {
+            "verdict": "SHAPED",
+            "action": "forward",
+            "reason": "an empty when matches everything"
+          }
+        }
+      ],
+      "fallback": {
+        "verdict": "HELD",
+        "action": "forward",
+        "reason": "no rule for this event"
+      }
+    }
+  },
+  "events": [
+    {
+      "id": "e1",
+      "key": "a",
+      "class": "serial",
+      "seq": 0,
+      "payload": {
+        "v": 1
+      }
+    }
+  ],
+  "expect": {
+    "refuses": "bad_manifest"
+  }
+}

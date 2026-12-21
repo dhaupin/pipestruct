@@ -385,3 +385,24 @@ test('an async pack hook is refused the same way', async () => {
   );
   await new Promise((resolve) => setImmediate(resolve));
 });
+
+// A registration is input. Destructuring nothing was a TypeError, a string
+// `may` asked for the capability `o`, and a null `may` was a bare TypeError out
+// of a `for...of`. All three are the same refusal now: the shape is wrong.
+test('a registration or a capability list that is the wrong shape is refused', () => {
+  const hooks = createHooks();
+  assert.throws(() => hooks.register(), code('hook_capability'));
+  assert.throws(() => hooks.register(null), code('hook_capability'));
+  assert.throws(() => hooks.register('hook'), code('hook_capability'));
+  for (const may of [null, 'observe', {}, 7]) {
+    assert.throws(
+      () => hooks.register({ point: HOOK.BEFORE_DECIDE, id: 'x', fn: () => {}, may }),
+      code('hook_capability'),
+      `may ${JSON.stringify(may)} must be refused`,
+    );
+  }
+  assert.throws(
+    () => hooks.register({ point: HOOK.BEFORE_DECIDE, id: 'x', fn: () => {}, may: [7] }),
+    code('hook_capability'),
+  );
+});

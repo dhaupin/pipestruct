@@ -32,7 +32,12 @@ if (!verb || verb === 'help' || verb === '--help' || verb === '-h') {
   process.exit(0);
 }
 
-const handler = verbTable[verb];
+// `pipestruct version` is the verb, and the flags every npm binary is expected
+// to answer are the same answer. `npm -v` is the convention this package lives
+// under, so `-v` means version here rather than a verbose mode that does not
+// exist.
+const normalized = verb === '--version' || verb === '-v' || verb === '-V' ? 'version' : verb;
+const handler = verbTable[normalized];
 if (!handler) {
   console.error(JSON.stringify({ ok: false, code: 'pipestruct_unknown_verb', detail: verb }, null, 2));
   process.exit(2);

@@ -1,5 +1,5 @@
 import { ACTION, assertDecision, decision } from './contract.mjs';
-import { callHook } from './hooks.mjs';
+import { callHook, packHooks } from './hooks.mjs';
 import { refuse } from './refusals.mjs';
 
 // Mashing is composition, and composition is where a policy silently loosens.
@@ -14,12 +14,23 @@ export const RESTRICTIVENESS = Object.freeze({
   [ACTION.DROP]: 4,
 });
 
-export function mash(packs, { id } = {}) {
+export function mash(packs, options = {}) {
   if (!Array.isArray(packs) || packs.length === 0) refuse('bad_mash', 'a mash needs at least one pack');
+  if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+    refuse('bad_mash', 'a mash takes an options object');
+  }
+  const { id } = options;
+  if (id !== undefined && (typeof id !== 'string' || id.length === 0)) {
+    refuse('bad_mash', 'a mash id is a non-empty string');
+  }
 
   for (const pack of packs) {
     if (!pack || typeof pack.decide !== 'function') refuse('bad_mash', 'a member has no decide()');
     if (typeof pack.id !== 'string' || pack.id.length === 0) refuse('bad_mash', 'a member has no id');
+    // A member's hook table crosses the same door a pack's does at load, so a
+    // mash cannot accept a hook the loader would have refused. Without this the
+    // builder below silently skipped a member's non-function hook.
+    packHooks(pack);
   }
 
   const members = Object.freeze([...packs]);

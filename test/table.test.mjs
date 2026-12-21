@@ -75,9 +75,14 @@ test('a table that cannot be read unambiguously refuses at build time', () => {
   );
 });
 
-test('a table matches on primitives only, so a nested predicate refuses', () => {
-  const nested = packFromTable({ id: 'x', fallback: FALLBACK, rules: [{ when: { payload: { v: 1 } }, then: { verdict: 'HELD', action: 'forward', reason: 'r' } }] });
-  assert.throws(() => nested.decide({ event: { id: 'e1', payload: { v: 1 } } }), code('bad_manifest'));
+test('a table matches on primitives only, so a nested predicate refuses at load', () => {
+  // It refused at decide before, which meant a manifest the loader accepted
+  // answered the first event with a refusal about its own shape. A table is
+  // data a caller writes, so the wrong shape is refused when it is built.
+  assert.throws(
+    () => packFromTable({ id: 'x', fallback: FALLBACK, rules: [{ when: { payload: { v: 1 } }, then: { verdict: 'HELD', action: 'forward', reason: 'r' } }] }),
+    code('bad_manifest'),
+  );
 });
 
 // A rule that refuses carries a code, and the loader checked it with `typeof`
@@ -107,4 +112,27 @@ test('a rule that carries a code still refuses at decide, with its reason', () =
     () => pack.decide({ event: { id: 'leak', class: 'serial' } }),
     (error) => error instanceof PipeRefusal && error.code === 'secret_in_payload' && /leak: the payload carries a token/.test(error.detail),
   );
+});
+
+// `typeof [] === 'object'`, so `"when": []` passed the loader and
+// `Object.entries([])` is empty, which made the rule match every event and
+// shadow the fallback the loader exists to require. A `when` is a map of
+// field to primitive, and an empty one is the same mistake written as `{}`.
+test('a when that is not a field map is refused when the table is built', () => {
+  for (const when of [[], {}, 'class', 7, null]) {
+    assert.throws(
+      () => packFromTable({ id: 'table-bad', fallback: FALLBACK, rules: [{ when, then: { verdict: 'HELD', action: 'forward', reason: 'r' } }] }),
+      code('bad_manifest'),
+      `when ${JSON.stringify(when)} must not build`,
+    );
+  }
+});
+
+// A table is data a caller writes, and `null` is a shape the loader can be
+// handed. It was a TypeError out of a destructuring pattern, which is a stack
+// where the contract promises `bad_manifest`.
+test('a table pack that is not an object is a refusal', () => {
+  for (const spec of [null, undefined, 'table', 7, []]) {
+    assert.throws(() => packFromTable(spec), code('bad_manifest'), `${JSON.stringify(spec)} must be refused`);
+  }
 });

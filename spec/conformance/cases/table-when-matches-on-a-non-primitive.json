@@ -1,0 +1,44 @@
+{
+  "id": "table-when-matches-on-a-non-primitive",
+  "spec": "SPEC v1 section 9, matching is equality on primitives and nothing else, so a nested predicate is refused as bad_manifest at load rather than at the first event",
+  "given": {
+    "tier": "private",
+    "budget": 10,
+    "pack": {
+      "id": "table-nested-when",
+      "rules": [
+        {
+          "when": {
+            "payload": {
+              "v": 1
+            }
+          },
+          "then": {
+            "verdict": "SHAPED",
+            "action": "forward",
+            "reason": "a nested predicate is not equality"
+          }
+        }
+      ],
+      "fallback": {
+        "verdict": "HELD",
+        "action": "forward",
+        "reason": "no rule for this event"
+      }
+    }
+  },
+  "events": [
+    {
+      "id": "e1",
+      "key": "a",
+      "class": "serial",
+      "seq": 0,
+      "payload": {
+        "v": 1
+      }
+    }
+  ],
+  "expect": {
+    "refuses": "bad_manifest"
+  }
+}

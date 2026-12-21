@@ -84,6 +84,21 @@ const copies = () => {
     },
   });
 
+  // The lockfile repeats the root version twice, and `npm ci` in the publish
+  // lane installs from this file. It sat at 0.4.0 through the 0.9.0 cut because
+  // nothing read it, which is the drift this script exists to refuse.
+  const lockPath = at('package-lock.json');
+  const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
+  const writeLock = (next) => {
+    lock.version = next;
+    if (lock.packages && lock.packages['']) lock.packages[''].version = next;
+    writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
+  };
+  out.push({ path: rel(lockPath), found: lock.version, write: writeLock });
+  if (lock.packages && lock.packages['']) {
+    out.push({ path: `${rel(lockPath)} packages[""]`, found: lock.packages[''].version, write: writeLock });
+  }
+
   const verbsPath = at('src/verbs.mjs');
   const verbs = readFileSync(verbsPath, 'utf8');
   const verbsMatch = verbs.match(/export const VERSION = '([^']+)';/);

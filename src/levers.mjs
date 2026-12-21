@@ -1,8 +1,10 @@
 import { OP_CLASS } from './contract.mjs';
+import { subjectKey } from './budget.mjs';
 import { refuse } from './refusals.mjs';
 
-// The four levers are pure. No clock, no sockets, no state of their own, so
-// every property can be tested against a fixed list of events.
+// The levers are pure in the sense that matters: no clock, no sockets, and no
+// module state. The budget and the in-flight cap hold the counter they are, so
+// every property can still be tested against a fixed list of events.
 
 export function createBudget(limit) {
   if (!Number.isInteger(limit) || limit < 0) {
@@ -30,6 +32,82 @@ export function createBudget(limit) {
       return true;
     },
   };
+}
+
+// A rate limit is a count per window; a forge's secondary limit is also a count
+// of calls open at once. A bucket cannot see that, because two calls that
+// started together have spent the same two units whether they are still open or
+// already answered. So the cap is its own counter, keyed by subject, and a call
+// that finds the row full is deferred rather than dropped.
+export function createInFlight({ limit, waitMs = 1000 } = {}) {
+  if (!Number.isInteger(limit) || limit < 1) {
+    refuse('bad_event', `an in-flight limit is a positive integer, got ${limit}`);
+  }
+  if (!Number.isInteger(waitMs) || waitMs < 1) {
+    refuse('bad_event', `an in-flight wait is a positive integer of milliseconds, got ${waitMs}`);
+  }
+  const counts = new Map();
+  const keyOf = (subject) => {
+    const key = subjectKey(subject);
+    if (key === null) refuse('bad_event', 'an in-flight cap is per credential, so the subject needs a value');
+    return key;
+  };
+  return {
+    limit,
+    waitSeconds: Math.max(1, Math.ceil(waitMs / 1000)),
+    get inFlight() {
+      let total = 0;
+      for (const count of counts.values()) total += count;
+      return total;
+    },
+    inFlightFor(subject) {
+      return counts.get(keyOf(subject)) ?? 0;
+    },
+    remaining(subject) {
+      return limit - (counts.get(keyOf(subject)) ?? 0);
+    },
+    acquire(subject) {
+      const key = keyOf(subject);
+      const current = counts.get(key) ?? 0;
+      if (current >= limit) return false;
+      counts.set(key, current + 1);
+      return true;
+    },
+    release(subject) {
+      const key = keyOf(subject);
+      const current = counts.get(key) ?? 0;
+      if (current === 0) refuse('bad_event', `release without an acquire for ${key}`);
+      if (current === 1) counts.delete(key);
+      else counts.set(key, current - 1);
+      return true;
+    },
+  };
+}
+
+// Jitter spreads a herd that was deferred together, and it is derived from the
+// call's own id rather than a clock or a random source, so a replay produces the
+// same schedule. `ratio` is the fraction of the wait that may be added.
+export function jitter(seconds, { ratio = 0, seed = '' } = {}) {
+  if (!Number.isFinite(seconds) || seconds < 1) {
+    refuse('bad_event', `jitter needs a wait of at least one second, got ${seconds}`);
+  }
+  if (!Number.isFinite(ratio) || ratio < 0 || ratio > 1) {
+    refuse('bad_event', `a jitter ratio is between 0 and 1, got ${ratio}`);
+  }
+  if (ratio === 0) return Math.ceil(seconds);
+  let hash = 2166136261;
+  for (const char of String(seed)) {
+    hash ^= char.codePointAt(0);
+    hash = Math.imul(hash, 16777619) >>> 0;
+  }
+  // FNV alone leaves the high bits of a short seed almost unchanged, which
+  // clustered a set of one-character ids; the murmur finalizer is the avalanche.
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 0x85ebca6b) >>> 0;
+  hash ^= hash >>> 13;
+  hash = Math.imul(hash, 0xc2b2ae35) >>> 0;
+  hash ^= hash >>> 16;
+  return Math.ceil(seconds * (1 + ((hash >>> 0) / 0x100000000) * ratio));
 }
 
 // Last write wins per key. The final state for a key survives; the earlier
