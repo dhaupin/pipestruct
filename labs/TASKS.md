@@ -332,7 +332,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 
 ## 0.3.0 - the agent surface (2026-12-19)
 - [x] `rule.weight`: a call's cost in the subject's units; sums only declared weights; `sendPlan` spends it; soak pins 238/216/219.
-- [x] `rule.abort`: a superseded coalescible write becomes a cancellation the caller must perform.
+- [x] `rule.abort`: a superseded coalescible write becomes a cancellation the caller must perform. The shipped `openai-agents` provider demonstrates it on a chat completion that names its conversation, and `rule.when` lets the same route keep the unnamed case serial.
 - [x] `agents/pipestruct-gatekeeper.md`, `src/agent.mjs`, `schemas/agent.json`, `spec/agent-tools.json`: the boilerplate agent definition, closed front matter, gate block, `pipestruct agent` verb.
 - [x] The definition is enforced: `budgetsFor`, `assertStageAllowed`, `assertProvider`, `runPipe({ agent })`.
 - [x] `classifiers/openai.mjs`: the third provider, and the one that is not a forge.
@@ -385,4 +385,4 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - **0.9.0 is published and released**: on npm (`latest`, shasum `8dd4036a172f30da78fbd6d6e2649b83314a94e9`), tagged `v0.9.0` at `9fe2d7d`, GitHub release with the same tarball, and a fresh registry install passes the consumer check. The trusted publisher is configured for `publish.yml`, so 1.0.0 is the next cut and it goes over OIDC with provenance. The 0.9.0 tag run's only red job is `verify`, which demands provenance a token publish cannot carry; that is a coreforge lane gap, not a release defect.
 - Zero open issues. Three Dependabot PRs are open: `actions/checkout` 4 to 7 (#11), `actions/setup-node` 4 to 7 (#10), and the Freestruct docs lane 1.5 to 1.6 (#9). They are not release blockers, but the two major action bumps need their own tested PR rather than a merge on the eve of a cut.
 - Nothing from packstruct or coreforge is waiting on us; packstruct's `entry` rule is answered (required, and its `.py` wall is pinned in `test/packstruct.test.mjs`), so the shipped foreign pack waits on a profile there rather than on a question here.
-- Next pass through the clay: `abort` demonstrated by a shipped provider rather than a test provider, and a 1.0.0 cut once the stable-surface audit is accepted.
+- Next pass through the clay: a 1.0.0 cut once the stable-surface audit is accepted, and the two major Dependabot action bumps as their own tested PR.

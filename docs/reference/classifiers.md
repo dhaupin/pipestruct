@@ -225,7 +225,7 @@ Only a serial write may declare one - a merged class has no single version to na
 
 ## A provider that is not a forge at all
 
-`classifiers/openai.mjs` is the third provider and the one that settles the "is this GitHub-shaped?" question: an agent API's writes are billable artifacts (`serial`), its message appends are unions (`squashable`), and its assistant settings are last-write-wins (`coalescible`). Forty embedding calls for one model become one call with the union; two completions stay two, because each is a charge. `labs/agent-surface.md` is the design note, including the two extensions agents need that forges do not (`rule.weight` for token-priced APIs and `abort` for a superseded generation) and the questions coreforge should answer before either is built.
+`classifiers/openai.mjs` is the third provider and the one that settles the "is this GitHub-shaped?" question: an agent API's writes are billable artifacts (`serial`), its message appends are unions (`squashable`), and its assistant settings are last-write-wins (`coalescible`). Forty embedding calls for one model become one call with the union; two completions with no named conversation stay two, because each is a charge. A chat completion that names its `conversation` is one turn: the newest wins and the older one is cancelled with `abort`, because a streamed generation that lost is still arriving and still billed. `labs/agent-surface.md` is the design note, including the two extensions agents need that forges do not (`rule.weight` for token-priced APIs and `abort` for a superseded generation) and the questions coreforge should answer before either is built.
 
 ## What a call costs: `weight`
 
@@ -251,6 +251,27 @@ A rule may declare a `weight`: a positive integer, or a function of the operatio
 
 The honest limit: a pre-flight token estimate is a guess. Count the unit the caller already knows (inputs, items, rows) and leave token accounting to the receipt, which knows what actually happened.
 
+## When a rule applies: `when`
+
+A rule's method and pattern answer "is this route". Sometimes that is not enough: a chat completion is the same turn only when the caller names the conversation, and two unnamed completions are two charges rather than one turn. A rule may declare `when`, a predicate over `(match, query, operation)`.
+
+```js
+{
+  methods: ['POST'],
+  pattern: /^\/v1\/chat\/completions$/,
+  class: OP_CLASS.COALESCIBLE,
+  identity: IDENTITY.DECLARED,
+  abort: true,
+  when: (_m, _q, operation) => typeof operation?.payload?.conversation === 'string' && operation.payload.conversation.length > 0,
+  key: (_m, _q, operation) => `turn:${operation.payload.conversation}`,
+  why: 'a newer turn in one conversation supersedes the generation still streaming',
+}
+```
+
+The predicate must return exactly `true` to apply. Any other value, including a truthy one, falls through to the next rule, and a rule set with no match is serial. That strictness is deliberate: a predicate that returns a string is a bug, and the fall-through is the safe class. A `when` that is not a function is a `bad_manifest` at build time, so a rule that cannot say when it applies is refused before it classifies anything.
+
+Without `when`, the same route can only carry one class. The shipped `openai-agents` provider uses a named-conversation rule for the turn and a serial fallback for the same route, which is the safest way to give a streamed answer a loser to cancel without ever merging two unrelated charges.
+
 ## When a loser must be stopped: `abort`
 
 Coalescing means the newer write wins and the older is named as superseded. For an agent generating a streamed answer, that is not enough: the older generation is still arriving and still being billed. A coalescible rule may therefore declare `abort: true`.
@@ -269,3 +290,5 @@ Coalescing means the newer write wins and the older is named as superseded. For 
 `planWrites` then returns `cancellations`: the superseded ids whose rule asked for abort. The caller's job is to make the cancellation real (an `AbortController`, a cancel endpoint); the engine's job is to name it, so nothing disappears silently - including a generation that was already paid for.
 
 `abort` is refused on any class without a loser. A `serial` write has no earlier version to stop, and a `squashable` merge has no loser at all: its parts all survive into the union. `test/abort.test.mjs` holds both refusals and the three lists (a call's `from`, `superseded`, `cancellations`) to the no-loss rule.
+
+It is no longer a proposal with a test provider. The shipped `openai-agents` provider declares `abort` on a chat completion that names its conversation, so a newer turn cancels the one still streaming; `test/agent-classifier.test.mjs` proves the plan's `cancellations` list and `test/classifier-when.test.mjs` proves the `when` predicate that lets the same route carry both classes.

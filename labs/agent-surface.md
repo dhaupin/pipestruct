@@ -42,7 +42,7 @@ Proposed shape, deliberately small:
 
 The honest limit: a pre-flight token estimate is a guess, and a gate that bills on a guess will either over-throttle or under-throttle. Counting *inputs* is exact and is the unit the caller already knows. Token accounting belongs after the response, in the receipt, not before the call.
 
-### 2. A newer answer supersedes an in-flight one (proposal: `abort` on a coalescible rule)
+### 2. A newer answer supersedes an in-flight one (shipped in `classifiers/openai.mjs`)
 
 The classic agent burst is not two edits of one field; it is a user typing again while a generation is streaming. Last-write-wins is *not* the right semantic there, because the earlier generation has already been paid for and its tokens are still arriving. What is wanted is: the older call is superseded **and cancelled**.
 
@@ -54,6 +54,8 @@ The classic agent burst is not two edits of one field; it is a user typing again
 `abort: true` means the plan's `superseded` list is also a **cancellation list**, and the connector is responsible for making the cancellation happen (an `AbortController` for a local client, a cancel endpoint where the service has one). The engine's contribution is that the supersession is *named* rather than implied, which is the same tooth the rest of the gate has: nothing disappears silently, including a cancelled generation.
 
 This is the one place where the four classes are not quite enough, and the honest way to say it is: `coalescible` with `abort` is "last write wins *and* the losers are stopped", which is a strictly stronger promise than the forge case and needs its own test.
+
+The shipped `openai-agents` provider now carries it: a `POST /v1/chat/completions` that names its `conversation` is a coalescible turn with `abort`, and one that does not is serial, because two unnamed completions are two charges. The `when` predicate is what lets one route carry both classes; `test/agent-classifier.test.mjs` and `test/classifier-when.test.mjs` hold the cancellation and the fall-through.
 
 ### 3. Fan-out is where an agent becomes a swarm (shipped as `pipestruct fanout`)
 
