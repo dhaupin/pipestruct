@@ -253,3 +253,25 @@ test('a lock that outlasts the wait refuses instead of spending against a count 
   assert.throws(() => budget.spend(1), code('ledger_busy'));
   assert.equal(JSON.parse(readFileSync(path, 'utf8')).spent, 0, 'nothing was counted');
 });
+
+test('a ledger in a directory that does not exist is created on first use', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-ledger-'));
+  const path = join(dir, 'nested', 'budget.json');
+  const budget = createLedgerBudget({ limit: 2, ledger: createFileLedger(path) });
+
+  assert.equal(budget.spend(1), true);
+  assert.equal(existsSync(join(dir, 'nested')), true);
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), { schemaVersion: 1, spent: 1 });
+});
+
+test('a ledger path whose parent is a file refuses instead of throwing', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-ledger-'));
+  const blocked = join(dir, 'blocked');
+  writeFileSync(blocked, 'not a directory');
+  assert.throws(() => createFileLedger(join(blocked, 'budget.json')), code('ledger_unwritable'));
+});
+
+test('a ledger path that is not a string refuses with bad_usage', () => {
+  assert.throws(() => createFileLedger(), code('bad_usage'));
+  assert.throws(() => createFileLedger(''), code('bad_usage'));
+});

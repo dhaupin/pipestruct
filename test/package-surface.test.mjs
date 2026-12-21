@@ -98,14 +98,40 @@ test('the specifiers the docs write actually resolve', () => {
     'pipestruct/budget',
     'pipestruct/classify',
     'pipestruct/stages',
+    'pipestruct/refusals',
     'pipestruct/classifiers/openai',
     'pipestruct/connectors/github-rest/gate',
     'pipestruct/schemas/agent',
+    'pipestruct/schemas/record',
   ];
   for (const specifier of documented) {
     const resolved = import.meta.resolve(specifier);
     assert.ok(resolved.startsWith('file://'), `${specifier} did not resolve to a file`);
     assert.ok(existsSync(fileURLToPath(resolved)), `${specifier} resolved to a missing file`);
+  }
+});
+
+test('every name the docs import from the package root is exported', async () => {
+  // A documented import is a promise the package has to keep. `runtime.md`
+  // imported the file ledger from the root while `src/index.mjs` never exported
+  // it, so the example threw `undefined is not a function`; the specifier test
+  // above resolved the package and still missed it, because resolution and a
+  // named export are different promises.
+  const files = [join(root, 'README.md'), ...walk(join(root, 'docs')).filter((file) => file.endsWith('.md'))];
+  const names = new Set();
+  for (const file of files) {
+    const text = readFileSync(file, 'utf8');
+    for (const match of text.matchAll(/import\s*\{([^}]*)\}\s*from\s*'pipestruct'/g)) {
+      for (const part of match[1].split(',')) {
+        const name = part.trim().split(/\s+as\s+/)[0];
+        if (name) names.add(name);
+      }
+    }
+  }
+  assert.ok(names.size > 0, 'the docs import nothing from the package root');
+  const module = await import(pathToFileURL(join(root, 'src/index.mjs')).href);
+  for (const name of names) {
+    assert.ok(name in module, `docs import ${name} from pipestruct, but src/index.mjs does not export it`);
   }
 });
 

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { closeSync, existsSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { PipeRefusal, refuse } from './refusals.mjs';
 
 // A budget that survives a restart. The in-memory lever is the default and the
@@ -64,6 +65,17 @@ function acquire(lock, { waitMs, staleMs }) {
 }
 
 export function createFileLedger(path, { waitMs = LOCK_WAIT_MS, staleMs = LOCK_STALE_MS } = {}) {
+  if (typeof path !== 'string' || path.length === 0) {
+    refuse('bad_usage', 'a ledger names its file path');
+  }
+  // A missing directory is a first run, not a corrupt ledger. The lock and the
+  // document both live beside this path, so create the parent once here rather
+  // than letting the first acquire fail with ENOENT on a path the caller meant.
+  try {
+    mkdirSync(dirname(path), { recursive: true });
+  } catch (error) {
+    refuse('ledger_unwritable', `${path}: ${error.code ?? error.message}`);
+  }
   const lock = `${path}.lock`;
   return {
     // The count is read and written inside one lock, so the pair is a

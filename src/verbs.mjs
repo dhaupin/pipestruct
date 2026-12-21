@@ -8,7 +8,6 @@ import { HOOKS, POINTS } from './hooks.mjs';
 import { lintCore, lintLayers } from './layers.mjs';
 import { lintPacks } from './lint.mjs';
 import { loadPack, loadPacks } from './packs.mjs';
-import { createRegistry } from './registry.mjs';
 import { createBudget } from './levers.mjs';
 import { createFileLedger, createLedgerBudget } from './ledger.mjs';
 import { loadTraveler, watchTraveler } from './traveler.mjs';
@@ -266,17 +265,6 @@ export const verbTable = {
     const trace = readJsonFile(tracePath, 'trace_missing').value;
     const result = audit(trace);
     return { ...result, verb: 'audit', tracePath };
-  },
-
-  provision: ({ id, tier = 'staging', budget = 100 }) => {
-    const registry = createRegistry();
-    return registry.provision({ id, tier, budget });
-  },
-
-  revoke: ({ id }) => {
-    const registry = createRegistry();
-    registry.provision({ id });
-    return registry.revoke(id);
   },
 
   core: ({ dir = '.' }) => {

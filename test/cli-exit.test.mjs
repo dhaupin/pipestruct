@@ -147,3 +147,14 @@ test('version answers to the verb and to the flags npm taught everyone', () => {
     assert.deepEqual(JSON.parse(result.stdout), expected, `${flag} must answer like the verb`);
   }
 });
+
+// A registry built by one CLI process dies with it, so `provision` then
+// `revoke` could never name the same instance. The durable instance is the
+// traveler document; the registry API remains for in-process callers.
+test('the stateless registry helpers are not CLI verbs', () => {
+  for (const verb of ['provision', 'revoke']) {
+    const result = run(verb);
+    assert.equal(result.status, 2, `${verb}: ${result.stderr}`);
+    assert.equal(JSON.parse(result.stderr).code, 'pipestruct_unknown_verb');
+  }
+});
