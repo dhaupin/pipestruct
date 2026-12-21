@@ -1,5 +1,5 @@
 import { audit, fromJSON } from './trace.mjs';
-import { accessSync, constants, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { LAYER_PERMISSIONS, OBJECT_KINDS, PERMISSIONS, createFabric } from './fabric.mjs';
@@ -15,7 +15,7 @@ import { loadTraveler, watchTraveler } from './traveler.mjs';
 import { createRenderings, resolveRendering } from './renderings.mjs';
 import { runPipe } from './harness.mjs';
 import { readWorkerSpec, runForeignWorker } from './worker.mjs';
-import { recordsFor } from './records.mjs';
+import { fanoutFor, recordsFor } from './records.mjs';
 import { CODES, PREFIX, isRefusal, readJsonFile, refuse, writeJsonFile } from './refusals.mjs';
 import { TIERS } from './tiers.mjs';
 import { AGENT_TOOLS, PERMISSION_MODES, agentFromFile } from './agent.mjs';
@@ -95,6 +95,29 @@ export const verbTable = {
     const written = records.origin ? records : records.receipt;
     if (out) writeJsonFile(out, written);
     return { ok: true, verb: 'receipt', out: out ?? null, ...records, record: records.receipt };
+  },
+
+  // A fan-out is one named action over its attempts. The action id is the
+  // caller's claim, the traces are the evidence, and the body it writes is the
+  // document the record's hash points at. A missing action is a usage refusal,
+  // never a default id, because a default would silently put unrelated attempts
+  // under one action.
+  fanout: ({ action, positional, location, out, by }) => {
+    const traces = Array.isArray(positional) ? positional : [];
+    if (!action) {
+      refuse('bad_usage', 'pipestruct fanout --action <id> <trace.json>... [--location <body.json>] [--out <record.json>]');
+    }
+    const bodyLocation = location ?? `fanout-${String(action).replace(/[^A-Za-z0-9._-]+/g, '-')}.json`;
+    const result = fanoutFor({ action, traces, by: by ?? 'pipestruct', location: bodyLocation });
+    writeFileSync(bodyLocation, result.bytes);
+    if (out) writeJsonFile(out, result.record);
+    return {
+      ok: true,
+      verb: 'fanout',
+      out: out ?? null,
+      body: { sha256: result.record.payload.sha256, location: bodyLocation, attempts: result.record.meta.attempts },
+      record: result.record,
+    };
   },
 
   agentSchema: () => ({

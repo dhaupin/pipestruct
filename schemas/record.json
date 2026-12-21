@@ -2,17 +2,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://pipestruct.creadev.org/schemas/record.json",
   "title": "pipestruct record",
-  "description": "One dhaupin/.this record as pipestruct emits it: a receipt (what happened), an origin (what forged it), or a recipe (how to forge it again). The shape is closed, and src/records.mjs is the validator of record.",
+  "description": "One dhaupin/.this record as pipestruct emits it: a receipt (what happened), an origin (what forged it), a recipe (how to forge it again), or a fanout (one named action over its attempts). The shape is closed, and src/records.mjs is the validator of record.",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "kind", "subject", "producer", "at", "payload", "meta"],
   "properties": {
     "id": {
       "type": "string",
-      "pattern": "^sha256:[a-f0-9]+:(receipt|origin|recipe)$",
+      "pattern": "^sha256:[a-f0-9]+:(receipt|origin|recipe|fanout)$",
       "description": "The content address of the body, suffixed with the kind."
     },
-    "kind": { "enum": ["receipt", "origin", "recipe"] },
+    "kind": { "enum": ["receipt", "origin", "recipe", "fanout"] },
     "subject": { "type": "string", "minLength": 1 },
     "producer": { "type": "string", "minLength": 1 },
     "at": { "type": "string", "format": "date-time" },
@@ -71,6 +71,24 @@
             "properties": {
               "forge": { "type": "string", "minLength": 1 },
               "version": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "fanout" } } },
+      "then": {
+        "properties": {
+          "meta": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["action", "attempts", "moved", "by"],
+            "properties": {
+              "action": { "enum": ["forward", "merge", "degrade", "defer", "drop"] },
+              "attempts": { "type": "integer", "minimum": 1 },
+              "moved": { "type": "string", "minLength": 1 },
+              "by": { "type": "string", "minLength": 1 }
             }
           }
         }

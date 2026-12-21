@@ -9,6 +9,8 @@ const USAGE = `pipestruct - the pipe
   pipestruct agents <dir>               # validate a directory of them
   pipestruct receipt <trace.json> [--pack <dir>] [--events <file>]
                                         # a .this receipt, plus origin and recipe
+  pipestruct fanout --action <id> <trace.json>...
+                                        # one named action over its attempts
   pipestruct agentSchema                # the agent schema as data
   pipestruct lint <packs-dir>
   pipestruct packs <packs-dir>

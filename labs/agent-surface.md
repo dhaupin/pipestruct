@@ -55,11 +55,13 @@ The classic agent burst is not two edits of one field; it is a user typing again
 
 This is the one place where the four classes are not quite enough, and the honest way to say it is: `coalescible` with `abort` is "last write wins *and* the losers are stopped", which is a strictly stronger promise than the forge case and needs its own test.
 
-### 3. Fan-out is where an agent becomes a swarm (warning, not a feature)
+### 3. Fan-out is where an agent becomes a swarm (shipped as `pipestruct fanout`)
 
 One logical action ("answer this patient") can become forty tool calls, each with its own budget, its own retry, and its own chance to be a duplicate. The engine handles the fan-out *if the caller presents it as operations*: the plan merges what is mergeable and paces the rest. What it cannot do is know that two tool calls are the same action, unless the caller says so with an id.
 
 So the guidance for the dental bot is one sentence: **give each tool call an id that names the action, not the attempt.** Two attempts at the same action share an id and the gate will not double-charge; two different actions get different ids and the gate will not merge them. That is the same discipline as the declared identity in the Stripe provider, and it is the difference between a bot that is careful and a bot that is lucky.
+
+The warning became code in 1.0.0: `pipestruct fanout --action <id> <trace.json>...` writes a `fanout` record whose body names every attempt by the hash of its trace, and whose `meta.action` is the most severe any attempt reached. The id rule is enforced where it can be: the action id must be a non-empty id of letters, digits, dot, underscore, colon or dash, and the verb refuses an action with no attempt. Whether two traces really are the same action is still the caller's claim, because only the caller knows.
 
 ## What coreforge may already answer
 

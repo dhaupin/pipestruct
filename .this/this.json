@@ -18,6 +18,10 @@
     "recipe": {
       "purpose": "a template a forge understands",
       "schema": "schemas/record.json"
+    },
+    "fanout": {
+      "purpose": "one named action over its attempts",
+      "schema": "schemas/record.json"
     }
   },
   "dialects": {
