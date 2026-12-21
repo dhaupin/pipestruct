@@ -66,14 +66,22 @@ export function createHooks() {
   const registered = new Map(HOOKS.map((point) => [point, []]));
 
   const registry = {
-    register({ point, id, fn, may = [CAPABILITY.OBSERVE] }) {
+    register(registration) {
+      if (registration === null || typeof registration !== 'object' || Array.isArray(registration)) {
+        refuse('hook_capability', 'a hook registration is an object carrying a point, an id and a function');
+      }
+      const { point, id, fn, may = [CAPABILITY.OBSERVE] } = registration;
       assertHook(point);
       if (typeof id !== 'string' || id.length === 0) refuse('hook_capability', 'a hook needs an id');
       if (typeof fn !== 'function') refuse('hook_capability', `${id} is not a function`);
+      // A capability list is a list. A string is iterable, so `may: 'observe'`
+      // asked for the capability `o` and was refused for the wrong reason, and
+      // a null was a bare TypeError out of a `for...of`.
+      if (!Array.isArray(may)) refuse('hook_capability', `${id}: may must be a list of capabilities`);
 
       const allowed = POINTS[point];
       for (const capability of may) {
-        if (!allowed.includes(capability)) {
+        if (typeof capability !== 'string' || !allowed.includes(capability)) {
           refuse('hook_capability', `${id} asks for ${capability} at ${point}, which allows ${allowed.join(', ')}`);
         }
       }

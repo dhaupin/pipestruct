@@ -213,3 +213,23 @@ test('a member hook and a registered hook answer the same way to the same return
     assert.equal(mashes(label, fn), answers(label, fn), `${label} must answer the same in a mash as in the registry`);
   }
 });
+
+// A mash is a pack, so its own id is a string and its members cross the same
+// hook door a loaded pack does. A member whose hook is not a function used to
+// be skipped silently here while the loader would have refused it.
+test('a mash refuses a bad id, a bad options object and a member hook the loader refuses', () => {
+  const forward = pack('a', ACTION.FORWARD);
+  for (const id of [7, '', null]) {
+    assert.throws(() => mash([forward], { id }), code('bad_mash'), `id ${JSON.stringify(id)} must be refused`);
+  }
+  assert.throws(() => mash([forward], null), code('bad_mash'));
+  assert.throws(() => mash([forward], []), code('bad_mash'));
+  assert.throws(
+    () => mash([{ ...pack('a', ACTION.FORWARD), hooks: { beforeDecide: 5 } }]),
+    code('hook_capability'),
+  );
+  assert.throws(
+    () => mash([{ ...pack('a', ACTION.FORWARD), hooks: 'beforeDecide' }]),
+    code('hook_capability'),
+  );
+});

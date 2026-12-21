@@ -17,6 +17,21 @@ function assertPrimitive(field, value) {
   refuse('bad_manifest', `rule for ${field} matches on ${kind}, and a table matches on equality only`);
 }
 
+// A `when` is a map of field to primitive. `typeof [] === 'object'` let an
+// array through, and `Object.entries([])` is empty, so a rule written as
+// `"when": []` matched every event and shadowed the fallback the loader
+// requires. A `when` that names no field is the same mistake written as `{}`.
+function assertWhen(label, when) {
+  if (!when || typeof when !== 'object' || Array.isArray(when)) {
+    refuse('bad_manifest', `${label} must be an object of field to primitive`);
+  }
+  const fields = Object.entries(when);
+  if (fields.length === 0) {
+    refuse('bad_manifest', `${label} names no field, so it would match every event and the fallback would be dead`);
+  }
+  for (const [field, value] of fields) assertPrimitive(field, value);
+}
+
 function matches(when, event) {
   return Object.entries(when).every(([field, value]) => {
     assertPrimitive(field, value);
@@ -37,7 +52,11 @@ const assertAnswer = (label, answer) => {
   }
 };
 
-export function packFromTable({ id, title = null, properties = [], rules, fallback }) {
+export function packFromTable(declaration) {
+  if (!declaration || typeof declaration !== 'object' || Array.isArray(declaration)) {
+    refuse('bad_manifest', 'a table pack is an object carrying an id, rules and a fallback');
+  }
+  const { id, title = null, properties = [], rules, fallback } = declaration;
   if (typeof id !== 'string' || id.length === 0) refuse('bad_manifest', 'a table pack needs an id');
   if (!Array.isArray(rules)) refuse('bad_manifest', `${id}: rules must be an array`);
   if (!fallback || typeof fallback !== 'object') {
@@ -47,7 +66,7 @@ export function packFromTable({ id, title = null, properties = [], rules, fallba
 
   for (const [index, rule] of rules.entries()) {
     if (!rule || typeof rule !== 'object') refuse('bad_manifest', `${id}: rule ${index} is not an object`);
-    if (!rule.when || typeof rule.when !== 'object') refuse('bad_manifest', `${id}: rule ${index} has no when`);
+    assertWhen(`${id}: rule ${index} when`, rule.when);
     const hasThen = rule.then !== undefined;
     const hasRefuse = rule.refuse !== undefined;
     if (hasThen === hasRefuse) {

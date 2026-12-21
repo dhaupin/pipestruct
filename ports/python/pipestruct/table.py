@@ -10,6 +10,20 @@ from .refusals import refuse
 _PRIMITIVES = (str, int, float, bool, type(None))
 
 
+def _assert_when(label, when):
+    # A `when` is a map of field to primitive, and it names at least one field.
+    # An empty one matches every event and shadows the fallback the loader
+    # requires, which is the mistake the engine refuses at load too.
+    if not isinstance(when, dict):
+        refuse("bad_manifest", "%s must be an object of field to primitive" % label)
+    if not when:
+        refuse("bad_manifest", "%s names no field, so it would match every event and the fallback would be dead" % label)
+    for field, value in when.items():
+        if not isinstance(value, _PRIMITIVES):
+            refuse("bad_manifest", "rule for %s matches on %s, and a table matches on equality only"
+                   % (field, type(value).__name__))
+
+
 def _matches(when, event):
     for field, value in when.items():
         if not isinstance(value, _PRIMITIVES):
@@ -42,8 +56,7 @@ def pack_from_table(spec):
     for index, rule in enumerate(rules):
         if not isinstance(rule, dict):
             refuse("bad_manifest", "%s: rule %s is not an object" % (ident, index))
-        if not isinstance(rule.get("when"), dict):
-            refuse("bad_manifest", "%s: rule %s has no when" % (ident, index))
+        _assert_when("%s: rule %s when" % (ident, index), rule.get("when"))
         has_then = "then" in rule
         has_refuse = "refuse" in rule
         if has_then == has_refuse:

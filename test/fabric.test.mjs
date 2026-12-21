@@ -294,3 +294,26 @@ test('the shipped manifests satisfy the schema the gate loads', () => {
     assert.equal(manifest.name, name, 'a pack directory and its manifest name must agree');
   }
 });
+
+// A registry is a document, and a document can carry `null` where an object
+// belongs. Destructuring it was a bare TypeError on a named entry, which is a
+// stack trace where the caller was promised a refusal code. Every door that
+// reads a declaration refuses the shape first.
+test('a declaration that is not an object is refused, never a TypeError', () => {
+  const fabric = wired();
+  assert.throws(() => fabric.object(null), code('schema_violation'));
+  assert.throws(() => fabric.group([]), code('schema_violation'));
+  assert.throws(() => fabric.schema(null), code('schema_violation'));
+  assert.throws(() => fabric.init('traveler'), code('schema_violation'));
+  assert.throws(() => fabric.validate(null), code('schema_violation'));
+  assert.throws(() => fabric.load(null), code('schema_violation'));
+
+  for (const field of ['objects', 'groups', 'schemas']) {
+    assert.throws(
+      () => createFabric().load({ document: { [field]: [null] } }),
+      code('schema_violation'),
+      `a null entry in ${field} is a refusal`,
+    );
+  }
+  assert.throws(() => createFabric().load({ document: [] }), code('schema_violation'));
+});

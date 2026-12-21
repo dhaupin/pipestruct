@@ -104,7 +104,8 @@ export function createFabric() {
   };
 
   const fabric = {
-    object({ kind, id }) {
+    object(declaration) {
+      const { kind, id } = assertShape(declaration, 'an object declaration');
       if (!OBJECT_KINDS.includes(kind)) refuse('unknown_object', `kind ${kind}`);
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_object', `kind ${kind} needs an id`);
       const objectKey = key(kind, id);
@@ -113,7 +114,8 @@ export function createFabric() {
       return objectKey;
     },
 
-    group({ id, permissions = [], objects: reach = [], includes = [] }) {
+    group(declaration) {
+      const { id, permissions = [], objects: reach = [], includes = [] } = assertShape(declaration, 'a group');
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_group', 'a group needs an id');
       if (groups.has(id)) refuse('duplicate_group', id);
       assertList(permissions, `${id}.permissions`);
@@ -151,7 +153,8 @@ export function createFabric() {
     // a group that grants beyond the layer is refused rather than trimmed:
     // trimming would leave the group author believing in a permission that
     // does not exist.
-    init({ id, layer, groups: membership = [] }) {
+    init(declaration) {
+      const { id, layer, groups: membership = [] } = assertShape(declaration, 'a traveler');
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_traveler', 'a traveler needs an id');
       if (travelers.has(id)) refuse('duplicate_traveler', id);
       if (!LAYERS.includes(layer)) refuse('unknown_layer', String(layer));
@@ -203,7 +206,8 @@ export function createFabric() {
     // A schema is registered before a contribution arrives, so the registry
     // decides what a valid manifest looks like rather than the manifest
     // deciding for itself.
-    schema({ id, version = 1, required = [], fields = {} }) {
+    schema(declaration) {
+      const { id, version = 1, required = [], fields = {} } = assertShape(declaration, 'a schema');
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_schema', 'a schema needs an id');
       const name = `${id}/${version}`;
       if (schemas.has(name)) refuse('duplicate_schema', name);
@@ -225,7 +229,8 @@ export function createFabric() {
       return name;
     },
 
-    validate({ schema, value }) {
+    validate(declaration) {
+      const { schema, value } = assertShape(declaration, 'a validation');
       const name = String(schema);
       const shape = schemas.get(name);
       if (!shape) refuse('unknown_schema', name);
@@ -247,8 +252,9 @@ export function createFabric() {
     // A registry is a document. Loading one goes through the same checks as
     // declaring by hand, so a shipped registry cannot arrive with a grant the
     // vocabulary does not allow.
-    load({ document }) {
-      if (!document || typeof document !== 'object') refuse('schema_violation', 'registry document');
+    load(request) {
+      const { document } = assertShape(request, 'a registry load');
+      assertShape(document, 'registry document');
       assertList(document.schemas ?? [], 'the registry schemas');
       assertList(document.objects ?? [], 'the registry objects');
       assertList(document.groups ?? [], 'the registry groups');
