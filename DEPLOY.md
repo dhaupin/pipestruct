@@ -48,6 +48,8 @@ NPM_TOKEN=<token> npm run ship -- \
 
 It refuses a tree that is not a readable npm package, a root that is shared storage or non-empty, and a missing token, each by name. The token is expanded from the env at publish time into a one-line `.npmrc` that is unlinked afterwards, so it never lands in a file, in `ps`, or in the log. `--dry-run` stops after `npm publish --dry-run`; `--clean` removes the staged root after the run.
 
+The lane runs the repo's own `prepublishOnly`, which runs the full battery, so Termux needs Node 20 or newer, PHP 8 and `python3` (`pkg install nodejs-lts php python`). Without them the gate fails inside `npm test` before npm sees a publish. `test/ship.test.mjs` drives every refusal offline, and the lane was walked end to end from a `git archive` tree before the 0.9.0 cut.
+
 ## Landing site (Cloudflare Pages, https://pipestruct.creadev.org)
 
 - The landing is the coreforge shell in the family layout: `site.config.js` at the repo root, the app in `web/`, the build product in `web/dist`. `wrangler.toml` pins `pages_build_output_dir = "web/dist"` for a direct `wrangler pages deploy`.
