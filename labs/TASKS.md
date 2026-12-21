@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-17 (harness built and green: four packs, five properties, doctor PASS)
+Last updated: 2026-12-21 (promoted to main: 519 tests, version 0.9.0 in 32 places, doctor PASS, three changelog fragments open)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
