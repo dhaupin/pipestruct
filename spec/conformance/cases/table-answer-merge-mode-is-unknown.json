@@ -1,0 +1,45 @@
+{
+  "id": "table-answer-merge-mode-is-unknown",
+  "spec": "SPEC v1 section 9, an answer's merge mode is coalesce or squash, so another word is refused as bad_manifest at load rather than as bad_decision at the first event",
+  "given": {
+    "tier": "private",
+    "budget": 10,
+    "pack": {
+      "id": "table-bad-mode",
+      "rules": [
+        {
+          "when": {
+            "class": "coalescible"
+          },
+          "then": {
+            "verdict": "SHAPED",
+            "action": "merge",
+            "reason": "writes merge",
+            "extra": {
+              "mergeMode": "shuffle"
+            }
+          }
+        }
+      ],
+      "fallback": {
+        "verdict": "HELD",
+        "action": "forward",
+        "reason": "no rule for this event"
+      }
+    }
+  },
+  "events": [
+    {
+      "id": "e1",
+      "key": "a",
+      "class": "coalescible",
+      "seq": 0,
+      "payload": {
+        "v": 1
+      }
+    }
+  ],
+  "expect": {
+    "refuses": "bad_manifest"
+  }
+}

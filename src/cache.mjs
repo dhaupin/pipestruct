@@ -17,11 +17,20 @@ export function createResponseCache(options = {}) {
   const entries = new Map();
   const flights = new Map();
 
-  const keyOf = ({ subject, method, path }) => JSON.stringify([
-    subjectKey(subject),
-    String(method ?? '').toUpperCase(),
-    String(path ?? ''),
-  ]);
+  const keyOf = (declaration) => {
+    if (!declaration || typeof declaration !== 'object' || Array.isArray(declaration)) {
+      refuse('bad_event', 'a cache key is declared from a subject, a method and a path');
+    }
+    const { subject, method, path } = declaration;
+    return JSON.stringify([
+      subjectKey(subject),
+      String(method ?? '').toUpperCase(),
+      String(path ?? ''),
+    ]);
+  };
+  const assertKey = (key) => {
+    if (typeof key !== 'string' || key.length === 0) refuse('bad_event', 'a cache key is a non-empty string');
+  };
 
   return Object.freeze({
     maxEntries,
@@ -32,7 +41,12 @@ export function createResponseCache(options = {}) {
     get(key) {
       return entries.get(key) ?? null;
     },
-    set(key, { etag, body = null, status = 200 }) {
+    set(key, entry) {
+      assertKey(key);
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        refuse('bad_event', 'a cache entry is an object with an etag');
+      }
+      const { etag, body = null, status = 200 } = entry;
       if (typeof etag !== 'string' || etag.length === 0) {
         entries.delete(key);
         return null;
@@ -43,9 +57,9 @@ export function createResponseCache(options = {}) {
         const oldest = [...entries.entries()].sort((a, b) => a[1].storedAt - b[1].storedAt)[0];
         if (oldest) entries.delete(oldest[0]);
       }
-      const entry = Object.freeze({ etag, body, status, storedAt: now() });
-      entries.set(key, entry);
-      return entry;
+      const stored = Object.freeze({ etag, body, status, storedAt: now() });
+      entries.set(key, stored);
+      return stored;
     },
     delete(key) {
       return entries.delete(key);
@@ -60,6 +74,8 @@ export function createResponseCache(options = {}) {
     // key held when the flight started, so the caller can build a conditional
     // request from the same etag even if the entry is evicted meanwhile.
     async run(key, loader) {
+      assertKey(key);
+      if (typeof loader !== 'function') refuse('bad_event', 'a cache flight needs a loader function');
       if (flights.has(key)) return flights.get(key);
       const flight = (async () => loader(entries.get(key) ?? null))();
       flights.set(key, flight);

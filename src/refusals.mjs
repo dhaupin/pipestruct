@@ -110,7 +110,8 @@ export function writeJsonFile(path, value, code = 'bad_usage') {
 // `TypeError` out of a boundary is a stack trace where the caller was promised a
 // code. Refused as `bad_event` naming the operation, which is the code the plan
 // uses for the same payload.
-export function payloadJson(payload, { id = 'a payload', where = 'the wire' } = {}) {
+export function payloadJson(payload, options = {}) {
+  const { id = 'a payload', where = 'the wire' } = assertOptions(options, 'payloadJson');
   try {
     return JSON.stringify(payload ?? null);
   } catch {

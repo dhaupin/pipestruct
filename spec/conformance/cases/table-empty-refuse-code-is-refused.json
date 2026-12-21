@@ -1,0 +1,38 @@
+{
+  "id": "table-empty-refuse-code-is-refused",
+  "spec": "SPEC v1 section 9, a rule's refuse is a code, so an empty string is refused as bad_manifest at load rather than becoming an unnamed refusal at decide",
+  "given": {
+    "tier": "private",
+    "budget": 10,
+    "pack": {
+      "id": "table-empty-refuse",
+      "rules": [
+        {
+          "when": {
+            "class": "read"
+          },
+          "refuse": ""
+        }
+      ],
+      "fallback": {
+        "verdict": "HELD",
+        "action": "forward",
+        "reason": "no rule for this event"
+      }
+    }
+  },
+  "events": [
+    {
+      "id": "e1",
+      "key": "a",
+      "class": "read",
+      "seq": 0,
+      "payload": {
+        "v": 1
+      }
+    }
+  ],
+  "expect": {
+    "refuses": "bad_manifest"
+  }
+}

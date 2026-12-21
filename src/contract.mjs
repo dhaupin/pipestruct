@@ -52,8 +52,11 @@ export const MERGE_MODES = Object.freeze(['coalesce', 'squash']);
 // effects that are not the same, so a typo in either is a silent change of
 // meaning rather than a shape a reader can see.
 export function assertDecision(decided) {
-  if (!isVerdict(decided?.verdict)) refuse('unknown_verdict', String(decided?.verdict));
-  if (!isAction(decided?.action)) refuse('unknown_action', String(decided?.action));
+  if (!decided || typeof decided !== 'object' || Array.isArray(decided)) {
+    refuse('bad_decision', 'a decision is an object');
+  }
+  if (!isVerdict(decided.verdict)) refuse('unknown_verdict', String(decided.verdict));
+  if (!isAction(decided.action)) refuse('unknown_action', String(decided.action));
   if (typeof decided.reason !== 'string' || decided.reason.length === 0) {
     refuse('bad_decision', 'a decision needs a named reason, and a reason is a string');
   }

@@ -17,8 +17,13 @@ export const TRAVELER_SCHEMA = 'traveler: 1';
 
 export function travelerDocument(traveler, options = {}) {
   const { registry, revoked = false } = assertOptions(options, 'travelerDocument');
-  if (!traveler || typeof traveler.id !== 'string') refuse('unknown_traveler', 'a document needs a traveler');
-  if (!registry || typeof registry !== 'object') {
+  if (!traveler || typeof traveler.id !== 'string' || traveler.id.length === 0) {
+    refuse('unknown_traveler', 'a document needs a traveler');
+  }
+  if (typeof traveler.layer !== 'string' || !Array.isArray(traveler.groups) || traveler.groups.some((group) => typeof group !== 'string' || !group)) {
+    refuse('schema_violation', 'a document needs a layer and a list of group names');
+  }
+  if (!registry || typeof registry !== 'object' || Array.isArray(registry)) {
     refuse('schema_violation', 'a traveler document carries the registry it is read against');
   }
   if (typeof revoked !== 'boolean') {
@@ -97,6 +102,12 @@ export function loadTravelerDocument(path) {
 // declaring by hand. A document cannot arrive with a grant the vocabulary does
 // not allow, because it is loaded by the code that refuses those.
 export function initTraveler(document) {
+  if (!document || typeof document !== 'object' || Array.isArray(document)) {
+    refuse('schema_violation', 'a traveler document is an object');
+  }
+  if (!document.registry || typeof document.registry !== 'object' || Array.isArray(document.registry)) {
+    refuse('schema_violation', 'a traveler document carries a registry object');
+  }
   const fabric = createFabric().load({ document: document.registry });
   // A document that omits its groups holds none; a document that writes
   // `"groups": null` is malformed, and the fabric refuses it by name rather
@@ -124,6 +135,13 @@ export function loadTraveler(path) {
 // carries. That is the only direction that is honest.
 export function watchTraveler(options = {}) {
   const { traveler, path, intervalMs = 1000, clock = () => Date.now() } = assertOptions(options, 'watchTraveler');
+  if (!traveler || typeof traveler !== 'object' || typeof traveler.id !== 'string' || !traveler.id
+    || typeof traveler.layer !== 'string' || !Array.isArray(traveler.permissions) || !Array.isArray(traveler.objects)) {
+    refuse('unknown_traveler', 'a guard watches a traveler handle');
+  }
+  if (typeof path !== 'string' || path.length === 0) refuse('bad_usage', 'a guard watches a file path');
+  if (!Number.isInteger(intervalMs) || intervalMs < 0) refuse('bad_usage', 'a guard interval is a non-negative whole number of milliseconds');
+  if (typeof clock !== 'function') refuse('bad_usage', 'a guard clock is a function');
   let checkedAt = 0;
   let stamp = null;
 

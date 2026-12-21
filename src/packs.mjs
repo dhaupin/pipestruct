@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readJsonFile, refuse } from './refusals.mjs';
+import { isHook } from './hooks.mjs';
 import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
 
 // Loading a pack is manifest first, entry second, and the entry must exist.
@@ -12,6 +13,22 @@ export async function loadPack(dir) {
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${dir} has no pack.json`);
 
   const manifest = readJsonFile(manifestPath, 'bad_manifest').value;
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    refuse('bad_manifest', `${dir}/pack.json is not a manifest object`);
+  }
+  if (typeof manifest.name !== 'string' || manifest.name.length === 0) {
+    refuse('bad_manifest', `${dir}/pack.json needs a name`);
+  }
+  const declaredHooks = manifest.hooks === undefined ? {} : manifest.hooks;
+  if (!declaredHooks || typeof declaredHooks !== 'object' || Array.isArray(declaredHooks)) {
+    refuse('hook_capability', `${manifest.name}: hooks must be an object`);
+  }
+  for (const [point, exportName] of Object.entries(declaredHooks)) {
+    if (!isHook(point)) refuse('unknown_hook', `${manifest.name}: ${point}`);
+    if (typeof exportName !== 'string' || exportName.length === 0) {
+      refuse('hook_capability', `${manifest.name}.${point}: a hook names an export`);
+    }
+  }
   const entryPath = confineEntry(dir, manifest.entry);
   if (!existsSync(entryPath)) refuse('missing_entry', `${manifest.name}: ${manifest.entry}`);
   assertModuleEntry(entryPath);
@@ -38,7 +55,7 @@ export async function loadPack(dir) {
   // in the manifest and wired from the module rather than hidden in code. A
   // declared hook that the module does not export is a refusal, not a silence.
   const bound = {};
-  for (const [point, exportName] of Object.entries(manifest.hooks ?? {})) {
+  for (const [point, exportName] of Object.entries(declaredHooks)) {
     if (typeof module[exportName] !== 'function') {
       refuse('hook_capability', `${manifest.name}.${point}: ${exportName} is not exported`);
     }

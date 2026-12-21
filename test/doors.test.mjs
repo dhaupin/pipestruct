@@ -11,9 +11,9 @@ import { createResponseCache } from '../src/cache.mjs';
 import { runPipe } from '../src/harness.mjs';
 import { forbiddenIn, assertService } from '../src/layers.mjs';
 import { createLedgerBudget } from '../src/ledger.mjs';
-import { createInFlight, deferEvent, jitter, pace, squash } from '../src/levers.mjs';
+import { coalesce, createInFlight, deferEvent, expire, jitter, orderPerKey, pace, squash } from '../src/levers.mjs';
 import { loadPack } from '../src/packs.mjs';
-import { PipeRefusal, readJsonFile, writeJsonFile } from '../src/refusals.mjs';
+import { PipeRefusal, payloadJson, readJsonFile, writeJsonFile } from '../src/refusals.mjs';
 import { assertRecord, fanoutFor, originFor, receiptFor, recipeFor, recordsFor } from '../src/records.mjs';
 import { createRegistry } from '../src/registry.mjs';
 import { createRenderings, resolveRendering } from '../src/renderings.mjs';
@@ -115,7 +115,7 @@ test('a trace, a ledger budget, a registry row and a traveler are checked at the
   assert.throws(() => createLedgerBudget(null), code('bad_usage'));
   assert.throws(() => createRegistry().provision(), code('bad_usage'));
   assert.throws(() => createRegistry().provision(null), code('bad_usage'));
-  assert.throws(() => watchTraveler()(), code('traveler_missing'));
+  assert.throws(() => watchTraveler(), code('unknown_traveler'));
   assert.throws(() => watchTraveler(null), code('bad_usage'));
 });
 
@@ -136,6 +136,27 @@ test('a pipe needs a pack with an id and a decision, and a list of events', () =
     () => runPipe({ pack: { id: 'p', decide: () => ({}) }, events: [], budget: null }),
     code('bad_usage'),
   );
+});
+
+test('a pipe checks the collaborators it is handed, not just its pack and events', () => {
+  const pack = { id: 'p', decide: () => ({ verdict: 'HELD', action: 'forward', reason: 'r' }) };
+  const rendering = resolveRendering(createRenderings(), 'virtual', { tier: 'private' });
+  const base = { pack, events: [], rendering };
+  assert.throws(() => runPipe({ ...base, rendering: null }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, rendering: {} }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, decider: 'nope' }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, hooks: {} }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, trace: {} }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, pace: {} }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, guard: 'nope' }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, fabric: [] }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, traveler: { id: 5 } }), code('unknown_traveler'));
+  assert.throws(() => runPipe({ ...base, traveler: { id: 't' }, fabric: {} }), code('unknown_traveler'));
+  assert.throws(() => runPipe({ ...base, stage: { ...createStage({ lifecycle: LIFECYCLE.REQUEST, phase: PHASE.BEFORE }), traveler: { id: 5 } } }), code('unknown_traveler'));
+  assert.throws(() => runPipe({ ...base, agent: 'nope' }), code('bad_manifest'));
+  assert.throws(() => runPipe({ ...base, tier: 'nowhere' }), code('unknown_tier'));
+  assert.throws(() => runPipe({ ...base, at: '0' }), code('bad_usage'));
+  assert.throws(() => payloadJson({}, null), code('bad_usage'));
 });
 
 test('a worker needs a directory, a command and a list of events', () => {
@@ -181,6 +202,14 @@ test('the remaining options objects refuse a null rather than destructure it', (
   assert.throws(() => createTenants(null), code('bad_usage'));
   assert.throws(() => createInFlight(null), code('bad_usage'));
   assert.throws(() => jitter(1, null), code('bad_usage'));
+  assert.throws(() => coalesce(null), code('bad_event'));
+  assert.throws(() => coalesce([null]), code('bad_event'));
+  assert.throws(() => expire(null, 0), code('bad_event'));
+  assert.throws(() => expire([], 'now'), code('bad_event'));
+  assert.throws(() => orderPerKey(null), code('bad_event'));
+  assert.throws(() => pace([], { intervalMs: 'soon' }), code('bad_event'));
+  assert.throws(() => deferEvent(null, { maxAgeMs: 1 }), code('bad_event'));
+  assert.throws(() => deferEvent({ id: 'e' }, { at: 'now', maxAgeMs: 1 }), code('bad_event'));
   assert.throws(() => squash([], null), code('bad_usage'));
   assert.throws(() => pace([], null), code('bad_usage'));
   assert.throws(() => deferEvent({ id: 'e' }, null), code('bad_usage'));

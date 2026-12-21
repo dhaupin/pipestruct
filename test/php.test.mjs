@@ -70,6 +70,31 @@ test('the PHP port gives a pack a budget it can spend and cannot replace', () =>
   assert.equal(result.stdout, 'bad_spendbad_spend');
 });
 
+test('the PHP port holds a raw decision and an event key to the same contract', () => {
+  const script = [
+    `require ${JSON.stringify(join(port, 'src', 'bootstrap.php'))};`,
+    '$rendering = Pipestruct\\Renderings::resolve(Pipestruct\\Renderings::create(), "virtual");',
+    '$events = array(array("id" => "e1", "key" => "a", "class" => "read", "seq" => 0, "payload" => null));',
+    '$run = function ($decided, $event = null) use ($rendering, $events) {',
+    '    $pack = array("id" => "raw", "decide" => function () use ($decided) { return $decided; });',
+    '    try {',
+    '        Pipestruct\\Harness::runPipe($pack, $event === null ? $events : array($event), $rendering);',
+    '        return "accepted";',
+    '    } catch (Pipestruct\\Refusal $error) {',
+    '        return $error->refusalCode;',
+    '    }',
+    '};',
+    'echo $run(array("verdict" => "HELD", "action" => "forward", "reason" => ""));',
+    'echo $run(array("verdict" => "HELD", "action" => "forward", "reason" => "r", "key" => 7));',
+    'echo $run(array("verdict" => "HELD", "action" => "merge", "reason" => "r", "extra" => array("mergeMode" => "shuffle")));',
+    'echo $run(array("verdict" => "HELD", "action" => "forward", "reason" => "r"), array("id" => "e2", "key" => "", "class" => "read", "seq" => 0));',
+  ].join('\n');
+  const result = run(['-r', script]);
+  assert.equal(result.error, undefined, 'php is not on PATH');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, 'bad_decisionbad_decisionbad_decisionbad_event');
+});
+
 test('the throttle example collapses a spike to one call and then refuses', () => {
   const result = run([join(port, 'examples', 'throttle.php')]);
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);

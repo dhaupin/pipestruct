@@ -283,3 +283,18 @@ test('a traveler document with a group that is not a list is refused, not a cras
 test('a traveler document whose group list is not a list is refused, not a crash', () => {
   assert.throws(() => initTraveler(document({ groups: null })), code('schema_violation'));
 });
+
+
+test('a document or a guard that is not shaped is refused by name, not destructured', () => {
+  const { path } = scratch(document());
+  const { traveler } = loadTraveler(path);
+
+  assert.throws(() => travelerDocument({ id: 'tenant-a' }), code('schema_violation'));
+  assert.throws(() => travelerDocument(traveler, { registry: [] }), code('schema_violation'));
+  assert.throws(() => initTraveler(null), code('schema_violation'));
+  assert.throws(() => initTraveler(document({ registry: [] })), code('schema_violation'));
+  assert.throws(() => watchTraveler({ traveler: { id: 'x' }, path }), code('unknown_traveler'));
+  assert.throws(() => watchTraveler({ traveler, path: '' }), code('bad_usage'));
+  assert.throws(() => watchTraveler({ traveler, path, intervalMs: 'soon' }), code('bad_usage'));
+  assert.throws(() => watchTraveler({ traveler, path, clock: 5 }), code('bad_usage'));
+});

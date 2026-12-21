@@ -48,7 +48,9 @@ const assertKeys = (object, allowed, where) => {
     if (!allowed.includes(key)) refuse('schema_violation', `${where} carries ${key}, which is not in the record shape`);
   }
   for (const key of allowed) {
-    if (key !== 'refs' && !(key in object)) refuse('schema_violation', `${where} is missing ${key}`);
+    if (key !== 'refs' && !Object.prototype.hasOwnProperty.call(object, key)) {
+      refuse('schema_violation', `${where} is missing ${key}`);
+    }
   }
 };
 
@@ -128,6 +130,10 @@ export function assertRecord(record) {
 // "forward" for a run that dropped an event is a receipt that lies. The order is
 // severity, not frequency: a drop outranks a defer, which outranks a degrade.
 export function actionOf(trace) {
+  if (!trace || typeof trace !== 'object' || !Array.isArray(trace.entries)
+    || trace.entries.some((entry) => !entry || typeof entry !== 'object' || Array.isArray(entry))) {
+    refuse('trace_missing', 'an action is read from a trace with an entries list of objects');
+  }
   const actions = new Set(trace.entries.filter((entry) => entry.phase === 'plan').map((entry) => entry.action));
   // A forward that settled as a deferral never made the call: pacing or the
   // budget said no. The plan names the decision and the settle names the

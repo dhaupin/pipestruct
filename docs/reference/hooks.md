@@ -47,6 +47,7 @@ A hook attaches to a named point through a registry, and the registry is what ma
 
 - the point must be one of the four, so the frame cannot grow a point by accident,
 - the hook declares the capability it wants, and a capability the point does not grant is refused,
+- the declaration is enforced at the call, so an observe-only hook that throws a refusal is `hook_capability` rather than a veto,
 - an id can appear once per point, so a duplicate cannot shadow a registration,
 - a point holds at most eight, because fifty hooks at one point is not a policy, it is a debugging session that shipped.
 
@@ -77,7 +78,7 @@ A mash runs its members' hooks in member order at each point, and each one answe
 
 - change a decision, a receipt or the trace,
 - add a point, or register at a point that does not exist,
-- take a capability its point does not grant,
+- take a capability its point does not grant, including stopping the pipe with a refusal when it only registered to observe,
 - survive a failure. A hook that throws something other than a refusal fails closed with `hook_failed`, because an observer that breaks silently is an observer you cannot rely on. The one exception is `onRefusal`, where a failing observer is swallowed so the original refusal is what the caller sees.
 
 ## Refusals
@@ -85,7 +86,7 @@ A mash runs its members' hooks in member order at each point, and each one answe
 | code | meaning |
 |---|---|
 | `unknown_hook` | a hook names a point outside the four |
-| `hook_capability` | a hook asks for a capability its point does not grant |
+| `hook_capability` | a hook asks for a capability its point does not grant, or an observe-only hook throws a refusal |
 | `hook_rewrite` | a hook returned a value, or returned a promise because it was `async` |
 | `hook_capacity` | a point already holds its maximum |
 | `duplicate_hook` | an id is registered twice at one point |

@@ -39,6 +39,16 @@ def _assert_answer(label, answer):
         value = answer.get(field) if isinstance(answer, dict) else None
         if not isinstance(value, str) or not value:
             refuse("bad_manifest", "%s.%s must be a non-empty string" % (label, field))
+    key = answer.get("key") if isinstance(answer, dict) else None
+    if key is not None and (not isinstance(key, str) or not key):
+        refuse("bad_manifest", "%s.key must be a non-empty string or null" % label)
+    extra = answer.get("extra") if isinstance(answer, dict) else None
+    if extra is not None:
+        if not isinstance(extra, dict):
+            refuse("bad_manifest", "%s.extra must be an object or null" % label)
+        mode = extra.get("mergeMode")
+        if mode is not None and mode not in ("coalesce", "squash"):
+            refuse("bad_manifest", "%s.extra.mergeMode is coalesce or squash, got %s" % (label, mode))
 
 
 def pack_from_table(spec):
@@ -63,7 +73,7 @@ def pack_from_table(spec):
         has_refuse = "refuse" in rule
         if has_then == has_refuse:
             refuse("bad_manifest", "%s: rule %s must carry exactly one of then or refuse" % (ident, index))
-        if has_refuse and not isinstance(rule["refuse"], str):
+        if has_refuse and (not isinstance(rule["refuse"], str) or not rule["refuse"]):
             refuse("bad_manifest", "%s: rule %s refuse must be a code" % (ident, index))
         if has_then:
             _assert_answer("%s: rule %s then" % (ident, index), rule["then"])

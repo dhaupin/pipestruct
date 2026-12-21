@@ -178,6 +178,8 @@ from pipestruct.refusals import Refusal
 
 out = []
 for decided in [
+    None,
+    [],
     {"verdict": "MAYBE", "action": "forward", "reason": "x"},
     {"verdict": "HELD", "action": "teleport", "reason": "x"},
     {"verdict": "HELD", "action": "forward"},
@@ -193,7 +195,7 @@ print(json.dumps(out))
   const result = spawnSync('python3', ['-c', script], { cwd: portDir, encoding: 'utf8' });
   assert.equal(result.error, undefined, 'python3 is not on PATH');
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout), ['unknown_verdict', 'unknown_action', 'bad_decision', 'bad_decision']);
+  assert.deepEqual(JSON.parse(result.stdout), ['bad_decision', 'bad_decision', 'unknown_verdict', 'unknown_action', 'bad_decision', 'bad_decision']);
 });
 
 // The hook surface is part of the contract, so the port has it too: the same
@@ -349,6 +351,14 @@ def stop():
     hooks["register"](HOOK["AFTER_DECIDE"], halt, "halt", may=(CAPABILITY["REFUSE"],))
     run(hooks)
 attempt("refusal", stop)
+
+def observe():
+    hooks = create_hooks()
+    def quiet(context):
+        raise Refusal("secret_in_payload", "I only asked to watch")
+    hooks["register"](HOOK["AFTER_DECIDE"], quiet, "quiet")
+    run(hooks)
+attempt("observe", observe)
 print(json.dumps(out))
 `;
   const result = spawnSync('python3', ['-c', script], { cwd: portDir, encoding: 'utf8' });
@@ -362,6 +372,7 @@ print(json.dumps(out))
     ['hook_failed', 'frozen'],
     ['hook_failed', 'failed'],
     ['secret_in_payload', 'refusal'],
+    ['hook_capability', 'observe'],
   ]);
 });
 

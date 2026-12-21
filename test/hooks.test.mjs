@@ -98,6 +98,16 @@ test('a hook may veto by refusing, and the veto stops the pipe', () => {
   assert.throws(() => run(forwardingPack, { hooks }), code('secret_in_payload'));
 });
 
+test('an observe-only hook cannot stop the pipe by throwing a refusal', () => {
+  const hooks = createHooks();
+  hooks.register({
+    point: HOOK.AFTER_DECIDE,
+    id: 'quiet',
+    fn: () => refuse('secret_in_payload', 'I only asked to watch'),
+  });
+  assert.throws(() => run(forwardingPack, { hooks }), code('hook_capability'));
+});
+
 test('a hook that throws something else fails closed with a named code', () => {
   const hooks = createHooks();
   hooks.register({ point: HOOK.AFTER_DECIDE, id: 'broken', fn: () => { throw new TypeError('oops'); } });

@@ -50,6 +50,18 @@ const assertAnswer = (label, answer) => {
       refuse('bad_manifest', `${label}.${field} must be a non-empty string`);
     }
   }
+  if (answer.key !== undefined && answer.key !== null && (typeof answer.key !== 'string' || answer.key.length === 0)) {
+    refuse('bad_manifest', `${label}.key must be a non-empty string or null`);
+  }
+  if (answer.extra !== undefined && answer.extra !== null) {
+    if (typeof answer.extra !== 'object' || Array.isArray(answer.extra)) {
+      refuse('bad_manifest', `${label}.extra must be an object or null`);
+    }
+    const mode = answer.extra.mergeMode;
+    if (mode !== undefined && mode !== null && mode !== 'coalesce' && mode !== 'squash') {
+      refuse('bad_manifest', `${label}.extra.mergeMode is coalesce or squash, got ${String(mode)}`);
+    }
+  }
 };
 
 export function packFromTable(declaration) {

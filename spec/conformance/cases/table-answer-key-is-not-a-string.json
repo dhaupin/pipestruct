@@ -1,0 +1,43 @@
+{
+  "id": "table-answer-key-is-not-a-string",
+  "spec": "SPEC v1 section 9, an answer's key is a non-empty string or null, so a number is refused as bad_manifest at load rather than as bad_decision at the first event",
+  "given": {
+    "tier": "private",
+    "budget": 10,
+    "pack": {
+      "id": "table-bad-key",
+      "rules": [
+        {
+          "when": {
+            "class": "read"
+          },
+          "then": {
+            "verdict": "HELD",
+            "action": "forward",
+            "reason": "a read",
+            "key": 7
+          }
+        }
+      ],
+      "fallback": {
+        "verdict": "HELD",
+        "action": "forward",
+        "reason": "no rule for this event"
+      }
+    }
+  },
+  "events": [
+    {
+      "id": "e1",
+      "key": "a",
+      "class": "read",
+      "seq": 0,
+      "payload": {
+        "v": 1
+      }
+    }
+  ],
+  "expect": {
+    "refuses": "bad_manifest"
+  }
+}

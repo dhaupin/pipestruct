@@ -71,3 +71,36 @@ test('lint refuses the entry the loader refuses, so a clean report cannot lie', 
     'lint reported a clean tree for a pack the loader will not start',
   );
 });
+
+test('a manifest that is null, nameless or carries a bad hook declaration is refused before the import', async (t) => {
+  const dir = tree(t, { entry: 'index.mjs' });
+  const manifestPath = join(dir, 'pack.json');
+  const write = (manifest) => writeFileSync(manifestPath, JSON.stringify(manifest));
+
+  writeFileSync(manifestPath, 'null');
+  await refusesAsync(loadPack(dir), 'bad_manifest');
+
+  write({ schemaVersion: 1, entry: 'index.mjs' });
+  await refusesAsync(loadPack(dir), 'bad_manifest');
+
+  write({ schemaVersion: 1, name: 'pipe-tmp', entry: 'index.mjs', hooks: null });
+  await refusesAsync(loadPack(dir), 'hook_capability');
+
+  write({ schemaVersion: 1, name: 'pipe-tmp', entry: 'index.mjs', hooks: { onReceipt: 'hook' } });
+  await refusesAsync(loadPack(dir), 'unknown_hook');
+
+  write({ schemaVersion: 1, name: 'pipe-tmp', entry: 'index.mjs', hooks: { afterDecide: '' } });
+  await refusesAsync(loadPack(dir), 'hook_capability');
+});
+
+test('a worker manifest that is null is a bad_pack, and its budget of time is checked', async (t) => {
+  const dir = tree(t, { entry: 'index.mjs' });
+  writeFileSync(join(dir, 'pack.json'), 'null');
+  refuses(() => runWorker({ packDir: dir, events: [] }), 'bad_pack');
+
+  const good = tree(t, { entry: 'index.mjs' });
+  refuses(() => runWorker({ packDir: good, events: [], timeoutMs: 'soon' }), 'bad_usage');
+  refuses(() => runWorker({ packDir: good, events: [], maxBuffer: 0 }), 'bad_usage');
+  refuses(() => runWorker({ packDir: good, events: [], guard: 'nope' }), 'bad_usage');
+  refuses(() => runWorker({ packDir: good, events: [], traveler: { id: 5 } }), 'unknown_traveler');
+});

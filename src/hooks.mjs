@@ -46,12 +46,21 @@ export function assertHook(value) {
 // is not a slower hook, it is a hook whose work happens after the run that
 // called it. The promise is disowned so its rejection cannot surface as an
 // unhandled one and take the process down; the refusal names the real mistake.
-export function callHook(fn, label, context) {
+export function callHook(fn, label, context, may = null) {
   let result;
   try {
     result = fn(context);
   } catch (error) {
-    if (isRefusal(error)) throw error;
+    if (isRefusal(error)) {
+      // `observe` is a call, and `refuse` is a call plus the right to throw a
+      // refusal that stops the pipe. A registry hook carries the capabilities
+      // it asked for, so an observe-only hook cannot stop the run by throwing
+      // the same exception a refusing hook throws.
+      if (may && !may.includes(CAPABILITY.REFUSE)) {
+        refuse('hook_capability', `${label} is observe-only and threw ${error.code}`);
+      }
+      throw error;
+    }
     refuse('hook_failed', `${label}: ${error?.message ?? error}`);
   }
   if (typeof result?.then === 'function') {
@@ -100,7 +109,7 @@ export function createHooks() {
     // record of what a hook preferred.
     run(point, context) {
       assertHook(point);
-      for (const hook of registered.get(point)) callHook(hook.fn, `${hook.id} at ${point}`, context);
+      for (const hook of registered.get(point)) callHook(hook.fn, `${hook.id} at ${point}`, context, hook.may);
       return true;
     },
 

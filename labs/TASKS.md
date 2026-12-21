@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (fifth hardening pass on null options, pack budget, subject selection and refusal paths: 656 tests, version 1.0.0, doctor PASS, four changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (seventh hardening pass on manifests, agent front matter, records, traveler guards, the cache and the levers: 669 tests, version 1.0.0, doctor PASS, six changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -428,6 +428,22 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] A revocation flag that is not a boolean is corrupt. `loadTravelerDocument` refused only `revoked === true`, so `1` or `"true"` loaded a document its author meant to revoke; `travelerDocument` refuses to write one. `test/traveler.test.mjs` holds four non-boolean values and `docs/reference/registry.md` states the rule.
 - [x] A malformed `reads` list is `bad_manifest` (`reads: 'GET'` reached `.map`, `reads: [null]` became the method `"NULL"`), an unwritable `fanout` body path is `bad_usage` rather than exit 70, and an unwritable traveler save is a refusal. `test/classify-core.test.mjs`, `test/fanout.test.mjs` and `test/traveler.test.mjs` hold the cases.
 - [x] `changelog.d/hardening-budget-subject-doors.md` carries the notes; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the sixth hardening pass (2026-12-21)
+- [x] An observe-only hook cannot stop a pipe. `callHook` rethrew every refusal and the registered `may` list was never passed, so `observe` and `observe + refuse` behaved the same at run time. The registry passes `may` now, an observe-only refusal is `hook_capability`, and `test/hooks.test.mjs` and `test/port.test.mjs` hold both engines.
+- [x] `runPipe` checks every collaborator it is handed. A null rendering, a non-function decider or guard, hooks without `run`, a trace without `plan`/`settle`/`toJSON`, a pace without `take`, a malformed traveler, a bad tier and a non-integer `at` are refusals, not `TypeError`s. `test/doors.test.mjs` holds each one.
+- [x] A table validates the answer it returns. `key`, `extra` and `extra.mergeMode` are checked at load in the engine and both ports, the ports refuse an empty `refuse` code, and `table-answer-key-is-not-a-string`, `table-answer-merge-mode-is-unknown` and `table-empty-refuse-code-is-refused` are conformance cases.
+- [x] PHP asserts the whole decision at the harness door and refuses an empty or non-string event key. `Contract::assertDecision` covers the reason, key and merge mode, and `test/php.test.mjs` holds four raw decisions.
+- [x] A fabric schema checks own fields. `hasOwnProperty` replaces `in`, required names must be non-empty strings, and `test/fabric.test.mjs` proves an inherited `toString` or `__proto__` is not a field.
+- [x] `changelog.d/hardening-capability-table-collaborators.md` carries the notes; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the seventh hardening pass (2026-12-21)
+- [x] `loadPack` refuses a manifest that is null, nameless or carries a bad hook declaration before the import, and `runWorker` refuses a null manifest as `bad_pack` and checks its timeout, buffer, guard and traveler before the child exists. `test/pack-module.test.mjs` holds both.
+- [x] The agent front matter parser builds null-prototype maps, `assertAgent` and `assertGate` read own fields, and an inherited or `__proto__` field is refused rather than accepted. `test/agent-schema.test.mjs` holds the parser and the validator.
+- [x] Record keys are own keys, `actionOf` refuses a trace with no entries list or a non-object entry, and `test/records.test.mjs` pins both.
+- [x] `travelerDocument`, `initTraveler` and `watchTraveler` name their shapes instead of destructuring them. `test/traveler.test.mjs` holds the five calls.
+- [x] The response cache checks its key, entry and loader, and `coalesce`, `squash`, `pace`, `expire`, `deferEvent` and `orderPerKey` check the lists and clocks they are handed. `test/response-cache.test.mjs` and `test/doors.test.mjs` hold the cases.
+- [x] `changelog.d/hardening-manifest-agent-records.md` carries the notes; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

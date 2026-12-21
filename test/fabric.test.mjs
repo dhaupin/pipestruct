@@ -243,6 +243,24 @@ test('a schema that contradicts itself or uses an unknown type is refused', () =
   assert.throws(() => fabric.schema({ id: 'c', version: 1, fields: { x: 'string' } }), code('duplicate_schema'));
 });
 
+test('a schema checks own fields, not the prototype chain', () => {
+  const fabric = wired();
+  fabric.schema({ id: 'strict', required: ['toString'], fields: { toString: 'string' } });
+  assert.throws(
+    () => fabric.validate({ schema: 'strict/1', value: {} }),
+    (error) => code('schema_violation')(error) && /missing toString/.test(error.message),
+  );
+  assert.equal(fabric.validate({ schema: 'strict/1', value: { toString: 'x' } }), true);
+
+  const protoFields = JSON.parse('{"__proto__":"string"}');
+  fabric.schema({ id: 'proto', required: ['__proto__'], fields: protoFields });
+  assert.throws(
+    () => fabric.validate({ schema: 'proto/1', value: {} }),
+    (error) => code('schema_violation')(error) && /missing __proto__/.test(error.message),
+  );
+  assert.equal(fabric.validate({ schema: 'proto/1', value: JSON.parse('{"__proto__":"x"}') }), true);
+});
+
 test('a registry is a document, and loading one goes through the same checks', () => {
   const fabric = createFabric();
   fabric.load({

@@ -47,6 +47,8 @@ MERGE_MODES = ("coalesce", "squash")
 
 def assert_decision(decided):
     """Every decider crosses this door: in process, through a mash, or in a sandbox."""
+    if not isinstance(decided, dict):
+        refuse("bad_decision", "a decision is an object")
     if not is_verdict(decided.get("verdict")):
         refuse("unknown_verdict", str(decided.get("verdict")))
     if not is_action(decided.get("action")):

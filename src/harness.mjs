@@ -5,6 +5,7 @@ import { createTrace } from './trace.mjs';
 import { HOOK, packHooks, runHook, runPackHooks } from './hooks.mjs';
 import { PERMISSION } from './fabric.mjs';
 import { LIFECYCLE, PHASE } from './stages.mjs';
+import { assertTier } from './tiers.mjs';
 import { assertStageAllowed } from './agent.mjs';
 
 // One pipe over a list of events. The harness owns the order of operations:
@@ -90,6 +91,28 @@ export function runPipe(options = {}) {
   if (!budget || typeof budget.spend !== 'function' || !Number.isInteger(budget.limit)) {
     refuse('bad_usage', 'runPipe needs a budget with a limit and spend()');
   }
+  assertTier(tier);
+  if (!Number.isInteger(at)) refuse('bad_usage', 'runPipe needs a whole-number start clock');
+  if (!rendering || typeof rendering !== 'object' || typeof rendering.send !== 'function' || typeof rendering.dials !== 'boolean') {
+    refuse('bad_usage', 'runPipe needs a rendering with send() and dials');
+  }
+  if (decider !== null && typeof decider !== 'function') refuse('bad_usage', 'a decider is a function');
+  if (hooks !== null && (typeof hooks !== 'object' || typeof hooks.run !== 'function')) {
+    refuse('bad_usage', 'runPipe needs hooks with run()');
+  }
+  if (trace !== null && (typeof trace !== 'object' || typeof trace.plan !== 'function' || typeof trace.settle !== 'function' || typeof trace.toJSON !== 'function')) {
+    refuse('bad_usage', 'a trace is an object with plan(), settle() and toJSON()');
+  }
+  if (pace !== null && (typeof pace !== 'object' || typeof pace.take !== 'function')) {
+    refuse('bad_usage', 'a pace needs take()');
+  }
+  if (guard !== null && typeof guard !== 'function') refuse('bad_usage', 'a guard is a function');
+  if (fabric !== null && (typeof fabric !== 'object' || Array.isArray(fabric))) {
+    refuse('bad_usage', 'a fabric is an object');
+  }
+  if (agent !== null && (typeof agent !== 'object' || Array.isArray(agent))) {
+    refuse('bad_manifest', 'an agent is a definition object');
+  }
   // A pipe is a request, so it runs inside a request stage or it does not run.
   // `request/after` is refused by name: an after stage only observes, and a
   // pipe that decided would be a post-phase rewriting history.
@@ -106,6 +129,14 @@ export function runPipe(options = {}) {
     // The stage's narrowed traveler is the one that acts, so the pipe inherits
     // the stage's authority rather than the caller's.
     traveler = traveler ?? stage.traveler;
+  }
+  if (traveler !== null) {
+    if (typeof traveler !== 'object' || typeof traveler.id !== 'string' || traveler.id.length === 0) {
+      refuse('unknown_traveler', 'a traveler handle names its id');
+    }
+    if (fabric && typeof traveler.assert !== 'function') {
+      refuse('unknown_traveler', 'a traveler under a fabric has assert()');
+    }
   }
   // An agent definition that lists its stages is a promise about where the agent
   // acts, and the runtime holds it to that promise.

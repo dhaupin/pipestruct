@@ -53,7 +53,7 @@ gate:
 | `color` | no | any label |
 | `gate` | no | see below |
 
-The schema is **closed**: an unknown key is a refusal, not a comment. A field nobody reads is a promise nobody keeps, and the point of a boilerplate is that a copy of it is already correct.
+The schema is **closed**: an unknown key is a refusal, not a comment. A field nobody reads is a promise nobody keeps, and the point of a boilerplate is that a copy of it is already correct. The closure is over the fields the file actually writes: the parser builds a null-prototype map, so a key named `__proto__` is an unknown key rather than a prototype, and a field inherited from an object prototype is not a field the schema accepts.
 
 ## The gate block
 

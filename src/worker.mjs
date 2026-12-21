@@ -12,6 +12,21 @@ import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
 
 const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
 
+function assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler }) {
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 0) refuse('bad_usage', 'a worker timeout is a non-negative whole number of milliseconds');
+  if (!Number.isInteger(maxBuffer) || maxBuffer < 1) refuse('bad_usage', 'a worker buffer is a positive whole number of bytes');
+  if (guard !== null && typeof guard !== 'function') refuse('bad_usage', 'a worker guard is a function');
+  if (fabric !== null && (typeof fabric !== 'object' || Array.isArray(fabric))) refuse('bad_usage', 'a worker fabric is an object');
+  if (traveler !== null) {
+    if (typeof traveler !== 'object' || typeof traveler.id !== 'string' || traveler.id.length === 0) {
+      refuse('unknown_traveler', 'a worker traveler handle names its id');
+    }
+    if (fabric && typeof traveler.assert !== 'function') {
+      refuse('unknown_traveler', 'a worker traveler under a fabric has assert()');
+    }
+  }
+}
+
 // Run a pack out of process. The registry gate happens before the process
 // exists, so a pack the registry does not allow never starts, and the child is
 // handed a role and the rules it may use rather than the ability to declare
@@ -38,9 +53,13 @@ export function runWorker(options = {}) {
   } = assertOptions(options, 'runWorker');
   if (typeof packDir !== 'string' || packDir.length === 0) refuse('bad_manifest', 'runWorker needs a pack directory');
   if (!Array.isArray(events)) refuse('bad_event', 'runWorker needs a list of events');
+  assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler });
   const manifestPath = join(packDir, 'pack.json');
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
   const manifest = readJsonFile(manifestPath, 'bad_manifest').value;
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    refuse('bad_pack', `${manifestPath}: pack.json is not an object`);
+  }
   const name = manifest.name;
   // A nameless manifest used to surface as `undefined announced itself as p`,
   // which sends the reader to the child instead of to the file that is wrong.
@@ -210,6 +229,7 @@ export function runForeignWorker(options = {}) {
     refuse('bad_usage', 'a foreign worker needs a command as a non-empty list of strings');
   }
   if (!Array.isArray(events)) refuse('bad_event', 'a foreign worker needs a list of events');
+  assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler });
   if (fabric) {
     if (!traveler) refuse('unknown_traveler', `pipe ${id} needs a traveler`);
     traveler.assert(PERMISSION.DECIDE, `pipe:${id}`);

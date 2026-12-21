@@ -24,10 +24,14 @@ final class Harness
         if (!in_array($klass, Contract::OP_CLASSES, true)) {
             Refusals::refuse('bad_event', $ident . ' has unknown class ' . $klass);
         }
+        $key = array_key_exists('key', $raw) ? $raw['key'] : null;
+        if ($key !== null && (!is_string($key) || $key === '')) {
+            Refusals::refuse('bad_event', $ident . ' has a key that is not a non-empty string');
+        }
         $seq = isset($raw['seq']) && is_int($raw['seq']) ? $raw['seq'] : 0;
         return array(
             'id' => $ident,
-            'key' => isset($raw['key']) ? $raw['key'] : null,
+            'key' => $key,
             'class' => $klass,
             'op' => isset($raw['op']) ? $raw['op'] : null,
             'seq' => $seq,
@@ -67,12 +71,7 @@ final class Harness
                 'at' => $clock,
             ));
             // The one boundary every decider crosses, in process or in a sandbox.
-            if (!Contract::isVerdict(isset($decided['verdict']) ? $decided['verdict'] : null)) {
-                Refusals::refuse('unknown_verdict', json_encode(isset($decided['verdict']) ? $decided['verdict'] : null));
-            }
-            if (!Contract::isAction(isset($decided['action']) ? $decided['action'] : null)) {
-                Refusals::refuse('unknown_action', json_encode(isset($decided['action']) ? $decided['action'] : null));
-            }
+            $decided = Contract::assertDecision($decided);
 
             $t->plan(array(
                 'event' => $event['id'],

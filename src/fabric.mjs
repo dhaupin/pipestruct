@@ -224,7 +224,12 @@ export function createFabric() {
         if (!TYPES.includes(type)) refuse('unknown_type', `${name}.${field}: ${type}`);
       }
       for (const field of required) {
-        if (!(field in fields)) refuse('schema_violation', `${name} requires ${field} but does not declare it`);
+        if (typeof field !== 'string' || field.length === 0) {
+          refuse('schema_violation', `${name} required names are non-empty strings`);
+        }
+        if (!Object.prototype.hasOwnProperty.call(fields, field)) {
+          refuse('schema_violation', `${name} requires ${field} but does not declare it`);
+        }
       }
 
       schemas.set(name, Object.freeze({
@@ -244,10 +249,12 @@ export function createFabric() {
         refuse('schema_violation', `${name}: value is not an object`);
       }
       for (const field of shape.required) {
-        if (!(field in value)) refuse('schema_violation', `${name}: missing ${field}`);
+        if (!Object.prototype.hasOwnProperty.call(value, field)) {
+          refuse('schema_violation', `${name}: missing ${field}`);
+        }
       }
       for (const [field, type] of Object.entries(shape.fields)) {
-        if (!(field in value)) continue;
+        if (!Object.prototype.hasOwnProperty.call(value, field)) continue;
         if (!matches(type, value[field])) {
           refuse('schema_violation', `${name}: ${field} is not ${type}`);
         }
