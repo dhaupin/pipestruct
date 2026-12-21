@@ -5,7 +5,6 @@ author: "Creadev.org"
 lang: "en"
 date: 2026-12-17
 last_modified_at: 2026-12-17
-nav_order: 2
 permalink: reference/what-it-is
 layout: default
 version: 1.0.0

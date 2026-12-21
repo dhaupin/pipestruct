@@ -5,7 +5,6 @@ author: "Creadev.org"
 lang: "en"
 date: 2026-10-23
 last_modified_at: 2026-10-23
-nav_order: 10
 layout: default
 version: 1.0.0
 permalink: search

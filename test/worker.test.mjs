@@ -24,6 +24,9 @@ const rendering = () => resolveRendering(createRenderings(), 'virtual', { tier: 
 
 const makePack = (name, source, manifest = {}) => {
   const dir = mkdtempSync(join(tmpdir(), 'pipestruct-worker-'));
+  // The fixture writes .js entries, so the tree says what Node needs to read
+  // them as ES modules; the loader's module check would otherwise refuse them.
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ type: 'module' }));
   const packDir = join(dir, name);
   mkdirSync(packDir);
   writeFileSync(join(packDir, 'pack.json'), JSON.stringify({

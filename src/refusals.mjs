@@ -39,6 +39,9 @@ export function refuse(code, detail) {
 // a caller reading "a finding" where nothing was decided. The bytes ride along
 // because a receipt hashes the file it read.
 export function readJsonFile(path, code) {
+  if (typeof path !== 'string' || path.length === 0) {
+    refuse('bad_usage', 'a file path must be a non-empty string');
+  }
   let bytes;
   try {
     bytes = readFileSync(path);
@@ -63,6 +66,9 @@ export function readJsonFile(path, code) {
 // write is a refusal, not an ENOENT that escapes as an engine error after the
 // decision was already made and printed.
 export function writeJsonFile(path, value, code = 'bad_usage') {
+  if (typeof path !== 'string' || path.length === 0) {
+    refuse('bad_usage', 'a file path must be a non-empty string');
+  }
   try {
     writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
   } catch (error) {

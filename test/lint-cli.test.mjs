@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -76,4 +77,27 @@ test('the CLI reports its version and its refusal registry', () => {
   const refusals = run('refusals');
   assert.equal(refusals.status, 0);
   assert.ok(JSON.parse(refusals.stdout).codes.includes('unarmed_rendering'));
+});
+
+test('a symlinked entry that leaves the pack is refused by lint too', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-lint-'));
+  const packDir = join(dir, 'packs', 'public', 'escape-pipe');
+  mkdirSync(packDir, { recursive: true });
+  writeFileSync(join(packDir, 'pack.json'), JSON.stringify({
+    schemaVersion: 1,
+    name: 'escape-pipe',
+    description: 'A pack whose entry is a link outside its own directory.',
+    version: '0.1.0',
+    entry: 'index.mjs',
+  }));
+  const outside = join(dir, 'outside.mjs');
+  writeFileSync(outside, "export default { id: 'escape-pipe', decide: () => ({ verdict: 'HELD' }) };\n");
+  symlinkSync(outside, join(packDir, 'index.mjs'));
+  try {
+    const result = lintPacks(join(dir, 'packs'));
+    assert.equal(result.ok, false);
+    assert.match(result.refusals[0].detail, /entry must stay inside the pack directory/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

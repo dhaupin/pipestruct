@@ -8,7 +8,7 @@ import { PERMISSION } from './fabric.mjs';
 import { runPipe } from './harness.mjs';
 import { LAYER } from './layers.mjs';
 import { payloadJson, readJsonFile, refuse } from './refusals.mjs';
-import { assertSurface, confineEntry } from './surface.mjs';
+import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
 
 const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
 
@@ -48,6 +48,7 @@ export function runWorker({
   }
   const entry = confineEntry(packDir, manifest.entry);
   if (!existsSync(entry)) refuse('missing_entry', `${name}: ${manifest.entry}`);
+  assertModuleEntry(entry);
 
   // The surface is read here, in the parent, before the child is spawned: the
   // child's job is to import one pack and answer, so it is the parent that
@@ -203,7 +204,7 @@ export function runForeignWorker({
   mode = 'live',
 } = {}) {
   if (typeof id !== 'string' || id.length === 0) refuse('bad_usage', 'a foreign worker needs an id');
-  if (!Array.isArray(command) || command.length === 0 || typeof command[0] !== 'string') {
+  if (!Array.isArray(command) || command.length === 0 || command.some((part) => typeof part !== 'string' || !part)) {
     refuse('bad_usage', 'a foreign worker needs a command as a non-empty list of strings');
   }
   if (!Array.isArray(events)) refuse('bad_event', 'a foreign worker needs a list of events');

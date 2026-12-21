@@ -391,8 +391,29 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [ ] Open: create the `v1.0.0` tag when the owner is ready. That run is the OIDC publish and the GitHub release.
 - [ ] Open: remove the `0.0.0-stage` placeholder from npm if it was not deliberate.
 
+## 1.0.0 - the docs on-ramp (2026-12-21)
+- [x] `docs/start.md`: install, run a shipped pack, read the receipt, write a first pack, and the exit codes. Every command was run against the installed tarball.
+- [x] `docs/recipes.md`: eight tasks with the command and the receipt each one printed, from pacing a serial API to a fan-out over two traces.
+- [x] `docs/faq.md` and a rebuilt docs home: the first 60 seconds, a path per reader, and the questions a new user asks.
+- [x] `README.md` begins with the same 60 seconds, lists the real package surfaces, and stops claiming 0.9.0 as the only version.
+- [x] The six shipped packs carry the `README.md` the docs said every pack has, and `packs/README.md` describes them instead of the shell's empty-directory boilerplate.
+- [x] `CONTRIBUTING.md` and `SECURITY.md`: the gates, the fragment rule, the private vulnerability channel, and the rules a security fix has to keep.
+- [x] `docs/discussions/announcing-v1.0.0.md` is drafted; the index's `live` cell is `staged - not on npm yet` until the tag is cut.
+- [x] `assertModuleEntry` (`src/surface.mjs`): a `.js` pack entry under `"type": "commonjs"` is `bad_manifest` with the `.mjs` fix, before the import or the worker spawn. `test/pack-module.test.mjs` holds the six cases, and `lint` reads the same helper so a clean tree cannot name a pack the loader refuses. A package with no `type` is left to Node's syntax detection; the docs teach `.mjs` because it is the portable name.
+- [x] coreforge 1.10.2: the shell pin moved from 1.9.0; `DOCS GEMS` compares `docs/_config.yml` with `docs/Gemfile` (in step), `update` ignores `packs/public/.gitkeep`, and the re-rendered lane uses `verify-release --allow auto` plus `--no-bin-probe` (`site.config.js` `release.binProbe: false`). The three shell docs conflicts took the 1.10.0 text; `packs/README.md` stayed this repo's. One order for the docs sidebar: 28 pages and the three shared sources dropped the inert sidebar order field, so `docs/_data/nav.yml` is the only order. `docs-deploy.yml` and `docs/packages.md` were skipped (the repo's lane is `docs.yml`; no `docs.packages`).
+- [ ] Open: create the `v1.0.0` tag when the owner is ready. That run is the OIDC publish and the GitHub release.
+
+## 1.0.0 - the wall walk (2026-12-21)
+- [x] Every CLI verb, the first-run docs, the recipes, the six shipped packs, the nine stages, both ports and the gates, run from a fresh tarball install. The first-run path and seven of the eight recipes matched their printed output.
+- [x] The ledger recipe's `--ledger .pipe/budget.json` was `ledger_unwritable` because the lock file's parent did not exist. `createFileLedger` creates the parent on first use, a parent that is a file refuses, and a non-string path is `bad_usage`; `test/ledger.test.mjs` holds the three.
+- [x] `createFileLedger` and `createLedgerBudget` were imported from the package root in `docs/reference/runtime.md` and never exported. Both are exported now, and `test/package-surface.test.mjs` parses every root import in the docs and README and refuses a name the entry does not export.
+- [x] `docs/reference/stable-surface.md` said the JS ledger was schema 2 with subject and claim keys. It is schema 1, `{ schemaVersion: 1, spent }`; schema 2 is the PHP port.
+- [x] The stateless `provision` and `revoke` CLI wrappers are removed. A registry built by one CLI process dies with it, so the pair could never name one instance; the registry API remains for in-process callers and the traveler document is the durable instance. `test/cli-exit.test.mjs` pins the removal.
+- [x] The WordPress live leg needs a WordPress install, so it was skipped honestly; the PHP harness, the port conformance and the PHP selftest ran instead.
+- [x] The usage and schema pass: a flag with no value is a `bad_usage` refusal in `run`, `core`, `layers` and `receipt`, and a foreign worker command is a non-empty list of strings; a null registry list is `schema_violation`; a table or mash `decide` with no event is `bad_event` in the engine and both ports; a symlinked pack entry is confined at lint; `readJsonFile` and `writeJsonFile` guard the path. `test/cli-exit.test.mjs`, `test/doors.test.mjs`, `test/lint-cli.test.mjs`, `test/fabric.test.mjs`, `test/table.test.mjs`, `test/mash.test.mjs` and `test/port.test.mjs` hold the cases.
+
 ## Queue watch (autopilot)
 - **0.9.0 is published and released**: on npm (`latest`, shasum `8dd4036a172f30da78fbd6d6e2649b83314a94e9`), tagged `v0.9.0` at `9fe2d7d`, GitHub release with the same tarball, and a fresh registry install passes the consumer check. The trusted publisher is configured for `publish.yml`, so 1.0.0 is the next cut and it goes over OIDC with provenance. The 0.9.0 tag run's only red job is `verify`, which demands provenance a token publish cannot carry; that is a coreforge lane gap, not a release defect.
 - Zero open issues. The three Dependabot PRs are taken as one tested PR: `actions/checkout` 4 to 7.0.1, `actions/setup-node` 4 to 7.2.0, and the freestruct docs lane 1.5 to 1.6. The action pins match what `publish.yml` has run since 0.9.0, so the tag lane already proves them.
-- Nothing from packstruct or coreforge is waiting on us; packstruct's `entry` rule is answered (required, and its `.py` wall is pinned in `test/packstruct.test.mjs`), so the shipped foreign pack waits on a profile there rather than on a question here.
+- Nothing from packstruct is waiting on us; its `entry` rule is answered (required, and its `.py` wall is pinned in `test/packstruct.test.mjs`), so the shipped foreign pack waits on a profile there rather than on a question here. coreforge 1.10.2 is installed; the only lane gap left is the 0.x token-provenance check for a manual cut, and 1.0.0 is OIDC, so it is not on the path.
 - Next pass through the clay: a 1.0.0 cut once the stable-surface audit is accepted.

@@ -8,17 +8,34 @@
   items:
   - title: Overview
     url: /
+  - title: Start here
+    url: /start
   - title: Why a broker
     url: /why/
   - title: What ships
     url: /what/
   - title: How to adopt it
     url: /how/
-  - title: Run it
-    url: /guides
+  - title: FAQ
+    url: /faq
 
-- title: Guides
+- title: Build
   items:
+  - title: Recipes
+    url: /recipes
+  - title: Writing a pack
+    url: /reference/writing-a-pack
+  - title: In front of an agent
+    url: /guides/run-an-agent
+  - title: Agents
+    url: /reference/agents
+  - title: Classifiers
+    url: /reference/classifiers
+
+- title: Run it
+  items:
+  - title: All guides
+    url: /guides
   - title: On Node
     url: /guides/run-node
   - title: In Python
@@ -27,8 +44,6 @@
     url: /guides/run-php
   - title: On WordPress
     url: /guides/run-wordpress
-  - title: In front of an agent
-    url: /guides/run-an-agent
 
 - title: Reference
   items:
@@ -36,8 +51,6 @@
     url: /reference/what-it-is
   - title: The pipe contract
     url: /reference/pipe-contract
-  - title: Writing a pack
-    url: /reference/writing-a-pack
   - title: The extension layers
     url: /reference/extension-layers
   - title: Tenants
@@ -48,18 +61,14 @@
     url: /reference/stages
   - title: Hooks
     url: /reference/hooks
-  - title: Agents
-    url: /reference/agents
-  - title: Classifiers
-    url: /reference/classifiers
   - title: The runtime
     url: /reference/runtime
   - title: Records
     url: /reference/records
-  - title: The stable surface
-    url: /reference/stable-surface
   - title: A run, end to end
     url: /reference/worked-example
+  - title: The stable surface
+    url: /reference/stable-surface
 
 - title: The rig
   items:

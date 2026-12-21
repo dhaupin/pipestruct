@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, relative, resolve, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { refuse } from './refusals.mjs';
@@ -356,4 +356,52 @@ export function confineEntry(dir, entry) {
     refuse('bad_manifest', `entry ${entry} resolves outside ${basename(base)}`);
   }
   return target;
+}
+
+// Node decides whether a .js file is a module by the nearest package.json, and
+// a pack entry is an ES module. A .js entry under `"type": "commonjs"` throws a
+// SyntaxError out of the import, which the CLI can only report as an engine bug
+// on a file the caller named. Naming the file .mjs loads it whatever the parent
+// says, so the loader refuses the explicit CommonJS case with the fix instead
+// of letting the stack speak. A package with no type is left to Node's syntax
+// detection; .mjs is still the portable name, and the docs teach it. The lint
+// reads the same answer, because a clean report for a pack the loader refuses
+// is the drift this gate exists to prevent.
+export function moduleEntryProblem(entryPath) {
+  const file = basename(entryPath);
+  if (/\.mjs$/i.test(file)) return null;
+  if (/\.cjs$/i.test(file)) {
+    return `${entryPath} is CommonJS, and a pack entry is an ES module; name it .mjs`;
+  }
+  if (!/\.js$/i.test(file)) {
+    return `${entryPath} is not an ES module file; a pack entry ends in .mjs, or .js inside a package that sets "type": "module"`;
+  }
+  let dir = dirname(entryPath);
+  for (;;) {
+    const manifest = join(dir, 'package.json');
+    if (existsSync(manifest)) {
+      let type;
+      try {
+        type = JSON.parse(readFileSync(manifest, 'utf8')).type;
+      } catch {
+        return `${manifest} is not valid JSON, so ${file} cannot be read as a module`;
+      }
+      if (type === 'module') return null;
+      if (type === 'commonjs') {
+        return `${entryPath} is a .js file under a package that sets "type": "commonjs", and a pack entry is an ES module; name it .mjs or set "type": "module" in ${manifest}`;
+      }
+      if (type !== undefined) {
+        return `${manifest} sets "type": ${JSON.stringify(type)}, which Node does not accept; a pack entry is an ES module, so set "type": "module" or name it .mjs`;
+      }
+      return null;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+export function assertModuleEntry(entryPath) {
+  const problem = moduleEntryProblem(entryPath);
+  if (problem) refuse('bad_manifest', problem);
 }

@@ -3,7 +3,6 @@ permalink: theme/
 layout: default
 title: The theme and its primitives
 description: The token scales, the primitives that consume them, and the gates that refuse a literal.
-nav_order: 3
 version: 1.0.0
 ---
 
@@ -103,6 +102,18 @@ To see where a tree stands, run the census:
     node lib/gates/shell-fork.cjs --root <tree> [--json]
 
 It classifies the tree's `docs/_layouts/default.html` as `template` (matches the shipped layout), `forked` (differs, and the report names the lines), or `absent`. It always exits 0: a fork is a fact to migrate, not a failure. The `--json` shape is what railyard's `doctor` renders.
+
+## A package section can style itself
+
+A projected package section is part of the one docs site and rides the site's single pack, which is what keeps the brand census possible. What it still needs is a hook, because "this section wants a wider table" should not cost a site-wide rule.
+
+`sync` writes the mount onto every page it projects as `section:`, and the layout turns that into `<html data-section="<mount>">`. A site's `docs/assets/site.css` can then scope a rule to one section, using the pack's tokens like every other rule:
+
+```css
+[data-section="security"] .table { --measure: var(--measure-wide); }
+```
+
+The attribute is derived, never authored: a package declares its `dir` and optional `mount` in `site.config.js`, and the section follows. A page the site writes itself has no `section`, so the attribute is simply absent.
 
 ## The paper, and the boot that paints it
 

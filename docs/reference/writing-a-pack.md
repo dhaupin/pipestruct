@@ -4,8 +4,7 @@ description: "The lowest rung: define a policy with three files and no other lay
 author: "Creadev.org"
 lang: "en"
 date: 2026-12-17
-last_modified_at: 2026-12-17
-nav_order: 8
+last_modified_at: 2026-12-21
 permalink: reference/writing-a-pack
 layout: default
 version: 1.0.0
@@ -13,16 +12,16 @@ version: 1.0.0
 
 # Writing a pack
 
-You do not have to write an adapter, a connector, a server or a service. Most extensions are a pack, and a pack is three files.
+You do not have to write an adapter, a connector, a server or a service. Most extensions are a pack: two required files, and a third that states the rule.
 
 ```text
 packs/public/pipe-your-idea/
-  pack.json     the manifest, per the packstruct spec
-  index.js      the pipe: what happens to an event
+  pack.json     the manifest, per the packstruct spec (required)
+  index.mjs     the pipe: what happens to an event (required)
   README.md     the rule, stated before the module is described
 ```
 
-`packs/public` is the community surface. A pack declares its tier, so a public pack cannot quietly become private later, and the tier is the disclosure claim rather than a label.
+The tier is the directory a pack sits in (`public` or `local`), so a public pack cannot quietly become private later, and the tier is the disclosure claim rather than a label. A pack of your own can live in any tree; `packs/public` is this repository's community surface, not a requirement.
 
 ## The manifest
 
@@ -32,12 +31,14 @@ packs/public/pipe-your-idea/
   "name": "pipe-your-idea",
   "description": "One sentence about the policy this holds and what it refuses.",
   "version": "0.1.0",
-  "entry": "index.js",
+  "entry": "index.mjs",
   "hooks": { "afterDecide": "countVerdicts" }
 }
 ```
 
 The manifest is checked against a schema the operator loads, not one the pack brings, so a manifest cannot describe itself into validity. `hooks` is optional and maps a frame point to an export name in the entry module.
+
+The entry is an ES module. Name it `.mjs` unless the nearest `package.json` sets `"type": "module"`; Node reads a `.js` file as CommonJS otherwise, and the import fails before the pack can decide. The loader refuses that case with `bad_manifest` and names the fix.
 
 ## The pipe
 
@@ -49,7 +50,7 @@ export default {
   appliesTo: (event) => event.class === 'serial',
 
   decide({ event, state, budget }) {
-    if (!budget.left) {
+    if (budget.exhausted) {
       return decision({ verdict: VERDICT.BOUNDED, action: ACTION.DEFER, reason: 'no budget' });
     }
     return decision({ verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'plain' });
@@ -148,11 +149,36 @@ That is the point of the engine rather than a limitation of it. A pack that need
 
 A record format is a payload. The `.this` format is arriving as a pack input: a record is what an event carries, and a pack decides what happens to it, which is the same contract as any other payload. Nothing in the frame knows what a record is, which is why the format can arrive as a pack rather than as a change to the engine.
 
-## The check
+## Lint it and run it
+
+The gate reads the manifest and the tree. It does not run your code, so a hostile pack cannot execute during the check.
 
 ```console
-$ pipestruct lint packs/public
-{ "ok": true, "verdicts": [ { "pack": "pipe-your-idea", "verdict": "HELD" } ] }
+$ pipestruct lint ./my-packs
+{
+  "ok": true,
+  "verb": "lint",
+  "dir": "./my-packs",
+  "verdicts": [ { "pack": "pipe-your-idea", "verdict": "HELD" } ],
+  "refusals": []
+}
 ```
 
-The gate reads the manifest and the tree. It does not run your code, so a hostile pack cannot execute during the check, and the same gate is what `pipestruct stage publish before` runs before this repository publishes.
+A run is the other half. The pack above forwards a serial event:
+
+```json
+[{"id":"r1","class":"serial","seq":0,"payload":{"path":"/repos/acme/app"}}]
+```
+
+```console
+$ pipestruct run --pack ./my-packs/public/pipe-your-idea --events ./serial.json
+{
+  "ok": true,
+  "verb": "run",
+  "tier": "staging",
+  "rendering": "virtual",
+  "receipts": [ { "event": "r1", "action": "forward", "verdict": "HELD", "reason": "plain", "outcome": "virtual" } ]
+}
+```
+
+The same lint runs in this repository's CI, and `pipestruct stage publish before` is the stage that may refuse a publish. A pack from outside this repository runs out of process behind `worker: 1`, where the boundary is a process and not a scan.

@@ -5,7 +5,6 @@ author: "Creadev.org"
 lang: "en"
 date: 2026-12-21
 last_modified_at: 2026-12-21
-nav_order: 14
 permalink: reference/stable-surface
 layout: default
 version: 1.0.0
@@ -39,7 +38,7 @@ Within 1.x a change is additive. A release may add a verb, a registered refusal 
 | The pack surface | `spec/pack-surface.md` | the allowlist may shrink only in a major |
 | The worker wire | `spec/worker.md` | add a message; the decision shape is fixed |
 | The dialect manifest | `ports/*/dialect.json` | add a key with a default |
-| The ledger document | `src/ledger.mjs` schema 2 | add a key; the subject and claim row keys are fixed |
+| The ledger document | `src/ledger.mjs` schema 1 | add a key; `schemaVersion` and `spent` stay |
 | The pipe contract | `spec/SPEC.md` v1 | the decision vocabulary and the settle order are fixed |
 
 ## What is not frozen

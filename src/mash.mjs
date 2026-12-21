@@ -49,6 +49,9 @@ export function mash(packs, options = {}) {
     },
 
     decide(context) {
+      if (!context || typeof context !== 'object' || Array.isArray(context) || !context.event || typeof context.event !== 'object' || Array.isArray(context.event)) {
+        refuse('bad_event', 'a mash decides an event object');
+      }
       const { event } = context;
       const considered = [];
       let winner = null;

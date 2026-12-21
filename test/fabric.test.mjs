@@ -317,3 +317,13 @@ test('a declaration that is not an object is refused, never a TypeError', () => 
   }
   assert.throws(() => createFabric().load({ document: [] }), code('schema_violation'));
 });
+
+test('a registry document with a null list is malformed, not empty', () => {
+  for (const field of ['objects', 'groups', 'schemas']) {
+    assert.throws(
+      () => createFabric().load({ document: { [field]: null } }),
+      code('schema_violation'),
+      `a null ${field} list is a refusal`,
+    );
+  }
+});

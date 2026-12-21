@@ -136,3 +136,13 @@ test('a table pack that is not an object is a refusal', () => {
     assert.throws(() => packFromTable(spec), code('bad_manifest'), `${JSON.stringify(spec)} must be refused`);
   }
 });
+
+test('a table decider called without an event is bad_event', () => {
+  for (const context of [undefined, null, {}, { event: null }, { event: [] }, []]) {
+    assert.throws(
+      () => pack().decide(context),
+      code('bad_event'),
+      `context ${JSON.stringify(context)} must be refused`,
+    );
+  }
+});

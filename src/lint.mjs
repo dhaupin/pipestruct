@@ -1,6 +1,6 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { basename, join, resolve, sep } from 'node:path';
-import { scanSurface } from './surface.mjs';
+import { scanSurface, moduleEntryProblem } from './surface.mjs';
 
 const SEMVER = /^\d+\.\d+\.\d+/;
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -60,6 +60,20 @@ export function lintPacks(root) {
       problems.push('entry must stay inside the pack directory');
     } else if (!existsSync(join(dir, manifest.entry))) {
       problems.push('entry must name an existing file');
+    } else {
+      // The loader resolves the real path, because a symlink inside the pack
+      // that points outside is the same escape with a file's blessing. The lint
+      // has to read the same rule or a clean report names a pack the loader
+      // refuses.
+      try {
+        const base = realpathSync(resolve(dir));
+        const target = realpathSync(join(dir, manifest.entry));
+        if (!target.startsWith(`${base}${sep}`)) {
+          problems.push('entry must stay inside the pack directory');
+        }
+      } catch {
+        problems.push('entry must name an existing file');
+      }
     }
     if (manifest.hooks !== undefined) {
       const points = ['beforeDecide', 'afterDecide', 'afterForward', 'onRefusal'];
@@ -83,14 +97,22 @@ export function lintPacks(root) {
     if (problems.length) {
       refusals.push({ code: 'pipestruct_bad_manifest', detail: `${name}: ${problems.join('; ')}` });
     } else {
-      // A manifest can be perfect and the module can still reach for the host.
-      // The surface is part of the manifest's promise, so lint reads it here
-      // rather than waiting for the first run to import something it should not.
-      const surface = scanSurface(join(dir, manifest.entry));
-      for (const finding of surface.findings) {
-        refusals.push({ code: `pipestruct_${finding.code}`, detail: `${name}: ${finding.detail}` });
+      // A manifest can be perfect and the module can still reach for the host,
+      // or fail to load as a module at all. The lint reads the same entry rule
+      // as the loader, because a clean report for a pack that cannot run is the
+      // drift this gate exists to prevent.
+      const moduleProblem = moduleEntryProblem(join(dir, manifest.entry));
+      if (moduleProblem) {
+        refusals.push({ code: 'pipestruct_bad_manifest', detail: `${name}: ${moduleProblem}` });
+      } else {
+        // The surface is part of the manifest's promise, so lint reads it here
+        // rather than waiting for the first run to import something it should not.
+        const surface = scanSurface(join(dir, manifest.entry));
+        for (const finding of surface.findings) {
+          refusals.push({ code: `pipestruct_${finding.code}`, detail: `${name}: ${finding.detail}` });
+        }
+        if (surface.ok) verdicts.push({ pack: manifest.name, verdict: 'HELD' });
       }
-      if (surface.ok) verdicts.push({ pack: manifest.name, verdict: 'HELD' });
     }
   }
 

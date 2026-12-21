@@ -8,8 +8,11 @@ namespace Pipestruct;
 
 final class Table
 {
-    public static function packFromTable(array $spec)
+    public static function packFromTable($spec)
     {
+        if (!is_array($spec)) {
+            Refusals::refuse('bad_manifest', 'a table pack is an object carrying an id, rules and a fallback');
+        }
         $ident = isset($spec['id']) ? $spec['id'] : null;
         if (!is_string($ident) || $ident === '') {
             Refusals::refuse('bad_manifest', 'a table pack needs an id');
@@ -45,7 +48,10 @@ final class Table
             }
         }
 
-        $decide = function (array $context) use ($rules, $fallback) {
+        $decide = function ($context) use ($rules, $fallback, $ident) {
+            if (!is_array($context) || !isset($context['event']) || !is_array($context['event'])) {
+                Refusals::refuse('bad_event', $ident . ': a table decides an event object');
+            }
             $event = $context['event'];
             foreach ($rules as $rule) {
                 if (!self::matches($rule['when'], $event)) {

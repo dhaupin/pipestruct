@@ -102,6 +102,176 @@ const refusals = [
     args: ['run', '--pack', pack, '--events', file('empty2.json', '[]'), '--trace', scratch],
     code: 'pipestruct_bad_usage',
   },
+  {
+    what: 'a run with no --pack or --events',
+    args: ['run'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a run with no --events',
+    args: ['run', '--pack', pack],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a run with no --pack',
+    args: ['run', '--events', file('empty3.json', '[]')],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a replay with no trace or pack',
+    args: ['replay'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a replay with a trace and no pack',
+    args: ['replay', '--trace', file('empty-trace.json', '{"schema":"trace: 1","entries":[]}')],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'an audit with no trace',
+    args: ['audit'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a packs listing with no directory',
+    args: ['packs'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a lint with no directory',
+    args: ['lint'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a stage with no lifecycle or phase',
+    args: ['stage'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a stage with a lifecycle and no phase',
+    args: ['stage', 'ci'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'an agent with a flag and no value',
+    args: ['agent', '--dir'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a packs listing with a flag and no value',
+    args: ['packs', '--dir'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a lint with a flag and no value',
+    args: ['lint', '--dir'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a receipt with a flag and no value',
+    args: ['receipt', '--file'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a fanout with a flag and no value',
+    args: ['fanout', '--action'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a run with a pack flag and no value',
+    args: ['run', '--pack', '--events', file('empty4.json', '[]')],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a run with an events flag and no value',
+    args: ['run', '--pack', pack, '--events'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a run with a ledger flag and no value',
+    args: ['run', '--pack', pack, '--events', file('empty5.json', '[]'), '--ledger'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a run with a traveler flag and no value',
+    args: ['run', '--pack', pack, '--events', file('empty6.json', '[]'), '--traveler'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a run with a trace flag and no value',
+    args: ['run', '--pack', pack, '--events', file('empty7.json', '[]'), '--trace'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a run with a tier flag and no value',
+    args: ['run', '--pack', pack, '--events', file('empty8.json', '[]'), '--tier'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a run with a rendering flag and no value',
+    args: ['run', '--pack', pack, '--events', file('empty9.json', '[]'), '--rendering'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a run with a budget flag and no value',
+    args: ['run', '--pack', pack, '--events', file('empty10.json', '[]'), '--budget'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a replay with a trace flag and no value',
+    args: ['replay', '--trace', '--pack', pack],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'an audit with a trace flag and no value',
+    args: ['audit', '--trace'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a receipt with a pack flag and no value',
+    args: ['receipt', file('empty-trace2.json', '{"schema":"trace: 1","entries":[]}'), '--pack'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a receipt with a by flag and no value',
+    args: ['receipt', file('empty-trace3.json', '{"schema":"trace: 1","entries":[]}'), '--by'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a receipt with a location flag and no value',
+    args: ['receipt', file('empty-trace4.json', '{"schema":"trace: 1","entries":[]}'), '--location'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a receipt with an out flag and no value',
+    args: ['receipt', file('empty-trace5.json', '{"schema":"trace: 1","entries":[]}'), '--out'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a fanout with a by flag and no value',
+    args: ['fanout', '--action', 'x', file('empty-trace6.json', '{"schema":"trace: 1","entries":[]}'), '--by'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a fanout with a location flag and no value',
+    args: ['fanout', '--action', 'x', file('empty-trace7.json', '{"schema":"trace: 1","entries":[]}'), '--location'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a fanout with an out flag and no value',
+    args: ['fanout', '--action', 'x', file('empty-trace8.json', '{"schema":"trace: 1","entries":[]}'), '--out'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a core with a flag and no value',
+    args: ['core', '--dir'],
+    code: 'pipestruct_bad_usage',
+  },
+  {
+    what: 'a layers with a flag and no value',
+    args: ['layers', '--dir'],
+    code: 'pipestruct_bad_usage',
+  },
 ];
 
 for (const { what, args, code } of refusals) {
@@ -145,5 +315,16 @@ test('version answers to the verb and to the flags npm taught everyone', () => {
     const result = run(flag);
     assert.equal(result.status, 0, `${flag}: ${result.stderr}`);
     assert.deepEqual(JSON.parse(result.stdout), expected, `${flag} must answer like the verb`);
+  }
+});
+
+// A registry built by one CLI process dies with it, so `provision` then
+// `revoke` could never name the same instance. The durable instance is the
+// traveler document; the registry API remains for in-process callers.
+test('the stateless registry helpers are not CLI verbs', () => {
+  for (const verb of ['provision', 'revoke']) {
+    const result = run(verb);
+    assert.equal(result.status, 2, `${verb}: ${result.stderr}`);
+    assert.equal(JSON.parse(result.stderr).code, 'pipestruct_unknown_verb');
   }
 });

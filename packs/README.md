@@ -1,35 +1,59 @@
 # packs/ - the extension-surface directory
 
-This directory is the shell's slot for **packs**: optional, self-contained extension bundles that adopters (or you) drop in to teach a host new behaviors. It ships EMPTY on purpose - the `packs/` contract is a family spec, not shell content.
+This directory holds packs: self-contained policy bundles that teach the frame what to do with an event. It is not empty. Six packs ship in `packs/public`, and they are the examples the docs run.
 
-## The shape (the 30-second version)
+## The shape
 
-```
+```text
 packs/public/<pack-name>/     tracked, shipped packs
-packs/local/<pack-name>/      gitignored, private packs (same semantics,
-                              different visibility - nothing about a pack's
-                              loading changes based on where it lives)
-  pack.json                   REQUIRED manifest (schemaVersion 1)
-  <entry file>                REQUIRED - the module pack.json's "entry" names
+packs/local/<pack-name>/      gitignored, private packs (same semantics, different visibility)
+  pack.json                   required manifest (schemaVersion 1)
+  <entry>                     required - the module pack.json's "entry" names
+  README.md                   the rule, stated before the module is described
 ```
 
-`pack.json` at SPEC v1: `schemaVersion` (must be 1), `name` (kebab-case, MUST match its directory name), `description`, `version` (the pack's OWN semver - never bump it for shell releases), `entry` (relative path, must exist), optional `armedByKey`, plus acknowledged host-owned keys (`env` claims block, `plugins`, `package`). Extra keys/files are allowed.
+`pack.json` at SPEC v1: `schemaVersion` (must be 1), `name` (kebab case, must match its directory), `description`, `version` (the pack's own semver, never bumped for an engine release), `entry` (a relative path that must exist), optional `armedByKey`, plus the host-owned keys the spec acknowledges. Extra files are allowed.
+
+The entry is an ES module. Name it `index.mjs` unless the nearest `package.json` sets `"type": "module"`; Node reads a `.js` file as CommonJS otherwise, and the loader refuses that case with `bad_manifest` and names the fix.
+
+## The six that ship
+
+| pack | class it handles | what it decides |
+| --- | --- | --- |
+| `pipe-write-coalesce` | coalescible | last write wins per key at the flush; a force push is exempt and forwards alone |
+| `pipe-tree-squash` | squashable | many writes of one tree become one commit; a serial operation is refused |
+| `pipe-mutative-pace` | serial | one operation at a time, spaced, `Retry-After` obeyed with a one hour ceiling |
+| `pipe-conditional-cache` | read | remembers an etag per key and sends `If-None-Match`; a `304` reuses the body and does not spend |
+| `pipe-header-policy` | read with headers | baseline security headers, a CSP for HTML, a refusal for a CORS pair that cannot hold |
+| `pipe-secret-scan` | any | refuses a payload carrying a credential shape, naming the pattern and the path and never the value |
+
+Every pack has a `README.md` beside its manifest with its full rule.
+
+## Add one
+
+Copy a shipped pack, rename the directory and the manifest, and write the rule in the README first. Then check it and run it:
+
+```bash
+PACKS="$(npm root)/pipestruct/packs/public"
+npx pipestruct lint ./packs
+npx pipestruct run --pack "$PACKS/pipe-write-coalesce" --events ./events.json
+```
+
+A pack imports only `pipestruct/contract` and `pipestruct/refusals`; the surface gate refuses anything else before the module is imported. A pack from outside this repository runs out of process behind `worker: 1` by default, where the boundary is a process rather than a scan. [Writing a pack](../docs/reference/writing-a-pack.md) is the long form, and [Recipes](../docs/recipes.md) is the same frame applied to eight tasks.
 
 ## Who owns what (the struct family)
 
-- **The spec** lives in SPEC v1, [dhaupin/packstruct](https://github.com/dhaupin/packstruct) - the frozen manifest table, entry profiles, lifecycle norms, and the `implements: packstruct@1` pin convention.
-- **packstruct** is also the linter: `packstruct lint <packs-dir>` enforces the manifest grammar + directory contract (exit 0 conforming / 1 violations / 2 usage error). Adopting repos pin the SPEC commit and wire the lint lane in CI - see dhaupin/crashtest's lane for the working shape (pinned-SHA clone, lint + receipt byte-compare).
-- **dhaupin/crashtest** is the `scenario`-profile reference implementation: its loaders execute hostile scenarios in-process against a fake transport (the fake transport IS the product - zero sockets), and its docs + packs (`packs/public/*/pack.json`) double as the real-world corpus packstruct lints against.
-- **dhaupin/poststruct** is the `check`-profile sibling: declarative, pure-reading verifiers over files on disk. It is queued on the same SPEC; its birth thread reserves its column in the shared refusal matrix.
-- **dhaupin/eyestruct** is the `check`-profile capture lane: it loads `eye-shapes` / `eye-text-leg` / `eye-ci-gate` through the same pinned SPEC, conformance-checked at load, so its `implements: packstruct@1` pin is verifiable rather than honorary.
-- **dhaupin/govstruct** is the govern arm: it holds `registry.v1.json` and `members/<id>.json` - the family roster this rig's site half is a member of. It lints its own pack battery through the same SPEC and publishes the per-member conformance status the family reads.
+- **The spec** lives in [dhaupin/packstruct](https://github.com/dhaupin/packstruct): the frozen manifest table, the entry profiles, the lifecycle norms and the `implements: packstruct@1` pin convention.
+- **packstruct** is also the linter: `packstruct lint <packs-dir>` enforces the manifest grammar and the directory contract. Adopting repos pin the SPEC and wire the lane in CI.
+- **crashtest** is the `scenario`-profile reference implementation, and its packs double as the corpus packstruct lints against.
+- **poststruct** is the `check`-profile sibling, for pure-reading verifiers over files on disk.
+- **eyestruct** is the `check`-profile capture lane for visual memory.
+- **govstruct** holds the family roster; **coreforge** rigs the site half, **monoforge** stamps the repo half, and **railyard** composes them.
 
-The two forges compose a member's two halves and are not arms themselves: **coreforge** (the shell's rig) rigs the site half, **monoforge** stamps the repo half, and **railyard** composes them.
+This repository implements the `pipe` profile. A change to `src/packs.mjs` or the `decide` contract is a change to a published profile, so check the packstruct row before moving a rule.
 
-## Shell rules for this directory
+## Rules for this directory
 
-- One manifest grammar: manifest shape validates ONCE. If your host adds meaning to a key, that is a host-owned extension - the spec's host-owned list extends in a patch revision, not a schemaVersion bump.
-- Adopters wire a lint lane against a PINNED packstruct commit; a floating linter is a random CI. When the pinned SPEC moves, re-derive in one reviewed commit.
-- Pack semver is per-pack: minor shell version bumps don't drag packs along (crashtest's house policy, now yours).
-
-Related docs: [../AGENTS.md](../AGENTS.md) (map + house rules), [../CHANGELOG.md](../CHANGELOG.md) (version history - and note packs are versioned independently of it).
+- One manifest grammar. The manifest shape validates once; a host that adds meaning to a key owns that extension.
+- Pack semver is per pack. An engine release does not bump a pack.
+- A pack is a policy, not a privilege. A pack cannot dial, hold a clock or keep state between runs; those are other layers.
