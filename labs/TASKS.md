@@ -388,7 +388,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `docs/reference/stable-surface.md`: the public contract 1.0.0 freezes, the samples and internals that are not API, the additive rule for 1.x and the deprecation path for a major.
 - [x] The `--events` edge: a directory or a non-JSON file is `bad_event` through `readJsonFile`, not an engine error out of a bare read.
 - [x] The version is staged at 1.0.0 in every copy and the changelog fragments are folded into a dated `[1.0.0]` section. **Not tagged.** The first trusted publisher cut is the tag, and this session does not create it.
-- [ ] Open: create the `v1.0.0` tag when the owner is ready. That run is the OIDC publish and the GitHub release.
+- [x] 1.0.0 is published: tagged `v1.0.0` at `63fc95d`, the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0.
 - [ ] Open: remove the `0.0.0-stage` placeholder from npm if it was not deliberate.
 
 ## 1.0.0 - the docs on-ramp (2026-12-21)
@@ -401,7 +401,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `docs/discussions/announcing-v1.0.0.md` is drafted; the index's `live` cell is `staged - not on npm yet` until the tag is cut.
 - [x] `assertModuleEntry` (`src/surface.mjs`): a `.js` pack entry under `"type": "commonjs"` is `bad_manifest` with the `.mjs` fix, before the import or the worker spawn. `test/pack-module.test.mjs` holds the six cases, and `lint` reads the same helper so a clean tree cannot name a pack the loader refuses. A package with no `type` is left to Node's syntax detection; the docs teach `.mjs` because it is the portable name.
 - [x] coreforge 1.10.2: the shell pin moved from 1.9.0; `DOCS GEMS` compares `docs/_config.yml` with `docs/Gemfile` (in step), `update` ignores `packs/public/.gitkeep`, and the re-rendered lane uses `verify-release --allow auto` plus `--no-bin-probe` (`site.config.js` `release.binProbe: false`). The three shell docs conflicts took the 1.10.0 text; `packs/README.md` stayed this repo's. One order for the docs sidebar: 28 pages and the three shared sources dropped the inert sidebar order field, so `docs/_data/nav.yml` is the only order. `docs-deploy.yml` and `docs/packages.md` were skipped (the repo's lane is `docs.yml`; no `docs.packages`).
-- [ ] Open: create the `v1.0.0` tag when the owner is ready. That run is the OIDC publish and the GitHub release.
+- [x] 1.0.0 is published: tagged `v1.0.0` at `63fc95d`, the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0.
 
 ## 1.0.0 - the wall walk (2026-12-21)
 - [x] Every CLI verb, the first-run docs, the recipes, the six shipped packs, the nine stages, both ports and the gates, run from a fresh tarball install. The first-run path and seven of the eight recipes matched their printed output.
@@ -419,10 +419,11 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] An invalid pack name is not a duplicate id. The lint put `manifest.name` into the duplicate map even when it was not a kebab-case string, so two nameless packs were reported as a duplicate of `null`. Only a valid name enters the map, and an invalid name earns its one refusal. `test/surface.test.mjs` holds the case.
 - [x] `budgetsFor` guards its options. A null options object was a destructuring `TypeError`, and a `maxSubjects` of `0` or `"4"` reached the subject table as a `bad_event`. Both are `bad_usage` before a table exists, and `test/agent-runtime.test.mjs` pins the three calls.
 - [x] coreforge 1.10.3: the shell pin moved from 1.10.2, the update took `docs/connectors.md` and `docs/shell-cli.md`, and `publish declare` re-rendered the lane from the 1.10.3 declaration. `docs-deploy.yml` and `docs/packages.md` stayed out as before (the repo's lane is `docs.yml`; no `docs.packages`), and `siteChanged` left `test.yml` and `web/src/shared/how.md` as this repo's. `sync:check` and `doctor` are green.
-- [ ] Open: create the `v1.0.0` tag when the owner is ready. That run is the OIDC publish and the GitHub release.
+- [x] 1.0.0 is published: tagged `v1.0.0` at `63fc95d`, the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0.
 
 ## Queue watch (autopilot)
-- **0.9.0 is published and released**: on npm (`latest`, shasum `8dd4036a172f30da78fbd6d6e2649b83314a94e9`), tagged `v0.9.0` at `9fe2d7d`, GitHub release with the same tarball, and a fresh registry install passes the consumer check. The trusted publisher is configured for `publish.yml`, so 1.0.0 is the next cut and it goes over OIDC with provenance. The 0.9.0 tag run's only red job is `verify`, which demands provenance a token publish cannot carry; that is a coreforge lane gap, not a release defect.
+- **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
+- **0.9.0 remains available**: on npm (`v0.9.0` at `9fe2d7d`), GitHub release with the same tarball. The trusted publisher is configured for `publish.yml`, and the 1.0.0 tag run's `verify` leg passed, so the 0.x provenance gap is not on the current path.
 - Zero open issues. The three Dependabot PRs are taken as one tested PR: `actions/checkout` 4 to 7.0.1, `actions/setup-node` 4 to 7.2.0, and the freestruct docs lane 1.5 to 1.6. The action pins match what `publish.yml` has run since 0.9.0, so the tag lane already proves them.
 - Nothing from packstruct is waiting on us; its `entry` rule is answered (required, and its `.py` wall is pinned in `test/packstruct.test.mjs`), so the shipped foreign pack waits on a profile there rather than on a question here. coreforge 1.10.3 is installed and the lane is re-rendered; the only lane gap left is the 0.x token-provenance check for a manual cut, and 1.0.0 is OIDC, so it is not on the path.
-- Next pass through the clay: a 1.0.0 cut once the stable-surface audit is accepted.
+- Next pass through the clay: a 1.0.x patch, or the shipped foreign pack once packstruct gains a worker or pipe profile.
