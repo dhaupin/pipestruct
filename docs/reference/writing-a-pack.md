@@ -8,7 +8,7 @@ last_modified_at: 2026-12-17
 nav_order: 8
 permalink: reference/writing-a-pack
 layout: default
-version: 0.9.0
+version: 1.0.0
 ---
 
 # Writing a pack

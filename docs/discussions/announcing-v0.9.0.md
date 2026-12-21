@@ -3,7 +3,7 @@ permalink: discussions/announcing-v0.9.0/
 layout: default
 title: Announcing pipestruct v0.9.0
 description: pipestruct v0.9.0 - the classifier becomes an engine with providers, a budget learns whose limit it spends, a trace becomes a receipt a .this tree can carry, and a hardening pass closes the guards that were written and never wired.
-version: 0.9.0
+version: 1.0.0
 ---
 
 # Announcing pipestruct v0.9.0

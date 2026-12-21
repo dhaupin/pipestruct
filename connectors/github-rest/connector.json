@@ -2,6 +2,6 @@
   "schemaVersion": 1,
   "name": "github-rest",
   "description": "Shapes a GitHub REST request and hands it to the injected transport. Conditional headers come from the event, so a 304 costs nothing. The token is passed in by the caller and never read here.",
-  "version": "0.9.0",
+  "version": "1.0.0",
   "entry": "index.js"
 }

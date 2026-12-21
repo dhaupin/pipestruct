@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-21
+
+### Added
+- **A fan-out receipt** (`src/records.mjs`, `pipestruct fanout --action <id> <trace.json>...`): one named action over its attempts. An agent's logical action can become dozens of tool calls, and forty receipts that never say they were one action are forty unrelated runs to an auditor. The verb writes a `fanout` body that names every attempt by the hash of its trace, plus a `.this` `fanout` record whose `meta.action` is the most severe any attempt reached and whose `meta.attempts` is a positive whole number. The action id must name the action, not the attempt; the engine refuses an action with no attempt and an id that is not a simple token, and it cannot verify that two traces are the same action, because that is the caller's claim. `schemas/record.json`, `.this/this.json` and `test/record-schema.test.mjs` carry the fourth kind, and `test/fanout.test.mjs` holds the refusal paths and the CLI.
+- **`rule.when` and a shipped `abort`** (`src/classify.mjs`, `classifiers/openai.mjs`): a rule may declare a `when` predicate over `(match, query, operation)`, so one route can carry two classes without guessing. The shipped `openai-agents` provider now treats `POST /v1/chat/completions` with a named `conversation` as a coalescible turn with `abort`, so a newer turn cancels the one still streaming; a completion without a conversation stays serial, because two unnamed completions are two charges. `when` must return exactly `true`, anything else falls through to the next rule, and a non-function is `bad_manifest`. `test/classifier-when.test.mjs` holds the predicate and the fall-through, `test/agent-classifier.test.mjs` holds the shipped cancellation and the unchanged two-charge case, and `docs/reference/classifiers.md` documents both.
+- **The stable surface** (`docs/reference/stable-surface.md`): the page that turns "1.0.0 is stable" into a list. It names the entry points, verbs, exit codes, vocabularies, stages, refusal codes, trace shape, record kinds, agent front matter, pack surface, worker wire, dialect manifest, ledger schema and pipe contract that 1.x may only extend, the samples and internals that are not API, and the deprecation rule a major change follows.
+
+### Changed
+- **Dependency bumps**: `actions/checkout` 4 to 7.0.1 and `actions/setup-node` 4 to 7.2.0 in `test.yml`, `structs.yml` and `site.yml`, and the freestruct docs lane 1.5.0 to 1.6.0 in `docs.yml`. The v7 action pins are the same SHAs `publish.yml` has run since 0.9.0, so the tag lane already proves them; the three Dependabot PRs are taken in one tested PR instead of three that conflict in the same files.
+
+### Fixed
+- An `origin` built from an `--events` path that is a directory or not valid JSON threw `EISDIR`/`SyntaxError` out of a bare `readFileSync` and reached the CLI as an engine error. `originFor` reads the events through `readJsonFile` now, so the same path is `bad_event` with the reason, and the trace path's own directory case is pinned in `test/records.test.mjs`.
+
 ## [0.9.0] - 2026-12-20
 
 ### Added
@@ -231,7 +244,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 0.9.x is the manual npm release ladder; publish.yml refuses 0.x.
 - 1.0.0 flips OIDC trusted publishing.
 
-[Unreleased]: https://github.com/dhaupin/pipestruct/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/dhaupin/pipestruct/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/dhaupin/pipestruct/compare/v0.9.0...v1.0.0
 [0.9.0]: https://github.com/dhaupin/pipestruct/compare/v0.4.0...v0.9.0
 [0.4.0]: https://github.com/dhaupin/pipestruct/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/dhaupin/pipestruct/compare/v0.3.0...v0.3.1
