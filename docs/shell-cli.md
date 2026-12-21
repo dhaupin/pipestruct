@@ -18,12 +18,12 @@ The identity lives once, in `site.config.js`. Every other surface derives from i
 | `coreforge create [dir]` | scaffold the shell into `dir` from a `site.json` answer file or flags. Never clobbers an existing file, and refuses by name: an unknown flag (with a near-miss hint - `--docs-baseurl` -> `--docsBaseurl`), a path that is a file, and a directory whose `site.config.js` this tool did not stamp (re-running `create` over a stamped tree is the idempotent path: it skips every file it did not write). |
 | `coreforge sync [dir]` | regenerate the derived surfaces from `site.config.js`. `--check` refuses drift instead of writing. |
 | `coreforge build [dir]` | install the web deps if needed, run the web build (prestruct prerender), then the head and shipped-tree audits. `--check` and `--verify` add the site's own hooks from `site.config.build`. |
-| `coreforge check [dir]` | run the gates over the tree. This is the verb CI calls. |
+| `coreforge check [dir]` | run the gates over the tree. This is the verb CI calls; `--all` adds the tier-3 receipts (action pins, prestruct pins, the manifest, stamp and changelog checks), which is the set the shell's own battery runs. |
 | `coreforge doctor [dir]` | the truth battery: config, placeholder residue, derived freshness, the lane, the receipt, then every gate. `--resolve` also probes `docs.url` over the network. Exit 0 is PASS only when nothing failed. |
 | `coreforge update [dir]` | move the shell to the installed coreforge without clobbering the site. `--check` reports and exits 1 when behind; `--dry-run` prints; `--adopt` baselines a pre-receipt site; `--write-needs` seeds the site-owned seams the new shell imports. A pin it moves refreshes that package's lockfile in the same run. |
 | `coreforge publish declare` | write `.github/workflows/publish.yml` from the tree's own `release:` declaration. `--publishes npm,pypi,crates` declares the publishers (and creates `release.config.json` in a tree that keeps no `site.config.js`); `--check` compares the lane on disk with the one this tool renders and exits 1 on a difference, naming the first line that disagrees; exit 2 is the other refusal, a declaration it cannot read (an unknown registry, no publishers). |
 
-Every verb takes `--root <dir>` to act on another tree, which is what the fleet tools use when they walk the family from one checkout; the positional `[dir]` does the same thing.
+Every verb takes `--root <dir>` to act on another tree, which is what the fleet tools use when they walk the family from one checkout; the positional `[dir]` does the same thing. A flag a verb does not take is refused by name, with the flags it does take, and exits 2 - `check --strict` used to run the whole battery and report success, which reads as "the flag was understood". `--` ends the flags, so a caller can forward its own arguments after it.
 
 The release verbs, and the prose tool:
 
@@ -71,7 +71,7 @@ A required answer that is missing is refused by name. A token that survives the 
 
 ## Proven: `check` and `doctor`
 
-`check` runs the gates over your tree: docs frontmatter, links, style, fiction signatures, the Liquid filter trap, theme parity, the language gate, the birth-gate, and the brand census. It is the same gate set coreforge runs on itself, reached through the installed package, so a gate fix arrives with `npm update coreforge` rather than a re-copy.
+`check` runs the gates over your tree: docs frontmatter, links, style, fiction signatures, the Liquid filter trap, theme parity, the language gate, the birth-gate, and the brand census. With `--all` it is the same gate set coreforge runs on itself, reached through the installed package, so a gate fix arrives with `npm update coreforge` rather than a re-copy.
 
 `doctor` is the one command to run before you push. It fails on any of these:
 

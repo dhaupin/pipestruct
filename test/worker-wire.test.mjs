@@ -11,7 +11,7 @@ import { PipeRefusal } from '../src/refusals.mjs';
 import { createBudget } from '../src/levers.mjs';
 import { createRenderings, resolveRendering } from '../src/renderings.mjs';
 import { packFromTable } from '../src/table.mjs';
-import { runForeignWorker } from '../src/worker.mjs';
+import { runForeignWorker, readWorkerSpec } from '../src/worker.mjs';
 
 // `spec/worker.md` claims a pack's decider may live in another language without
 // the receipts noticing. The only way to know is to run one: the Python child
@@ -176,6 +176,25 @@ test('a worker.json that is not a command refuses as bad_manifest', () => {
   });
   assert.equal(result.status, 2);
   assert.match(result.stderr, /bad_manifest/);
+});
+
+test('a worker.json label is a path inside the pack, and the spec is an object', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-worker-spec-'));
+  const write = (value) => writeFileSync(join(dir, 'worker.json'), typeof value === 'string' ? value : JSON.stringify(value));
+  const bad = (error) => error instanceof PipeRefusal && error.code === 'bad_manifest';
+
+  write({ command: ['python3', 'worker.py'], label: '../outside.json' });
+  assert.throws(() => readWorkerSpec(dir), bad);
+  write({ command: ['python3', 'worker.py'], label: '..' });
+  assert.throws(() => readWorkerSpec(dir), bad);
+  write({ command: ['python3', 'worker.py'], label: 'a\0b' });
+  assert.throws(() => readWorkerSpec(dir), bad);
+  write('null');
+  assert.throws(() => readWorkerSpec(dir), bad);
+  write('[]');
+  assert.throws(() => readWorkerSpec(dir), bad);
+  write({ command: ['python3', 'worker.py'], label: 'rules.json' });
+  assert.equal(readWorkerSpec(dir).label, join(dir, 'rules.json'));
 });
 
 test('a foreign pack replays a trace with the same decisions', () => {

@@ -70,7 +70,7 @@ Three things to read in that output:
 
 ## The definition is the budget
 
-`budgetsFor(agent)` reads the agent's `gate` block and builds the table: `limit: 5000, window: 1h` becomes one row per token that resets on the hour. `runPipe({ stage, agent })` refuses a stage the agent did not declare, and `assertProvider` refuses a classifier that is not the one the agent is bound to, so the file and the runtime cannot disagree.
+`budgetsFor(agent)` reads the agent's `gate` block and builds the table: `limit: 5000, window: 1h` becomes one row per token that resets on the hour. A `maxSubjects` that is not a positive integer, or an options object that is not a map, is `bad_usage`, because the table's cap is a refusal and not an eviction. `runPipe({ stage, agent })` refuses a stage the agent did not declare, and `assertProvider` refuses a classifier that is not the one the agent is bound to, so the file and the runtime cannot disagree.
 
 ```yaml
 gate:

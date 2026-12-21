@@ -52,7 +52,7 @@ Take Maven Central as the worked example, since its trusted publishing is OIDC a
 - `verify` fetches the version's published digest from the Central API and compares it with the local artifact, and refuses a version whose file set is incomplete.
 - `trustedPublisher` records the namespace and the workflow filename a human registers at central.sonatype.com.
 
-None of that touches the lane's stages, the release object, or another connector. That is the whole test of the design: a new ecosystem is a new module and a new declaration, not a new workflow shape. An id the registry does not carry is refused at render time with the list it knows - `maven: no connector in lib/publish (known: npm, pypi, crates, docker)` - so a typo in a publisher set names itself.
+None of that touches the lane's stages, the release object, or another connector. That is the whole test of the design: a new ecosystem is a new module and a new declaration, not a new workflow shape. An id the registry does not carry is refused at render time with the list it knows - `maven: no connector in lib/publish (known: npm, pypi, crates, docker)` - so a typo in a publisher set names itself. The connector is the shell's: a `publish/maven.cjs` in your own tree is not loaded, and the lane gate names that file when it finds one, because nothing here requires adopter code.
 
 ## Docker Hub, the one stored credential
 

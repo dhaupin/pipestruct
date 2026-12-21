@@ -40,7 +40,8 @@ export function lintPacks(root) {
 
     const problems = [];
     if (manifest.schemaVersion !== 1) problems.push('schemaVersion must be 1');
-    if (typeof manifest.name !== 'string' || !KEBAB.test(manifest.name)) {
+    const named = typeof manifest.name === 'string' && KEBAB.test(manifest.name);
+    if (!named) {
       problems.push('name must be kebab-case');
     } else if (manifest.name !== name) {
       problems.push(`name ${manifest.name} does not match the directory`);
@@ -88,10 +89,12 @@ export function lintPacks(root) {
         }
       }
     }
-    if (seen.has(manifest.name)) {
-      problems.push(`duplicate id, also at ${seen.get(manifest.name)}`);
-    } else {
-      seen.set(manifest.name, name);
+    if (named) {
+      if (seen.has(manifest.name)) {
+        problems.push(`duplicate id, also at ${seen.get(manifest.name)}`);
+      } else {
+        seen.set(manifest.name, name);
+      }
     }
 
     if (problems.length) {

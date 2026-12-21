@@ -1,0 +1,8 @@
+### Fixed
+- **A worker label is a path inside its pack** (`src/worker.mjs`): `readWorkerSpec` joined a `worker.json` label to the pack directory without checking the result, so `../outside.json` handed the child a module beside the pack and a symlink inside could point out. A label that resolves outside the pack is `bad_manifest`, a label with a NUL is refused, and a `worker.json` that parses to `null` is refused instead of a destructuring `TypeError` (a list is refused as not an object).
+- **A trace names its pipe, so the subject is not coerced** (`src/trace.mjs`, `src/records.mjs`): `fromJSON` checked the marker and the entries but not the pipe, so a trace with `"pipe": 7` became a receipt whose subject was `"7"`. A missing, empty or non-string pipe is `trace_missing`, and the receipt and origin read the validated name directly.
+- **An invalid pack name is not a duplicate id** (`src/lint.mjs`): the lint put `manifest.name` into the duplicate map even when it was not a kebab-case string, so two nameless packs were reported as a duplicate of `null`. Only a valid name enters the map, and an invalid name is the one refusal it earns.
+- **`budgetsFor` guards its options and its `maxSubjects`** (`src/agent.mjs`): a null options object was a destructuring `TypeError` and a `maxSubjects` of `0` or `"4"` reached the subject table as a `bad_event`. Both are `bad_usage` now, before a table is built.
+
+### Changed
+- **The shell is coreforge 1.10.3** (`package.json`, `.coreforge/stamp.json`, `.github/workflows/publish.yml`): the pin moved from 1.10.2, the update took the two shell docs and re-rendered the publish lane, and the two files the shell offers but this tree does not take (`docs-deploy.yml`, `docs/packages.md`) stayed out as before.
