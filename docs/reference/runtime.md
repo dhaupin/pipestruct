@@ -122,7 +122,7 @@ A pack directory names its child in `worker.json`, beside `pack.json`:
 { "command": ["python3", "worker.py"], "label": "rules.json" }
 ```
 
-`command` is argv rather than a shell string, so there is nothing to quote and nothing to escape. `label` is optional, resolved against the pack directory, and opaque to this engine: the child decides whether it is a module path, a directory or an environment name. `pack.json` still names the pipe, so the registry gate and the id check are the same as they are for a JavaScript pack.
+`command` is argv rather than a shell string, so there is nothing to quote and nothing to escape. `label` is optional, resolved against the pack directory, and opaque to this engine: the child decides whether it is a module path, a directory or an environment name. A label that leaves the pack directory, by `..`, by an absolute path or by a symlink, is `bad_manifest`, because the pack directory is the unit of trust. `pack.json` still names the pipe, so the registry gate and the id check are the same as they are for a JavaScript pack.
 
 The receipt is the proof. `test/worker-wire.test.mjs` runs a Python decider through this engine and compares the receipts with an in-process run, field for field, which is what makes "the pack may live elsewhere" a claim instead of a hope.
 

@@ -38,6 +38,13 @@ export function fromJSON(json) {
   if (!json || json.schema !== TRACE_SCHEMA) {
     refuse('trace_missing', `expected ${TRACE_SCHEMA}, got ${json?.schema ?? 'nothing'}`);
   }
+  // The pipe is the trace's subject, and a receipt names it. A number or a
+  // boolean here would be coerced into "7" or "true" by `String`, which is a
+  // record naming a pipe nobody wrote; the file is the bug, so it is refused at
+  // the same door that checks the marker.
+  if (typeof json.pipe !== 'string' || json.pipe.length === 0) {
+    refuse('trace_missing', `${TRACE_SCHEMA} names its pipe, and this one has ${describe(json.pipe)}`);
+  }
   if (!Array.isArray(json.entries)) {
     refuse('trace_missing', `${TRACE_SCHEMA} carries an entries list, and this one has ${describe(json.entries)}`);
   }

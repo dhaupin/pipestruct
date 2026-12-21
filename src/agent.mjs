@@ -274,7 +274,14 @@ export function windowMs(window) {
  * @param {object} agent a definition from `assertAgent`/`agentFromFile`
  * @param {{maxSubjects?: number}} [options]
  */
-export function budgetsFor(agent, { maxSubjects = 64 } = {}) {
+export function budgetsFor(agent, options = {}) {
+  if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+    refuse('bad_usage', 'budgetsFor options is a map');
+  }
+  const { maxSubjects = 64 } = options;
+  if (!Number.isInteger(maxSubjects) || maxSubjects < 1) {
+    refuse('bad_usage', `budgetsFor maxSubjects must be a positive integer, got ${JSON.stringify(maxSubjects)}`);
+  }
   const budget = agent?.gate?.budget ?? null;
   if (budget === null) {
     refuse('bad_manifest', `${agent?.name ?? 'the agent'} declares no gate budget, so there is no table to spend from`);

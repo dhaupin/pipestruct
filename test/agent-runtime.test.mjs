@@ -39,6 +39,13 @@ test('an agent with no gate has no budget, and asking for one is a refusal', () 
   assert.throws(() => budgetsFor({ name: 'unbudgeted', gate: null }), code('bad_manifest'));
 });
 
+test('a budget table refuses a null options object and a maxSubjects that is not a positive integer', () => {
+  const agent = gatekeeper();
+  assert.throws(() => budgetsFor(agent, null), code('bad_usage'));
+  assert.throws(() => budgetsFor(agent, { maxSubjects: 0 }), code('bad_usage'));
+  assert.throws(() => budgetsFor(agent, { maxSubjects: '4' }), code('bad_usage'));
+});
+
 test('a stage the agent did not declare is refused by name', () => {
   const agent = gatekeeper();
   assert.equal(assertStageAllowed(agent, 'request/during'), true);

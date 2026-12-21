@@ -11,10 +11,10 @@ import { PipeRefusal } from '../src/refusals.mjs';
 // document through `receipt` threw out of `actionOf` for the same reason.
 test('a trace document without an entries list is refused, not audited', () => {
   for (const document of [
-    { schema: TRACE_SCHEMA },
-    { schema: TRACE_SCHEMA, entries: null },
-    { schema: TRACE_SCHEMA, entries: 'x' },
-    { schema: TRACE_SCHEMA, entries: { 0: { phase: 'plan' } } },
+    { schema: TRACE_SCHEMA, pipe: 'p' },
+    { schema: TRACE_SCHEMA, pipe: 'p', entries: null },
+    { schema: TRACE_SCHEMA, pipe: 'p', entries: 'x' },
+    { schema: TRACE_SCHEMA, pipe: 'p', entries: { 0: { phase: 'plan' } } },
   ]) {
     assert.throws(
       () => fromJSON(document),
@@ -24,10 +24,20 @@ test('a trace document without an entries list is refused, not audited', () => {
   }
 });
 
+test('a trace names its pipe, and a non-string pipe is not coerced', () => {
+  for (const pipe of [undefined, null, '', 7, true]) {
+    assert.throws(
+      () => fromJSON({ schema: TRACE_SCHEMA, pipe, entries: [] }),
+      (error) => error instanceof PipeRefusal && error.code === 'trace_missing' && /pipe/.test(error.detail),
+    );
+    assert.throws(() => audit({ schema: TRACE_SCHEMA, pipe, entries: [] }), (error) => error instanceof PipeRefusal && error.code === 'trace_missing');
+  }
+});
+
 test('a trace entry that is not an object is refused by the same door', () => {
   for (const entry of [null, 'plan', 7, ['plan']]) {
     assert.throws(
-      () => fromJSON({ schema: TRACE_SCHEMA, entries: [entry] }),
+      () => fromJSON({ schema: TRACE_SCHEMA, pipe: 'p', entries: [entry] }),
       (error) => error instanceof PipeRefusal && error.code === 'trace_missing' && /entry/.test(error.detail),
     );
   }

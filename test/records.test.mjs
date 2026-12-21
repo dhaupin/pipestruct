@@ -125,6 +125,15 @@ test('a producer and a by are names, and a coercion is not a name', () => {
   assert.throws(() => originFor({ tracePath: path, packDir: PACK, version: VERSION, by: [] }), code('bad_usage'));
 });
 
+test('a receipt subject is the trace pipe, and a trace without one is refused', () => {
+  const path = traceFile([{ event: { id: 'e1' }, action: ACTION.FORWARD }]);
+  const document = JSON.parse(readFileSync(path, 'utf8'));
+  document.pipe = 7;
+  writeFileSync(path, JSON.stringify(document));
+  assert.throws(() => receiptFor(path), code('trace_missing'));
+  assert.throws(() => originFor({ tracePath: path, packDir: PACK, version: VERSION }), code('trace_missing'));
+});
+
 test('a recipe refuses a manifest that is not an object or has no name', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pipestruct-recipe-'));
   writeFileSync(join(dir, 'pack.json'), 'null');

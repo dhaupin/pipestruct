@@ -159,7 +159,7 @@ export function receiptFor(path, { by = 'pipestruct', producer = 'pipestruct', a
   const record = {
     id: `sha256:${hash}:receipt`,
     kind: 'receipt',
-    subject: String(trace.pipe ?? 'unknown'),
+    subject: trace.pipe,
     producer: assertName('a receipt producer', producer),
     at,
     payload: { sha256: hash, mediaType: 'application/json', location: location ?? path },
@@ -228,7 +228,7 @@ export function originFor({ tracePath, packDir, eventsPath = null, version, by =
   return assertRecord({
     id: `sha256:${hash}:origin`,
     kind: 'origin',
-    subject: String(trace.pipe ?? 'unknown'),
+    subject: trace.pipe,
     producer: originProducer,
     at,
     payload: { sha256: hash, mediaType: 'application/json', location: location ?? tracePath },

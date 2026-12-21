@@ -382,6 +382,28 @@ test('lint reports an entry that leaves the pack directory', () => {
   }
 });
 
+test('lint does not read an invalid name as a duplicate id', () => {
+  const dir = tree({ 'index.js': pack('return null;') });
+  mkdirSync(join(dir, 'second'));
+  writeFileSync(join(dir, 'second', 'pack.json'), JSON.stringify({
+    schemaVersion: 1,
+    name: null,
+    description: 'A second pack whose name is not a string.',
+    version: '0.1.0',
+    entry: 'index.js',
+  }));
+  writeFileSync(join(dir, 'second', 'index.js'), pack('return null;'));
+  try {
+    const report = lintPacks(dir);
+    assert.equal(report.ok, false);
+    const detail = report.refusals.map((refusal) => refusal.detail).join('\n');
+    assert.match(detail, /name must be kebab-case/);
+    assert.doesNotMatch(detail, /duplicate id/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('lint reports the surface instead of throwing', () => {
   const dir = tree({ 'index.js': `import { readFileSync } from 'node:fs';\n${pack('return null;')}` });
   try {

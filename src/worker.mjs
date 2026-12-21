@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { assertDecision } from './contract.mjs';
@@ -237,7 +237,29 @@ export function runForeignWorker({
 // sits next to `pack.json` rather than inside it because the manifest is
 // packstruct's contract and this is this engine's transport; a port reads the
 // manifest and ignores the wire.
+// A label is resolved against the pack directory, so it is a path inside that
+// directory and nothing else. `../outside` would hand the child a module beside
+// the pack, and a link inside that points out is the same escape with a file's
+// blessing, so the check is on where the path really is. A label that names no
+// file yet is left to the child, because the child is allowed to interpret an
+// environment name; the boundary is the directory, not existence.
+const confineLabel = (dir, label, path) => {
+  const base = resolve(dir);
+  const target = resolve(base, label);
+  if (target !== base && !target.startsWith(`${base}${sep}`)) {
+    refuse('bad_manifest', `${path}: label ${label} is outside ${basename(base)}`);
+  }
+  if (!existsSync(target)) return target;
+  const realBase = realpathSync(base);
+  const realTarget = realpathSync(target);
+  if (realTarget !== realBase && !realTarget.startsWith(`${realBase}${sep}`)) {
+    refuse('bad_manifest', `${path}: label ${label} resolves outside ${basename(base)}`);
+  }
+  return target;
+};
+
 export function readWorkerSpec(dir) {
+  if (typeof dir !== 'string' || dir.length === 0) refuse('bad_manifest', 'a worker spec is read from a pack directory');
   const path = join(dir, 'worker.json');
   let spec;
   try {
@@ -245,14 +267,17 @@ export function readWorkerSpec(dir) {
   } catch (error) {
     refuse('bad_manifest', `${path}: ${error.message}`);
   }
+  if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
+    refuse('bad_manifest', `${path}: worker.json is an object`);
+  }
   const { command } = spec;
   if (!Array.isArray(command) || command.length === 0 || command.some((part) => typeof part !== 'string' || !part)) {
     refuse('bad_manifest', `${path}: command must be a non-empty array of strings`);
   }
-  if (spec.label !== undefined && (typeof spec.label !== 'string' || !spec.label)) {
-    refuse('bad_manifest', `${path}: label must be a non-empty string`);
+  if (spec.label !== undefined && (typeof spec.label !== 'string' || !spec.label || spec.label.includes('\0'))) {
+    refuse('bad_manifest', `${path}: label must be a non-empty string without a NUL`);
   }
-  // The label is resolved against the pack directory so a pack travels as a
-  // directory, and left opaque otherwise: the child decides what it means.
-  return { command, label: spec.label ? join(dir, spec.label) : dir };
+  // Without a label the child receives the directory itself; with one, the
+  // label is confined to the same directory the pack lives in.
+  return { command, label: spec.label ? confineLabel(dir, spec.label, path) : dir };
 }
