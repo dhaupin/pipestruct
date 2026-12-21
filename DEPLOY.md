@@ -2,9 +2,11 @@
 
 pipestruct is an npm tool. Deploy = publish. The ladder follows the proven fleet convention:
 
+**Status (2026-12-21):** 0.9.0 is published on npm and released at `v0.9.0` (`9fe2d7d`). The trusted publisher is configured for `publish.yml`, so the next cut, 1.0.0, goes over OIDC with provenance.
+
 1. **0.9.x is manual.** While the major is 0.x, publish by hand (`npm publish`). The tag lane finds the version already served and skips the registry step, then cuts the GitHub release.
 
-## The first publish (0.9.x, manual)
+## The first publish (0.9.x, manual, done 2026-12-21)
 
 The order is load bearing: the manual publish creates the package, and only then can npmjs.com map it to this repository for trusted publishing at 1.0.0. A tag pushed before the manual publish runs the OIDC lane against a package that has no trusted publisher yet.
 
@@ -12,7 +14,7 @@ The order is load bearing: the manual publish creates the package, and only then
 2. `npm login` as the owner of the `pipestruct` name, then `npm publish`. The package is unscoped, so it publishes public by default, and `prepublishOnly` runs the battery plus the `publish/before` stage.
 3. `git tag v0.9.0 && git push origin v0.9.0`. The tag lane's publish job finds the version already on the registry and skips it, then cuts the GitHub release from the `[0.9.0]` section and attaches the tarball it packed.
 4. Flip the `announcing-v0.9.0` row in `docs/discussions/index.md` from "draft, not on npm yet" to the publish date.
-5. On npmjs.com, under the package's Settings, add this repository as a trusted publisher (GitHub Actions, workflow `publish.yml`). That mapping is what lets the 1.0.0 tag publish over OIDC with no token.
+5. On npmjs.com, under the package's Settings, add this repository as a trusted publisher (GitHub Actions, workflow `publish.yml`). That mapping is what lets the 1.0.0 tag publish over OIDC with no token. Done 2026-12-21 for this repository.
 
 The tag lane's `verify` job runs `coreforge verify-release --npm`, which requires provenance attestations. A manual token publish cannot carry them, because provenance comes from the OIDC trusted-publishing exchange. That makes the `verify` job red on a 0.x manual cut even when the registry, the served tarball and the GitHub asset all agree. The fix belongs in coreforge (provenance optional for a 0.x manual cut); do not move the release tag to chase it.
 
