@@ -65,6 +65,19 @@ test('a name is a slug, and a description with an unclosed example is refused', 
   assert.equal(assertAgent({ name: 'a', description: '<example>ok</example>', tools: ['terminal'] }).name, 'a');
 });
 
+test('the gate refuses a zero window and a repeated stage', () => {
+  const base = { name: 'a', description: 'b', tools: ['terminal'] };
+  assert.throws(
+    () => assertAgent({ ...base, gate: { provider: 'x', subject: 'token', stages: ['ci/after'], budget: { limit: 5, window: '0s' } } }),
+    code('bad_manifest'),
+  );
+  assert.throws(
+    () => assertAgent({ ...base, gate: { provider: 'x', subject: 'token', stages: ['ci/after', 'ci/after'] } }),
+    code('bad_manifest'),
+  );
+  assert.throws(() => windowMs('0s'), code('bad_manifest'));
+});
+
 test('the gate names a provider, a subject from the vocabulary, and stages from the nine', () => {
   assert.throws(
     () => assertAgent({ name: 'a', description: 'b', tools: ['terminal'], gate: { provider: 'x', subject: 'user', stages: ['request/during'] } }),

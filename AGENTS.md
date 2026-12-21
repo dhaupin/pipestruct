@@ -51,6 +51,14 @@ The wall walk found a broken recipe; the next pass asked the same question of ev
 - **A linked pack entry is confined at lint too.** The loader refused a symlink that left the pack and the lint walk followed the same link and reported a clean tree. The lint resolves the real path now, and `test/lint-cli.test.mjs` pins it.
 - **The fs helpers refuse a path they cannot use.** `readJsonFile` and `writeJsonFile` check the path's type and length, so a missing argument is `bad_usage` instead of a `node:fs` stack (`test/doors.test.mjs`).
 
+## The names and gates pass (2026-12-21)
+
+The next pass asked the same question of the record, the pack loader and the agent gate, and the shape it kept finding is that a value the caller supplies is coerced or treated as absent instead of read.
+
+- **A producer is a name.** `receiptFor`, `recipeFor`, `originFor` and `fanoutFor` used `String(producer)` and `String(by)`, so `true` became a producer called `"true"` and a receipt said a name nobody wrote. A producer and a by are non-empty strings or `bad_usage`; `receiptFor` also refuses a `refs` that is not a list. `recipeFor` refuses a pack directory that is not a string, a manifest that is not an object and a manifest with no name as `bad_manifest`, which is the rule the loader already held.
+- **A named pack is one directory.** `loadPacks(root, names)` passed a caller's names straight to `join`, so `../outside` escaped the packs directory and `7` was a `TypeError`. A name is one directory segment; a separator, a parent step, a NUL or an empty name is `bad_usage`. `test/surface.test.mjs` holds the cases.
+- **A gate is a map the runtime can read.** `assertStageAllowed` and `assertProvider` read a field off whatever `agent.gate` was and treated a missing field as no constraint, so a hand-built gate failed open. A non-object gate, a non-list stages value or a non-string provider is `bad_manifest`; an explicit null stages or provider still means no constraint, because that is the choice the file makes. `assertGate` refuses a repeated stage and a zero window, and `windowMs` refuses a zero window. `test/agent-schema.test.mjs` and `test/agent-runtime.test.mjs` hold the cases.
+
 ## Settled calls (do not re-litigate without new evidence)
 - **`src/` stays `src/`.** There is no build step, so the name carries no lie, monoforge stamps `src/`, and half the siblings use it. A rename would churn every citation in `spec/SPEC.md` and the reading-order table in `ports/README.md` for no functional gain. Revisit only if a build or a bundled artifact appears.
 - **Nine stages, not fourteen.** `before` decides and refuses, `during` acts and dials, `after` observes and never decides, across three lifecycles. The count is a consequence of the phases, not a target.

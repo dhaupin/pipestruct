@@ -68,6 +68,13 @@ const assertStrings = (meta, keys, kind) => {
   }
 };
 
+const assertName = (label, value) => {
+  if (typeof value !== 'string' || value.length === 0) {
+    refuse('bad_usage', `${label} must be a non-empty string`);
+  }
+  return value;
+};
+
 export function assertRecord(record) {
   if (!record || typeof record !== 'object') refuse('schema_violation', 'a record is an object');
   assertKeys(record, RECORD_KEYS, 'the record');
@@ -147,15 +154,16 @@ const readTrace = (path) => {
  * @param {{by?: string, producer?: string, at?: string, location?: string, refs?: Array<{rel: string, id: string}>}} [options]
  */
 export function receiptFor(path, { by = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null, refs = [] } = {}) {
+  if (!Array.isArray(refs)) refuse('schema_violation', 'a receipt refs is a list');
   const { hash, trace } = readTrace(path);
   const record = {
     id: `sha256:${hash}:receipt`,
     kind: 'receipt',
     subject: String(trace.pipe ?? 'unknown'),
-    producer: String(producer),
+    producer: assertName('a receipt producer', producer),
     at,
     payload: { sha256: hash, mediaType: 'application/json', location: location ?? path },
-    meta: { action: actionOf(trace), moved: hash, by: String(by) },
+    meta: { action: actionOf(trace), moved: hash, by: assertName('a receipt by', by) },
   };
   if (refs.length > 0) record.refs = refs;
   return assertRecord(record);
@@ -169,20 +177,31 @@ export function receiptFor(path, { by = 'pipestruct', producer = 'pipestruct', a
  * @param {{version: string, forge?: string, producer?: string, at?: string, location?: string}} options
  */
 export function recipeFor(packDir, { version, forge = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null } = {}) {
+  if (typeof packDir !== 'string' || packDir.length === 0) {
+    refuse('bad_usage', 'a recipe is read from a pack directory');
+  }
   if (typeof version !== 'string' || version.length === 0) {
     refuse('schema_violation', 'a recipe names the forge version, because a recipe read by another engine is not the same recipe');
   }
-  const manifestPath = join(String(packDir ?? ''), 'pack.json');
+  const recipeProducer = assertName('a recipe producer', producer);
+  const recipeForge = assertName('a recipe forge', forge);
+  const manifestPath = join(packDir, 'pack.json');
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
   const { bytes, value: manifest } = readJsonFile(manifestPath, 'bad_manifest');
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    refuse('bad_manifest', `${manifestPath} is not a manifest object`);
+  }
+  if (typeof manifest.name !== 'string' || manifest.name.length === 0) {
+    refuse('bad_manifest', `${manifestPath} has no name`);
+  }
   return assertRecord({
     id: `sha256:${sha256(bytes)}:recipe`,
     kind: 'recipe',
-    subject: String(manifest.name ?? packDir),
-    producer: String(producer),
+    subject: manifest.name,
+    producer: recipeProducer,
     at,
     payload: { sha256: sha256(bytes), mediaType: 'application/json', location: location ?? manifestPath },
-    meta: { forge: String(forge), version: String(version) },
+    meta: { forge: recipeForge, version },
   });
 }
 
@@ -194,8 +213,10 @@ export function recipeFor(packDir, { version, forge = 'pipestruct', producer = '
  * @param {{tracePath: string, packDir: string, eventsPath?: string|null, version: string, by?: string, producer?: string, at?: string, location?: string}} options
  */
 export function originFor({ tracePath, packDir, eventsPath = null, version, by = 'pipestruct', producer = 'pipestruct', at = new Date().toISOString(), location = null } = {}) {
+  const originProducer = assertName('an origin producer', producer);
+  const originBy = assertName('an origin by', by);
   const { hash, trace } = readTrace(tracePath);
-  const recipe = recipeFor(packDir, { version, producer, at, location: null });
+  const recipe = recipeFor(packDir, { version, producer: originProducer, at, location: null });
   // The trace is the output, not an input: an origin that listed it twice would
   // make a run look like it consumed itself.
   const inputs = {};
@@ -208,14 +229,14 @@ export function originFor({ tracePath, packDir, eventsPath = null, version, by =
     id: `sha256:${hash}:origin`,
     kind: 'origin',
     subject: String(trace.pipe ?? 'unknown'),
-    producer: String(producer),
+    producer: originProducer,
     at,
     payload: { sha256: hash, mediaType: 'application/json', location: location ?? tracePath },
     meta: {
-      forge: { name: String(producer), version: String(version) },
+      forge: { name: originProducer, version: String(version) },
       recipe: { id: recipe.id, kind: 'recipe', version: String(version) },
       inputs,
-      outputs: { trace: { sha256: hash, location: location ?? tracePath }, planned: plans, by: String(by) },
+      outputs: { trace: { sha256: hash, location: location ?? tracePath }, planned: plans, by: originBy },
     },
   });
 }
@@ -262,6 +283,8 @@ export function fanoutFor({ action, traces, by = 'pipestruct', producer = 'pipes
   if (typeof location !== 'string' || location.length === 0) {
     refuse('bad_usage', 'a fan-out needs a location for its body');
   }
+  const fanoutBy = assertName('a fan-out by', by);
+  const fanoutProducer = assertName('a fan-out producer', producer);
   const attempts = traces.map((path) => {
     const { hash, trace } = readTrace(path);
     const plans = trace.entries.filter((entry) => entry.phase === 'plan');
@@ -293,10 +316,10 @@ export function fanoutFor({ action, traces, by = 'pipestruct', producer = 'pipes
     id: `sha256:${hash}:fanout`,
     kind: 'fanout',
     subject: action,
-    producer: String(producer),
+    producer: fanoutProducer,
     at,
     payload: { sha256: hash, mediaType: 'application/json', location },
-    meta: { action: mostSevere, attempts: attempts.length, moved: hash, by: String(by) },
+    meta: { action: mostSevere, attempts: attempts.length, moved: hash, by: fanoutBy },
   });
   return { record, body, bytes };
 }

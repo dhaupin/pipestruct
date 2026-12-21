@@ -44,6 +44,12 @@ const twoAttempts = () => ({
   ]),
 });
 
+test('a fan-out names its producer and its by, and a coercion is not a name', () => {
+  const { action, first } = twoAttempts();
+  assert.throws(() => fanoutFor({ action, traces: [first], location: 'fanout.json', by: true }), code('bad_usage'));
+  assert.throws(() => fanoutFor({ action, traces: [first], location: 'fanout.json', producer: 7 }), code('bad_usage'));
+});
+
 test('a fan-out is one action over its attempts, and its body names each trace by hash', () => {
   const { action, first, second } = twoAttempts();
   const result = fanoutFor({

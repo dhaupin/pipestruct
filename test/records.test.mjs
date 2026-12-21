@@ -113,6 +113,26 @@ test('a recipe is the pack manifest, read by one engine version', () => {
   assert.throws(() => recipeFor(PACK, {}), code('schema_violation'), 'a recipe without a version is another recipe');
 });
 
+test('a producer and a by are names, and a coercion is not a name', () => {
+  const path = traceFile([{ event: { id: 'e1' }, action: ACTION.FORWARD }]);
+  assert.throws(() => receiptFor(path, { producer: true }), code('bad_usage'));
+  assert.throws(() => receiptFor(path, { by: 7 }), code('bad_usage'));
+  assert.throws(() => receiptFor(path, { refs: null }), code('schema_violation'));
+  assert.throws(() => recipeFor(PACK, { version: VERSION, producer: {} }), code('bad_usage'));
+  assert.throws(() => recipeFor(PACK, { version: VERSION, forge: 1 }), code('bad_usage'));
+  assert.throws(() => recipeFor(null, { version: VERSION }), code('bad_usage'));
+  assert.throws(() => originFor({ tracePath: path, packDir: PACK, version: VERSION, producer: true }), code('bad_usage'));
+  assert.throws(() => originFor({ tracePath: path, packDir: PACK, version: VERSION, by: [] }), code('bad_usage'));
+});
+
+test('a recipe refuses a manifest that is not an object or has no name', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-recipe-'));
+  writeFileSync(join(dir, 'pack.json'), 'null');
+  assert.throws(() => recipeFor(dir, { version: VERSION }), code('bad_manifest'));
+  writeFileSync(join(dir, 'pack.json'), JSON.stringify({ name: 7 }));
+  assert.throws(() => recipeFor(dir, { version: VERSION }), code('bad_manifest'));
+});
+
 test('an origin names the forge, the recipe, the inputs and the outputs', () => {
   const path = traceFile([{ event: { id: 'e1' }, action: ACTION.MERGE }]);
   const events = join(dirname(path), 'events.json');
