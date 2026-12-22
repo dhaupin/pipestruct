@@ -95,6 +95,10 @@ test('an unknown rendering is a refusal', () => {
     () => resolveRendering(createRenderings(), 'carrier-pigeon', {}),
     (error) => error instanceof PipeRefusal && error.code === 'unknown_rendering',
   );
+  assert.throws(
+    () => resolveRendering(createRenderings(), { toString: 'x' }, {}),
+    (error) => error instanceof PipeRefusal && error.code === 'unknown_rendering',
+  );
 });
 
 test('a rendering is its own property, and the file rendering needs a named write', () => {
