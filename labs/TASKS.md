@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (nineteenth hardening pass promoted at #100, `048b3df`: 725 tests, version 1.0.0, doctor PASS, eighteen changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (twentieth hardening pass staged after the nineteenth was promoted at #100 and recorded at #101, `754d098`: 726 tests, version 1.0.0, doctor PASS, nineteen changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -514,6 +514,10 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 ## 1.0.1 - the nineteenth hardening pass (2026-12-21, promoted at #100)
 - [x] A thrown value with no string form is named through `errorText` instead of crashing the refusal path. A stage step, hook, rendering, deep freeze, traveler save, tenant mint, worker import or lint read that throws a `Symbol`, a null-prototype object or a getter that throws is now its named refusal.
 - [x] `changelog.d/hardening-error-text.md` carries the note; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the twentieth hardening pass (2026-12-21)
+- [x] The throttle reader cannot throw on a response it cannot read. A `Symbol` status, a throwing `status` or `headers` getter, or an unreadable clock is `null`, and the header table has a null prototype so a `__proto__` header cannot hide the one that matters.
+- [x] `changelog.d/hardening-throttle-reader.md` carries the note; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
