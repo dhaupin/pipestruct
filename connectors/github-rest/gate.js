@@ -337,6 +337,9 @@ export async function sendReads(plan, transport, options = {}) {
     }
     const row = budgets || inFlight || cache ? rowFor(entry) : null;
     const cacheKey = cache ? cache.key({ subject: row, method, path }) : null;
+    if (cache && (typeof cacheKey !== 'string' || cacheKey.length === 0)) {
+      refuse('bad_event', `${entry.id}: a cache key is a non-empty string`);
+    }
     const conditional = cacheKey ? cache.get(cacheKey)?.etag ?? null : null;
     // A conditional read may be free, so a full row still lets it through. A
     // plain read will spend, so it is deferred until the window opens.

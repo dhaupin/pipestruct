@@ -229,6 +229,28 @@ test('a cache key refuses a method, path or cap it cannot name', () => {
   assert.throws(() => createResponseCache({ maxEntries: Symbol('cap') }), code('bad_event'));
 });
 
+test('a cache entry status and clock are checked when it is stored', () => {
+  const cache = createResponseCache();
+  assert.throws(() => cache.set('k', { etag: 'x', status: Symbol('status') }), code('bad_event'));
+  assert.throws(() => cache.set('k', { etag: 'x', status: 200.5 }), code('bad_event'));
+  assert.throws(() => cache.set('k', { etag: 'x', status: 42 }), code('bad_event'));
+  const badClock = createResponseCache({ now: () => Symbol('now') });
+  assert.throws(() => badClock.set('k', { etag: 'x' }), code('bad_event'));
+});
+
+test('a custom cache key that is not a string is refused by the read path', async () => {
+  const custom = {
+    key: () => Symbol('key'),
+    get: () => null,
+    set: () => null,
+    run: async (_key, loader) => loader(null),
+  };
+  await assert.rejects(
+    sendReads(readPlan('/repos/o/r/issues/7'), () => ({ status: 200 }), { cache: custom, subject: token('t') }),
+    code('bad_event'),
+  );
+});
+
 test('a cache key refuses a subject with no value, because null is every tenant at once', () => {
   const cache = createResponseCache();
   assert.throws(

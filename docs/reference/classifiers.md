@@ -198,11 +198,12 @@ const { sent, deferred } = await sendReads(plan, transport, {
 - **The key is the subject, the method and the path.** A private body is not another tenant's, so the subject is in the key. A subject with no value is refused rather than keyed as `null`, because a null in the key is every tenant at once. The method is folded to upper case, because `get` and `GET` are one request.
 - **Two identical reads in flight are one call.** `cache.run(key, loader)` shares the promise, the shape the installation mint in `src/tenants.mjs` uses.
 - **A 304 reuses the cached body and does not spend.** The budget is spent after the response, because only a non-304 was a request the forge charged. A conditional read is allowed through a full row for the same reason; a plain read that would spend is deferred (`reason: 'budget'`).
-- **An entry without an etag is not stored.** An entry that cannot be revalidated is a guess, so a `200` without an `etag` leaves the cache empty and the next read is a full call.
+- **An entry without an etag is not stored.** An entry that cannot be revalidated is a guess, so a `200` without an `etag` leaves the cache empty and the next read is a full call. A stored status is a whole number from 100 to 599 and the clock is a finite number, so a malformed entry is `bad_event` rather than a `Symbol` in the next 304.
+- **A cache key is a non-empty string at the read path.** A custom cache that returns a `Symbol` from `key` is refused before `get` or `set` sees it, because a key the read path cannot print is not a key.
 - **The transport sees `headers['if-none-match']`.** A transport that ignores the header still gets a `200`, so the cache degrades to single-flight and storing rather than breaking.
 - **The cap evicts the oldest entry.** A cache is not a budget: forgetting a cached body costs a call, and forgetting a spend costs a limit.
 
-`test/response-cache.test.mjs` is the proof: two identical reads are one call, a cached etag revalidates and a 304 reuses the body, a 304 without an etag is refused, a response without an etag is not cached, the subject is in the key, a full budget still revalidates a conditional read, and the in-flight cap applies to reads.
+`test/response-cache.test.mjs` is the proof: two identical reads are one call, a cached etag revalidates and a 304 reuses the body, a 304 without an etag is refused, a response without an etag is not cached, the subject is in the key, a full budget still revalidates a conditional read, the in-flight cap applies to reads, and a custom cache key or a malformed stored status is refused.
 
 ## What a registry will not take twice: `immutableKey`
 

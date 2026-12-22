@@ -65,6 +65,13 @@ export function createResponseCache(options = {}) {
         entries.delete(key);
         return null;
       }
+      if (!Number.isInteger(status) || status < 100 || status > 599) {
+        refuse('bad_event', `a cached response status is a whole number from 100 to 599, got ${show(status)}`);
+      }
+      const storedAt = now();
+      if (!Number.isFinite(storedAt)) {
+        refuse('bad_event', `a response cache clock is a finite number, got ${show(storedAt)}`);
+      }
       // Map insertion order is recency when a re-set moves its key to the end.
       // The oldest entry goes, because a cache is not a budget: forgetting a
       // cached body costs a call, and forgetting a spend costs a limit.
@@ -73,7 +80,7 @@ export function createResponseCache(options = {}) {
         const oldest = entries.keys().next().value;
         if (oldest !== undefined) entries.delete(oldest);
       }
-      const stored = Object.freeze({ etag, body, status, storedAt: now() });
+      const stored = Object.freeze({ etag, body, status, storedAt });
       entries.set(key, stored);
       return stored;
     },
