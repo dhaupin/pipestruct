@@ -1,6 +1,6 @@
 import { OP_CLASS, OP_CLASSES } from './contract.mjs';
 import { SUBJECT, SUBJECTS } from './budget.mjs';
-import { refuse } from './refusals.mjs';
+import { refuse, show } from './refusals.mjs';
 
 // A classifier answers one question about an operation: what is the identity
 // of this write? Everything the gate does follows from the answer.
@@ -47,7 +47,7 @@ function weightOf(rule, match, query, operation) {
   if (rule.weight === null) return 1;
   const value = typeof rule.weight === 'function' ? rule.weight(match, query, operation) : rule.weight;
   if (!Number.isInteger(value) || value < 1) {
-    refuse('bad_event', `weight for ${rule.why} is ${String(value)}, and a weight is a positive integer`);
+    refuse('bad_event', `weight for ${rule.why} is ${show(value)}, and a weight is a positive integer`);
   }
   return value;
 }
@@ -57,14 +57,15 @@ function weightOf(rule, match, query, operation) {
 // limit is counted per token, per account, per address or per session.
 function assertSubjectSpec(spec, id, verb) {
   if (spec === null || spec === undefined) return null;
-  if (typeof spec !== 'object') refuse('bad_manifest', `${id} ${verb} a subject that is not an object`);
-  if (!SUBJECTS.includes(spec.kind)) {
-    refuse('bad_manifest', `${id} counts per ${String(spec.kind)}, which is not one of ${SUBJECTS.join(', ')}`);
+  if (typeof spec !== 'object' || Array.isArray(spec)) refuse('bad_manifest', `${id} ${verb} a subject that is not an object`);
+  const own = { ...spec };
+  if (!SUBJECTS.includes(own.kind)) {
+    refuse('bad_manifest', `${id} counts per ${String(own.kind)}, which is not one of ${SUBJECTS.join(', ')}`);
   }
-  if (spec.from !== undefined && typeof spec.from !== 'function') {
+  if (own.from !== undefined && typeof own.from !== 'function') {
     refuse('bad_manifest', `${id} ${verb} a subject from that is not a function`);
   }
-  return spec;
+  return own;
 }
 
 function subjectOf(spec) {
@@ -79,7 +80,7 @@ function immutableOf(rule, match, query, operation) {
   if (rule.immutableKey === null || rule.immutableKey === undefined) return null;
   const key = rule.immutableKey(match, query, operation);
   if (typeof key !== 'string' || key.length === 0) {
-    refuse('bad_event', `immutable key for ${rule.why} is ${String(key)}, and it must be a non-empty string`);
+    refuse('bad_event', `immutable key for ${rule.why} is ${show(key)}, and it must be a non-empty string`);
   }
   return key;
 }
@@ -146,7 +147,7 @@ function compileRule(id, rule, index) {
   // provider that never mentions weight is unchanged.
   if (rule.weight !== undefined && typeof rule.weight !== 'function') {
     if (!Number.isInteger(rule.weight) || rule.weight < 1) {
-      refuse('bad_manifest', `${where} has weight ${String(rule.weight)}, and a weight is a positive integer or a function`);
+      refuse('bad_manifest', `${where} has weight ${show(rule.weight)}, and a weight is a positive integer or a function`);
     }
   }
 
@@ -154,7 +155,7 @@ function compileRule(id, rule, index) {
   // ignored, it is cancelled. Only a coalescible rule may ask for it, because
   // last-write-wins is the only class where a loser exists at all.
   if (rule.abort !== undefined && typeof rule.abort !== 'boolean') {
-    refuse('bad_manifest', `${where} has abort ${String(rule.abort)}, and abort is true or false`);
+    refuse('bad_manifest', `${where} has abort ${show(rule.abort)}, and abort is true or false`);
   }
   if (rule.abort === true && rule.class !== OP_CLASS.COALESCIBLE) {
     refuse('bad_manifest', `${where} asks to abort a ${rule.class} write, and only a coalescible write has a loser to cancel`);
@@ -220,7 +221,7 @@ function operationOf(operation, verb) {
   if (typeof operation !== 'object' || Array.isArray(operation)) {
     refuse('bad_event', `${verb} needs an operation object`);
   }
-  return operation;
+  return { ...operation };
 }
 
 export function createClassifier(manifest = {}) {
@@ -235,7 +236,7 @@ export function createClassifier(manifest = {}) {
   if (!Array.isArray(reads)) refuse('bad_manifest', `${id} reads must be a list of methods`);
   for (const method of reads) {
     if (typeof method !== 'string' || method.length === 0) {
-      refuse('bad_manifest', `${id} reads names ${String(method)}, and a read is a method name`);
+      refuse('bad_manifest', `${id} reads names ${show(method)}, and a read is a method name`);
     }
     if (WRITE_METHODS.includes(method.toUpperCase())) {
       refuse('bad_manifest', `${id} reads names ${method}, and a write is not free`);
@@ -257,7 +258,11 @@ export function createClassifier(manifest = {}) {
   const subjectSpec = assertSubjectSpec(provider.subject ?? null, id, 'declares');
   const ruleSubject = (rule, index) => assertSubjectSpec(rule.subject ?? null, id, `rule ${index + 1} declares`);
 
-  const compiled = rules.map((rule, index) => {
+  const compiled = rules.map((rawRule, index) => {
+    if (!rawRule || typeof rawRule !== 'object' || Array.isArray(rawRule)) {
+      refuse('bad_manifest', `${id} rule ${index + 1} is not an object`);
+    }
+    const rule = { ...rawRule };
     const base = compileRule(id, rule, index);
     if (rule.immutableKey !== undefined && base.class !== OP_CLASS.SERIAL) {
       refuse('bad_manifest', `${id} rule ${index + 1} declares an immutableKey on a ${base.class} rule, and only a serial write is immutable`);
@@ -364,7 +369,7 @@ export function createClassifier(manifest = {}) {
     }
     const value = spec.from ? spec.from(operation) : null;
     if (value !== null && value !== undefined && (typeof value !== 'string' || value.length === 0)) {
-      refuse('bad_event', `${id} read subject ${JSON.stringify(value)} off the operation, and a subject is a non-empty string`);
+      refuse('bad_event', `${id} read subject ${show(value)} off the operation, and a subject is a non-empty string`);
     }
     return Object.freeze({
       kind: spec.kind,

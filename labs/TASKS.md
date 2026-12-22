@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (eighth hardening pass on own-field options, pack entry confinement, decision keys, merge classes, re-export scans and the publish lane: 687 tests, version 1.0.0, doctor PASS, seven changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (ninth hardening pass on own-field events, decisions and packs plus the error path and three performance fixes: 705 tests, version 1.0.0, doctor PASS, eight changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -457,6 +457,15 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] A traveler save validates its path and document, writes through a temporary file and renames; a failed write is a refusal. `test/traveler.test.mjs` holds it.
 - [x] The publish lane refuses a 0.x tag. `release.refuseZero` is true in `site.config.js` and the lane is rendered from it, because this tree is past 0.x and a v0 tag would cut a GitHub release for a version the registry never saw. Note for the next session: coreforge 1.10.3 `publish declare` hardcodes `refuseZero: false`; the lane here was rendered through `applyPublishers(..., true)`, so re-running `publish declare` would regress it until coreforge fixes that argument.
 - [x] `changelog.d/hardening-own-fields-and-gates.md` carries the notes; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the ninth hardening pass (2026-12-21)
+- [x] An event, a decision and a pack are read from their own fields. `normalize` copies the event before it checks the id, class, key and payload; `assertDecision` copies the verdict, action, reason, key and merge mode before it validates and returns the checked copy; `loadPack` requires an own id, own hooks table and own exported hook; `runPackHooks` and a mash read an own hook table; a classifier copies the operation, each rule and the subject spec; and a subject budget copies the subject before it stores the kind. `test/harness.test.mjs`, `test/contract.test.mjs`, `test/hooks.test.mjs`, `test/mash.test.mjs`, `test/classify-core.test.mjs` and `test/subject-budget.test.mjs` hold the cases.
+- [x] A refusal does not throw while naming what it refused. `show()` formats a BigInt, a Symbol, a cycle or a throwing getter, `PipeRefusal` stores a string detail, and the tenant, agent, record, classifier, fabric, budget, lever, table and payload doors use it. `test/refusals.test.mjs`, `test/tenants.test.mjs`, `test/agent-runtime.test.mjs`, `test/records.test.mjs` and `test/levers.test.mjs` hold the non-printable values.
+- [x] An extension return value is inspected inside the guard. A throwing `then` getter on a hook, rendering or stage step is a named refusal, not a stack; a stage step's promise is disowned and refused as `stage_rewrite`. `test/hooks.test.mjs`, `test/harness.test.mjs` and `test/stages.test.mjs` hold the getters.
+- [x] A worker child reports a decision JSON cannot carry. `emit` catches the serialization failure, writes a `worker_protocol` refusal and exits 2, so the parent gets a code rather than a dead child with an empty stdout. `test/worker-wire.test.mjs` holds the BigInt decision.
+- [x] A stale ledger lock that cannot be unlinked refuses at the deadline. The stale branch no longer continues past the deadline after a failed unlink, and `test/ledger.test.mjs` holds a lock that is a directory.
+- [x] Performance: `audit` uses one settled set instead of `settles.some()` per plan, `actionOf` is one pass, the response cache evicts in insertion order at O(1) with a re-set counting as recent, and the synchronous ledger wait parks on `Atomics.wait`. `test/response-cache.test.mjs` holds the refreshed-entry eviction.
+- [x] `changelog.d/hardening-own-events-and-error-doors.md` carries the notes; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

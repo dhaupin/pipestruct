@@ -1,4 +1,4 @@
-import { assertOptions, refuse } from './refusals.mjs';
+import { assertOptions, refuse, show } from './refusals.mjs';
 
 // A limit is counted against something, and that something is the subject. A
 // token, a channel, an account, an address: the forge counts per credential and
@@ -33,7 +33,7 @@ export function subjectKey(subject) {
   if (!subject || typeof subject !== 'object' || Array.isArray(subject)) refuse('bad_event', 'a subject is an object');
   const { kind, value = null } = { ...subject };
   if (!SUBJECTS.includes(kind)) {
-    refuse('bad_event', `subject kind must be one of ${SUBJECTS.join(', ')}, got ${String(kind)}`);
+    refuse('bad_event', `subject kind must be one of ${SUBJECTS.join(', ')}, got ${show(kind)}`);
   }
   if (value === null) return null;
   if (typeof value !== 'string' || value.length === 0) {
@@ -55,18 +55,19 @@ export function subjectKey(subject) {
 export function createSubjectBudgets(options = {}) {
   const { limit, windowMs = 60_000, maxSubjects = 64 } = assertOptions(options, 'createSubjectBudgets');
   if (!Number.isInteger(limit) || limit < 0) {
-    refuse('bad_event', `budget limit must be a non-negative integer, got ${limit}`);
+    refuse('bad_event', `budget limit must be a non-negative integer, got ${show(limit)}`);
   }
   if (!Number.isInteger(windowMs) || windowMs <= 0) {
-    refuse('bad_event', `windowMs must be a positive integer, got ${windowMs}`);
+    refuse('bad_event', `windowMs must be a positive integer, got ${show(windowMs)}`);
   }
   if (!Number.isInteger(maxSubjects) || maxSubjects < 1) {
-    refuse('bad_event', `maxSubjects must be a positive integer, got ${maxSubjects}`);
+    refuse('bad_event', `maxSubjects must be a positive integer, got ${show(maxSubjects)}`);
   }
 
   const rows = new Map();
   const row = (subject) => {
-    const key = subjectKey(subject);
+    const own = { ...subject };
+    const key = subjectKey(own);
     if (key === null) {
       refuse('bad_event', 'a budget needs the subject value: pass the credential or channel you are spending from');
     }
@@ -75,7 +76,7 @@ export function createSubjectBudgets(options = {}) {
       if (rows.size >= maxSubjects) {
         refuse('budget_exhausted', `the subject table holds ${maxSubjects} rows; ${key} would grow it without bound`);
       }
-      entry = { key, kind: subject.kind, spent: 0 };
+      entry = { key, kind: own.kind, spent: 0 };
       rows.set(key, entry);
     }
     return entry;

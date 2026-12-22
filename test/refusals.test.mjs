@@ -58,3 +58,13 @@ test('a registered code travels whole: prefix once, detail after the code', () =
 test('refuse throws, so a caller cannot continue past a refusal', () => {
   assert.throws(() => refuse('bad_event', 'why'), (error) => error instanceof PipeRefusal && error.code === 'bad_event');
 });
+
+test('a detail that is not printable is still a refusal, not a TypeError', () => {
+  const symbol = new PipeRefusal('bad_event', Symbol('why'));
+  assert.equal(symbol.code, 'bad_event');
+  assert.equal(typeof symbol.detail, 'string');
+  assert.match(symbol.message, /Symbol\(why\)/);
+
+  const bigint = new PipeRefusal('bad_event', 10n);
+  assert.equal(bigint.detail, '10n');
+});

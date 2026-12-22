@@ -70,6 +70,26 @@ test('a Python decider produces the receipts this engine would produce', () => {
   assert.deepEqual(there, here);
 });
 
+test('a child decision JSON cannot carry is a worker_protocol refusal, not a dead child', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-worker-big-'));
+  const entry = join(dir, 'index.mjs');
+  writeFileSync(entry, `export default { id: 'big-decision', decide: () => ({ verdict: 'HELD', action: 'forward', reason: 'x', extra: { n: 1n } }) };\n`);
+  const init = { kind: 'init', worker: 1, role: 'packs', permissions: ['observe', 'decide'], pack: entry };
+  const event = { kind: 'event', event: { id: 'e1', class: 'serial', seq: 0, payload: {} } };
+  const run = spawnSync(process.execPath, [join(root, 'src', 'worker-child.mjs'), entry], {
+    input: `${JSON.stringify(init)}\n${JSON.stringify(event)}\n`,
+    encoding: 'utf8',
+  });
+  assert.equal(run.status, 2, run.stderr);
+  const messages = run.stdout.trim().split('\n').map((line) => JSON.parse(line));
+  assert.equal(messages[0].kind, 'ready');
+  assert.deepEqual(messages[1], {
+    kind: 'refused',
+    code: 'worker_protocol',
+    detail: 'a worker message could not be serialized',
+  });
+});
+
 test('a decision outside the vocabulary is refused at the boundary, not settled', () => {
   assert.throws(
     () => runForeignWorker({

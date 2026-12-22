@@ -159,3 +159,12 @@ test('a coalesce needs a merge key, not an empty group', () => {
     (error) => error.code === 'bad_event',
   );
 });
+
+test('a non-printable limit or wait is a refusal, not a TypeError', () => {
+  assert.throws(() => createBudget(1n), code('bad_event'));
+  assert.throws(() => createInFlight({ limit: 1n }), code('bad_event'));
+  assert.throws(() => createInFlight({ limit: 1, waitMs: 1n }), code('bad_event'));
+  assert.throws(() => jitter(1n), code('bad_event'));
+  assert.throws(() => jitter(1, { ratio: 1n }), code('bad_event'));
+  assert.throws(() => coalesce([{ id: 1n, class: OP_CLASS.COALESCIBLE }]), code('bad_event'));
+});

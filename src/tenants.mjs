@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { SUBJECT, createSubjectBudgets } from './budget.mjs';
-import { assertOptions, refuse } from './refusals.mjs';
+import { assertOptions, refuse, show } from './refusals.mjs';
 
 // A tenant is one credential and one line. The forge counts per credential, so a
 // gate that keeps one token for every installation spends one customer's quota
@@ -36,7 +36,7 @@ export const fingerprintOf = (token) => createHash('sha256').update(token).diges
 
 function checkRow(id, row, mint) {
   if (typeof id !== 'string' || id.length === 0 || UNSENDABLE.test(id)) {
-    refuse('bad_tenant', `a tenant id is a non-empty string without control characters, got ${JSON.stringify(id)}`);
+    refuse('bad_tenant', `a tenant id is a non-empty string without control characters, got ${show(id)}`);
   }
   if (!row || typeof row !== 'object' || Array.isArray(row)) {
     refuse('bad_tenant', `${id}: a tenant is a map`);
@@ -49,11 +49,11 @@ function checkRow(id, row, mint) {
   }
   const limit = own('limit') ? row.limit ?? null : null;
   if (limit !== null && (!Number.isInteger(limit) || limit < 0)) {
-    refuse('bad_tenant', `${id}: a tenant limit must be a non-negative integer, got ${JSON.stringify(limit)}`);
+    refuse('bad_tenant', `${id}: a tenant limit must be a non-negative integer, got ${show(limit)}`);
   }
   if (hasToken) return { id, token: checkToken(row.token, id), limit };
   if (!Number.isInteger(row.installation) || row.installation < 1) {
-    refuse('bad_tenant', `${id}: an installation is a positive whole number, got ${JSON.stringify(row.installation)}`);
+    refuse('bad_tenant', `${id}: an installation is a positive whole number, got ${show(row.installation)}`);
   }
   if (typeof mint !== 'function') {
     refuse('bad_tenant', `${id}: an installation tenant needs a mint function, and none was passed`);
@@ -183,7 +183,7 @@ export function createTenants(options = {}) {
     for(id) {
       const row = rows.get(id);
       if (!row) {
-        refuse('unknown_tenant', `${JSON.stringify(id)} is not in the tenant table (${[...rows.keys()].join(', ') || 'empty'})`);
+        refuse('unknown_tenant', `${show(id)} is not in the tenant table (${[...rows.keys()].join(', ') || 'empty'})`);
       }
       return handleFor(row);
     },

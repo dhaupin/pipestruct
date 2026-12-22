@@ -10,17 +10,23 @@ const REGISTERED = new Set(CODES);
 
 export class PipeRefusal extends Error {
   constructor(code, detail) {
+    // A refusal is the last door, and it must not throw while naming what it
+    // refused. A Symbol or a BigInt in a template literal used to be a
+    // TypeError from the error path itself.
+    const text = detail === undefined || detail === null
+      ? null
+      : (typeof detail === 'string' ? detail : show(detail));
     const registered = REGISTERED.has(code);
     const finalCode = registered ? code : 'unregistered_code';
     super(
       registered
-        ? `${PREFIX}${code}${detail ? `: ${detail}` : ''}`
-        : `${PREFIX}unregistered_code: ${code}${detail ? `: ${detail}` : ''}`,
+        ? `${PREFIX}${code}${text ? `: ${text}` : ''}`
+        : `${PREFIX}unregistered_code: ${code}${text ? `: ${text}` : ''}`,
     );
     this.name = 'PipeRefusal';
     this.code = finalCode;
     this.registered = registered;
-    this.detail = detail ?? null;
+    this.detail = text;
   }
 
   toJSON() {
@@ -30,6 +36,27 @@ export class PipeRefusal extends Error {
 
 export function refuse(code, detail) {
   throw new PipeRefusal(code, detail);
+}
+
+// A refusal names the value it refused, and the value came from a caller. A
+// `JSON.stringify` on a BigInt, a cycle or a throwing getter turns the refusal
+// into the stack it exists to replace, so every error path uses this instead.
+export function show(value) {
+  if (typeof value === 'string') return JSON.stringify(value);
+  if (typeof value === 'bigint') return `${value}n`;
+  if (typeof value === 'symbol') return value.toString();
+  if (typeof value === 'function') return `[function ${value.name || 'anonymous'}]`;
+  try {
+    const json = JSON.stringify(value);
+    if (json !== undefined) return json;
+  } catch {
+    // fall through to a safe description
+  }
+  try {
+    return String(value);
+  } catch {
+    return `[unprintable ${typeof value}]`;
+  }
 }
 
 // Every public door takes an options object, and a null is not "nothing":
@@ -100,7 +127,7 @@ export function writeJsonFile(path, value, code = 'bad_usage') {
   let body;
   try {
     const json = JSON.stringify(value, null, 2);
-    if (json === undefined) refuse(code, `the value cannot be serialized: ${String(value)} is not JSON`);
+    if (json === undefined) refuse(code, `the value cannot be serialized: ${show(value)} is not JSON`);
     body = `${json}\n`;
   } catch (error) {
     if (error instanceof PipeRefusal) throw error;
@@ -121,7 +148,7 @@ export function payloadJson(payload, options = {}) {
   try {
     return JSON.stringify(payload ?? null);
   } catch {
-    refuse('bad_event', `${id} carries a payload that cannot be serialized, so ${where} can neither carry it nor tell it from another write`);
+    refuse('bad_event', `${typeof id === 'string' ? id : show(id)} carries a payload that cannot be serialized, so ${where} can neither carry it nor tell it from another write`);
   }
 }
 

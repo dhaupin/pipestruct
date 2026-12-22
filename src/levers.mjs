@@ -1,6 +1,6 @@
 import { OP_CLASS } from './contract.mjs';
 import { subjectKey } from './budget.mjs';
-import { assertOptions, refuse } from './refusals.mjs';
+import { assertOptions, refuse, show } from './refusals.mjs';
 
 // The levers are pure in the sense that matters: no clock, no sockets, and no
 // module state. The budget and the in-flight cap hold the counter they are, so
@@ -18,7 +18,7 @@ const assertEvents = (events, label) => {
 
 export function createBudget(limit) {
   if (!Number.isInteger(limit) || limit < 0) {
-    refuse('bad_event', `budget limit must be a non-negative integer, got ${limit}`);
+    refuse('bad_event', `budget limit must be a non-negative integer, got ${show(limit)}`);
   }
   let spent = 0;
   return Object.freeze({
@@ -52,10 +52,10 @@ export function createBudget(limit) {
 export function createInFlight(options = {}) {
   const { limit, waitMs = 1000 } = assertOptions(options, 'createInFlight');
   if (!Number.isInteger(limit) || limit < 1) {
-    refuse('bad_event', `an in-flight limit is a positive integer, got ${limit}`);
+    refuse('bad_event', `an in-flight limit is a positive integer, got ${show(limit)}`);
   }
   if (!Number.isInteger(waitMs) || waitMs < 1) {
-    refuse('bad_event', `an in-flight wait is a positive integer of milliseconds, got ${waitMs}`);
+    refuse('bad_event', `an in-flight wait is a positive integer of milliseconds, got ${show(waitMs)}`);
   }
   const counts = new Map();
   const keyOf = (subject) => {
@@ -101,10 +101,10 @@ export function createInFlight(options = {}) {
 export function jitter(seconds, options = {}) {
   const { ratio = 0, seed = '' } = assertOptions(options, 'jitter');
   if (!Number.isFinite(seconds) || seconds < 1) {
-    refuse('bad_event', `jitter needs a wait of at least one second, got ${seconds}`);
+    refuse('bad_event', `jitter needs a wait of at least one second, got ${show(seconds)}`);
   }
   if (!Number.isFinite(ratio) || ratio < 0 || ratio > 1) {
-    refuse('bad_event', `a jitter ratio is between 0 and 1, got ${ratio}`);
+    refuse('bad_event', `a jitter ratio is between 0 and 1, got ${show(ratio)}`);
   }
   if (ratio === 0) return Math.ceil(seconds);
   let hash = 2166136261;
@@ -132,13 +132,13 @@ export function coalesce(events) {
 
   for (const event of events) {
     if (event.class !== OP_CLASS.COALESCIBLE) {
-      refuse('bad_event', `${event.id} is ${event.class}, not coalescible`);
+      refuse('bad_event', `${show(event.id)} is ${show(event.class)}, not coalescible`);
     }
     // A write that names no key is its own group, named by its id. The harness
     // uses the same fallback, so this lever and the flush cannot disagree.
     const key = event.key ?? event.id;
     if (typeof key !== 'string' || key.length === 0) {
-      refuse('bad_event', `${event.id} has no merge key, so there is no group to coalesce`);
+      refuse('bad_event', `${show(event.id)} has no merge key, so there is no group to coalesce`);
     }
     if (latest.has(key)) superseded.push(latest.get(key).id);
     else order.push(key);
@@ -159,7 +159,7 @@ export function squash(events, options = {}) {
   for (const event of events) {
     if (event.class === OP_CLASS.SERIAL) refuse('squash_refused', event.id);
     if (event.class !== OP_CLASS.SQUASHABLE) {
-      refuse('bad_event', `${event.id} is ${event.class}, not squashable`);
+      refuse('bad_event', `${show(event.id)} is ${show(event.class)}, not squashable`);
     }
     absorbed.push(event.id);
   }
@@ -199,7 +199,7 @@ export function deferEvent(event, options = {}) {
   const { at = 0, maxAgeMs } = assertOptions(options, 'deferEvent');
   if (!Number.isInteger(at)) refuse('bad_event', 'a deferral clock is a whole number');
   if (!Number.isInteger(maxAgeMs) || maxAgeMs <= 0) {
-    refuse('no_max_age', `${event.id} was deferred with maxAgeMs=${maxAgeMs}`);
+    refuse('no_max_age', `${show(event.id)} was deferred with maxAgeMs=${show(maxAgeMs)}`);
   }
   return { ...event, deferredAt: at, expiresAt: at + maxAgeMs };
 }

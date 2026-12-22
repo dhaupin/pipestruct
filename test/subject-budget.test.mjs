@@ -145,3 +145,11 @@ test('two tokens through the same plan each spend from their own row', async () 
   assert.equal(second.sent.length, 2, 'a different token has its own limit');
   assert.equal(budgets.size, 2);
 });
+
+test('a subject value is read from its own fields, and a non-printable spend is refused', () => {
+  const budgets = createSubjectBudgets({ limit: 5 });
+  const subject = Object.assign(Object.create({ kind: 'account' }), { kind: 'token', value: 'ghp_a' });
+  assert.equal(budgets.spend(subject), true);
+  assert.equal(budgets.peek({ kind: 'token', value: 'ghp_a' }).spent, 1);
+  assert.throws(() => budgets.spend({ kind: 'token', value: 'ghp_a' }, 1n), (error) => isRefusal(error) && error.code === 'bad_spend');
+});

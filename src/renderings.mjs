@@ -1,4 +1,4 @@
-import { assertOptions, payloadJson, refuse } from './refusals.mjs';
+import { assertOptions, payloadJson, refuse, show } from './refusals.mjs';
 import { assertRendering } from './tiers.mjs';
 
 // Virtual, file and srv never dial. http and forge do, so they are armed
@@ -48,7 +48,10 @@ export function createRenderings(options = {}) {
         return {
           ok: true,
           rendering: 'srv',
-          frame: JSON.stringify({ id: event.id, key: event.key ?? null, op: event.op ?? null }),
+          frame: payloadJson(
+            { id: event.id ?? null, key: event.key ?? null, op: event.op ?? null },
+            { id: event.id ?? 'an event', where: 'the srv frame' },
+          ),
         };
       },
     },
@@ -59,11 +62,11 @@ export function createRenderings(options = {}) {
 
 export function resolveRendering(renderings, name, options = {}) {
   const { tier = 'private', armedKey = null } = assertOptions(options, 'resolveRendering');
-  if (!renderings || typeof renderings !== 'object') refuse('unknown_rendering', String(name));
-  if (!Object.prototype.hasOwnProperty.call(renderings, name)) refuse('unknown_rendering', String(name));
+  if (!renderings || typeof renderings !== 'object') refuse('unknown_rendering', show(name));
+  if (!Object.prototype.hasOwnProperty.call(renderings, name)) refuse('unknown_rendering', show(name));
   const rendering = renderings[name];
   if (!rendering || typeof rendering !== 'object' || typeof rendering.send !== 'function') {
-    refuse('unknown_rendering', String(name));
+    refuse('unknown_rendering', show(name));
   }
   assertRendering(tier, name, { dials: rendering.dials });
   if (rendering.dials && !armedKey) refuse('unarmed_rendering', name);

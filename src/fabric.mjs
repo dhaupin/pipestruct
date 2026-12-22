@@ -1,5 +1,5 @@
 import { LAYERS } from './layers.mjs';
-import { refuse } from './refusals.mjs';
+import { refuse, show } from './refusals.mjs';
 
 // The global registry. Nothing runs under it without a traveler, and a
 // traveler holds nothing it was not granted. The three adoption levels
@@ -112,8 +112,8 @@ export function createFabric() {
   const fabric = {
     object(declaration) {
       const { kind, id } = { ...assertShape(declaration, 'an object declaration') };
-      if (!OBJECT_KINDS.includes(kind)) refuse('unknown_object', `kind ${kind}`);
-      if (typeof id !== 'string' || id.length === 0) refuse('unknown_object', `kind ${kind} needs an id`);
+      if (!OBJECT_KINDS.includes(kind)) refuse('unknown_object', `kind ${show(kind)}`);
+      if (typeof id !== 'string' || id.length === 0) refuse('unknown_object', `kind ${show(kind)} needs an id`);
       const objectKey = key(kind, id);
       if (objects.has(objectKey)) refuse('duplicate_object', objectKey);
       objects.set(objectKey, Object.freeze({ kind, id }));
@@ -130,14 +130,14 @@ export function createFabric() {
 
       for (const permission of permissions) {
         if (permission === '*') refuse('wildcard_grant', `${id} asks for every permission`);
-        if (!PERMISSIONS.includes(permission)) refuse('unknown_permission', `${id}: ${permission}`);
+        if (!PERMISSIONS.includes(permission)) refuse('unknown_permission', `${id}: ${show(permission)}`);
       }
       for (const objectKey of reach) {
         if (objectKey === '*') refuse('wildcard_grant', `${id} asks for every object`);
         assertObject(objectKey);
       }
       for (const included of includes) {
-        if (!groups.has(included)) refuse('unknown_group', `${id} includes ${included}`);
+        if (!groups.has(included)) refuse('unknown_group', `${id} includes ${show(included)}`);
       }
 
       groups.set(id, Object.freeze({
@@ -163,7 +163,7 @@ export function createFabric() {
       const { id, layer, groups: membership = [] } = { ...assertShape(declaration, 'a traveler') };
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_traveler', 'a traveler needs an id');
       if (travelers.has(id)) refuse('duplicate_traveler', id);
-      if (!LAYERS.includes(layer)) refuse('unknown_layer', String(layer));
+      if (!LAYERS.includes(layer)) refuse('unknown_layer', show(layer));
       assertList(membership, `${id}.groups`);
 
       const allowed = LAYER_PERMISSIONS[layer];
@@ -221,7 +221,7 @@ export function createFabric() {
       assertShape(fields, `${name}.fields`);
 
       for (const [field, type] of Object.entries(fields)) {
-        if (!TYPES.includes(type)) refuse('unknown_type', `${name}.${field}: ${type}`);
+        if (!TYPES.includes(type)) refuse('unknown_type', `${name}.${field}: ${show(type)}`);
       }
       for (const field of required) {
         if (typeof field !== 'string' || field.length === 0) {

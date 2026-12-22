@@ -158,6 +158,16 @@ export function createStage(options = {}) {
         refuse('stage_refused', `${name} broke at ${id}: ${error?.message ?? error}`);
       }
 
+      let then;
+      try {
+        then = result?.then;
+      } catch (error) {
+        refuse('stage_refused', `${name} could not read ${id}'s return value: ${error?.message ?? error}`);
+      }
+      if (typeof then === 'function') {
+        Promise.resolve(result).catch(() => {});
+        refuse('stage_rewrite', `${id} at ${name} returned a promise, and a stage step is synchronous`);
+      }
       if (result !== undefined) refuse('stage_rewrite', `${id} at ${name} returned a value`);
 
       ran.add(id);

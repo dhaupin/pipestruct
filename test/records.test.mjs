@@ -185,6 +185,20 @@ test('the receipt refs the origin and the recipe, so a tree can walk the run', (
   assert.deepEqual(Object.keys(recordsFor({ tracePath: path, version: VERSION })), ['receipt'], 'no pack, no forging claim');
 });
 
+test('a non-printable meta value is a schema violation, not a stringify throw', () => {
+  const path = traceFile([{ event: { id: 'e1' }, action: ACTION.FORWARD }]);
+  const receipt = receiptFor(path);
+  assert.throws(
+    () => assertRecord({
+      ...receipt,
+      kind: 'fanout',
+      id: receipt.id.replace(':receipt', ':fanout'),
+      meta: { action: 'forward', attempts: 1n, moved: receipt.meta.moved, by: 'ci' },
+    }),
+    code('schema_violation'),
+  );
+});
+
 test('a record kind with no shape here is refused, not guessed', () => {
   const path = traceFile([{ event: { id: 'e1' }, action: ACTION.FORWARD }]);
   const receipt = receiptFor(path);

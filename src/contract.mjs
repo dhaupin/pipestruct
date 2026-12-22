@@ -1,4 +1,4 @@
-import { assertOptions, refuse } from './refusals.mjs';
+import { assertOptions, refuse, show } from './refusals.mjs';
 
 export const VERDICT = Object.freeze({
   HELD: 'HELD',
@@ -55,24 +55,34 @@ export function assertDecision(decided) {
   if (!decided || typeof decided !== 'object' || Array.isArray(decided)) {
     refuse('bad_decision', 'a decision is an object');
   }
-  if (!isVerdict(decided.verdict)) refuse('unknown_verdict', String(decided.verdict));
-  if (!isAction(decided.action)) refuse('unknown_action', String(decided.action));
-  if (typeof decided.reason !== 'string' || decided.reason.length === 0) {
+  // A decision is the fields the decider wrote, not the fields its prototype
+  // answers. Copying owns the verdict, the action, the reason, the key and the
+  // merge mode before any of them is read, so a prototype cannot supply a
+  // decision the object does not carry.
+  const own = { ...decided };
+  if (!isVerdict(own.verdict)) refuse('unknown_verdict', show(own.verdict));
+  if (!isAction(own.action)) refuse('unknown_action', show(own.action));
+  if (typeof own.reason !== 'string' || own.reason.length === 0) {
     refuse('bad_decision', 'a decision needs a named reason, and a reason is a string');
   }
-  if (decided.key != null && (typeof decided.key !== 'string' || decided.key.length === 0)) {
-    refuse('bad_decision', `a decision key is a non-empty string or nothing, got ${typeof decided.key === 'string' ? JSON.stringify(decided.key) : typeof decided.key}`);
+  if (own.key != null && (typeof own.key !== 'string' || own.key.length === 0)) {
+    refuse('bad_decision', `a decision key is a non-empty string or nothing, got ${typeof own.key === 'string' ? JSON.stringify(own.key) : show(own.key)}`);
   }
-  const mode = decided.extra?.mergeMode;
+  let extra = own.extra;
+  if (extra && typeof extra === 'object' && !Array.isArray(extra)) {
+    extra = { ...extra };
+    own.extra = extra;
+  }
+  const mode = extra && typeof extra === 'object' && !Array.isArray(extra) ? extra.mergeMode : undefined;
   if (mode !== undefined && !MERGE_MODES.includes(mode)) {
-    refuse('bad_decision', `a merge mode is ${MERGE_MODES.join(' or ')}, got ${String(mode)}`);
+    refuse('bad_decision', `a merge mode is ${MERGE_MODES.join(' or ')}, got ${show(mode)}`);
   }
   // Frozen here, not where it is built, because this is the door every decider
   // crosses. The harness hands the decision to the afterDecide hooks, and a
   // hook that may only observe must not be able to change the action, the
   // reason, or the merge mode nested in extra: the first two are the receipt
   // and the third is the effect.
-  return deepFreeze(decided);
+  return deepFreeze(own);
 }
 
 export function decision(options = {}) {

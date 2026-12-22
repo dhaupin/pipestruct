@@ -399,6 +399,21 @@ test('an async pack hook is refused the same way', async () => {
 // A registration is input. Destructuring nothing was a TypeError, a string
 // `may` asked for the capability `o`, and a null `may` was a bare TypeError out
 // of a `for...of`. All three are the same refusal now: the shape is wrong.
+test('a hook whose return value cannot be inspected is a hook_failed refusal', () => {
+  const pack = {
+    id: 'hostile-return',
+    hooks: {
+      [HOOK.AFTER_DECIDE]: () => ({
+        get then() { throw new Error('getter boom'); },
+      }),
+    },
+  };
+  assert.throws(
+    () => runPackHooks(pack, HOOK.AFTER_DECIDE, {}),
+    (error) => error?.code === 'hook_failed' && /return value could not be read/.test(error.detail),
+  );
+});
+
 test('a registration or a capability list that is the wrong shape is refused', () => {
   const hooks = createHooks();
   assert.throws(() => hooks.register(), code('hook_capability'));
@@ -424,6 +439,21 @@ test('a hook registration reads its own fields, not a prototype', () => {
     () => hooks.register(Object.create({ point: HOOK.BEFORE_DECIDE, id: 'inherited', fn: () => {} })),
     (error) => error.code === 'unknown_hook',
   );
+});
+
+test('a pack hook table inherited from a prototype is not run', () => {
+  const hooks = { [HOOK.BEFORE_DECIDE]: () => { throw new Error('inherited table ran'); } };
+  const pack = Object.assign(Object.create({ hooks }), {
+    id: 'p',
+    decide: () => decision({ verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'plain' }),
+  });
+  assert.doesNotThrow(() => runPipe({
+    pack,
+    events: [event()],
+    rendering: resolveRendering(createRenderings(), 'virtual', { tier: 'private' }),
+    budget: createBudget(10),
+    tier: 'private',
+  }));
 });
 
 test('a pack hook inherited from a prototype is not run', () => {

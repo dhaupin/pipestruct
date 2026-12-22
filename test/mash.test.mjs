@@ -145,6 +145,14 @@ test('a member with an action outside the vocabulary stops the mash', () => {
 // the same rule a pack's does — a return value is how a rewrite starts, so any
 // value is refused — and the refusal names the member, because "the mash
 // returned a value" sends the reader to the wrong file.
+test('a member hook table inherited from a prototype is not run by a mash', () => {
+  const proto = { hooks: { afterDecide: () => { throw new Error('inherited member hook ran'); } } };
+  const member = Object.assign(Object.create(proto), pack('a', ACTION.FORWARD));
+  const composed = mash([member]);
+  assert.doesNotThrow(() => composed.hooks.afterDecide?.({}));
+  assert.equal(composed.hooks.afterDecide, undefined);
+});
+
 test('a member hook that returns a value is refused, not ignored', () => {
   const a = { ...pack('a', ACTION.FORWARD), hooks: { afterDecide: () => ({ action: 'drop' }) } };
   assert.throws(() => run(mash([pack('b', ACTION.FORWARD), a])), code('hook_rewrite'));

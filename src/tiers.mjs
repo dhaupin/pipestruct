@@ -1,4 +1,4 @@
-import { assertOptions, refuse } from './refusals.mjs';
+import { assertOptions, refuse, show } from './refusals.mjs';
 
 export const TIER = Object.freeze({
   PUBLIC: 'public',
@@ -14,7 +14,7 @@ export const TIERS = Object.freeze(Object.values(TIER));
 const RANK = Object.freeze({ local: 0, private: 1, staging: 2, public: 2 });
 
 export function assertTier(tier) {
-  if (!TIERS.includes(tier)) refuse('unknown_tier', String(tier));
+  if (!TIERS.includes(tier)) refuse('unknown_tier', show(tier));
   return tier;
 }
 

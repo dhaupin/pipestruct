@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
-import { assertOptions, refuse } from './refusals.mjs';
+import { assertOptions, refuse, show } from './refusals.mjs';
 
 // The five extension layers. Three are required, because a frame without a
 // way in, a way out and a way to serve is not a frame. The layer a module
@@ -54,7 +54,7 @@ export function isLayer(value) {
 }
 
 export function assertLayer(value) {
-  if (!isLayer(value)) refuse('unknown_layer', String(value));
+  if (!isLayer(value)) refuse('unknown_layer', show(value));
   return value;
 }
 

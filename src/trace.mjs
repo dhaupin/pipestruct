@@ -1,12 +1,12 @@
 import { VERDICT } from './contract.mjs';
-import { assertOptions, refuse } from './refusals.mjs';
+import { assertOptions, refuse, show } from './refusals.mjs';
 import { assertTier } from './tiers.mjs';
 
 export const TRACE_SCHEMA = 'trace: 1';
 export const TRACE_MODES = Object.freeze(['live', 'simulate', 'audit']);
 
 export function assertTraceMode(mode) {
-  if (!TRACE_MODES.includes(mode)) refuse('bad_usage', `a trace mode is ${TRACE_MODES.join(', ')}, got ${String(mode)}`);
+  if (!TRACE_MODES.includes(mode)) refuse('bad_usage', `a trace mode is ${TRACE_MODES.join(', ')}, got ${show(mode)}`);
   return mode;
 }
 
@@ -19,7 +19,7 @@ export function createTrace(options = {}) {
   assertTier(tier);
   assertTraceMode(mode);
   if (budget !== null && (!Number.isInteger(budget) || budget < 0)) {
-    refuse('bad_usage', `a trace budget is a non-negative whole number of calls, got ${String(budget)}`);
+    refuse('bad_usage', `a trace budget is a non-negative whole number of calls, got ${show(budget)}`);
   }
   const entries = [];
   return {
@@ -89,6 +89,7 @@ export function audit(trace) {
   // A settle that reached a rendering is a forward. A deferral or a drop
   // settles too, and says so, so nothing has to be guessed.
   const forwards = settles.filter((settle) => settle.outcome?.rendering);
+  const settledEvents = new Set(settles.map((settle) => settle.event));
 
   // 1. Conservation. Every planned event carries a named reason, and a
   // forward that was planned must settle. An unsettled forward vanished.
@@ -96,8 +97,7 @@ export function audit(trace) {
     if (typeof plan.reason !== 'string' || plan.reason.length === 0) {
       findings.push(finding(1, plan.event, 'no named reason'));
     }
-    const settled = settles.some((settle) => settle.event === plan.event);
-    if (!settled && plan.action !== 'merge') {
+    if (!settledEvents.has(plan.event) && plan.action !== 'merge') {
       findings.push(finding(1, plan.event, `planned ${plan.action} and never settled`));
     }
   }

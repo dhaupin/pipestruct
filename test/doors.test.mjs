@@ -5,8 +5,8 @@ import thisRecord from '../adapters/this-record/index.js';
 import githubRest from '../connectors/github-rest/index.js';
 import { explainOperation, retryAfterOf } from '../connectors/github-rest/classify.js';
 import { decision, receipt } from '../src/contract.mjs';
-import { assertAgent } from '../src/agent.mjs';
-import { createSubjectBudgets } from '../src/budget.mjs';
+import { assertAgent, windowMs } from '../src/agent.mjs';
+import { createSubjectBudgets, subjectKey } from '../src/budget.mjs';
 import { createResponseCache } from '../src/cache.mjs';
 import { runPipe } from '../src/harness.mjs';
 import { forbiddenIn, assertService } from '../src/layers.mjs';
@@ -19,7 +19,7 @@ import { createRegistry } from '../src/registry.mjs';
 import { createRenderings, resolveRendering } from '../src/renderings.mjs';
 import { LIFECYCLE, PHASE, createStage } from '../src/stages.mjs';
 import { createTenants } from '../src/tenants.mjs';
-import { assertRendering, widen } from '../src/tiers.mjs';
+import { assertRendering, assertTier, widen } from '../src/tiers.mjs';
 import { createTrace } from '../src/trace.mjs';
 import { watchTraveler } from '../src/traveler.mjs';
 import { runForeignWorker, runWorker } from '../src/worker.mjs';
@@ -233,4 +233,12 @@ test('the remaining options objects refuse a null rather than destructure it', (
   assert.throws(() => recordsFor(null), code('bad_usage'));
   assert.throws(() => fanoutFor(null), code('bad_usage'));
   assert.throws(() => createTokenBucket(null), code('bad_usage'));
+});
+
+test('a caller value that cannot be printed is still a refusal', () => {
+  const weird = Object.create(null);
+  assert.throws(() => forbiddenIn(weird), code('unknown_layer'));
+  assert.throws(() => assertTier(weird), code('unknown_tier'));
+  assert.throws(() => windowMs(weird), code('bad_manifest'));
+  assert.throws(() => subjectKey({ kind: weird, value: null }), code('bad_event'));
 });
