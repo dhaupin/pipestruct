@@ -178,7 +178,7 @@ The `github-rest` connector builds the URL, so it is where a caller's `path` sto
 
 The base path is kept rather than replaced, which is what makes an Enterprise base work: `https://ghe.example/api/v3` with `/repos/acme/widgets` is `https://ghe.example/api/v3/repos/acme/widgets`, not `https://ghe.example/repos/acme/widgets`.
 
-A base that is not a URL is a refusal too. `new URL('not a url')` throws a `TypeError`, so the connector catches it and refuses `pipestruct_bad_usage`, and an event that is not an object refuses `pipestruct_bad_event` before `event.payload` is read. A base that cannot be printed and a method that is not a string are the same refusal rather than a `TypeError`, and both connector entry points check their options object before reading a field.
+A base that is not a URL is a refusal too. `new URL('not a url')` throws a `TypeError`, so the connector catches it and refuses `pipestruct_bad_usage`, and an event that is not an object refuses `pipestruct_bad_event` before `event.payload` is read. A base that cannot be printed and a method that is not a string are the same refusal rather than a `TypeError`, and both connector entry points check their options object before reading a field. The same door checks the clock, the max age and the backoff: the clock is a whole number, the max age is a positive whole number, and the backoff is a function, so a `Symbol` clock is `pipestruct_bad_event` before a transport is called.
 
 ## A door checks its declaration
 

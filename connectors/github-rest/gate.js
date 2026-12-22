@@ -199,12 +199,15 @@ function subjectRow({ subject, subjects }) {
     else if (subjects && typeof subjects === 'object') value = subjects[kind] ?? null;
     else if (subject) {
       if (subject.kind && subject.kind !== kind) {
-        refuse('bad_event', `this plan spends per ${kind} and the subject is a ${subject.kind}: pass subjects so each call spends from its own row`);
+        const wanted = typeof kind === 'string' ? kind : show(kind);
+        const given = typeof subject.kind === 'string' ? subject.kind : show(subject.kind);
+        refuse('bad_event', `this plan spends per ${wanted} and the subject is a ${given}: pass subjects so each call spends from its own row`);
       }
       value = subject.value;
     }
     if (typeof value !== 'string' || value.length === 0) {
-      refuse('bad_event', `no value for the ${kind} subject: pass subjects.${kind}`);
+      const label = typeof kind === 'string' ? kind : show(kind);
+      refuse('bad_event', `no value for the ${label} subject: pass subjects.${label}`);
     }
     return { kind, value };
   };
@@ -222,6 +225,9 @@ function subjectRow({ subject, subjects }) {
  */
 export async function sendPlan(plan, transport, options = {}) {
   const { at = 0, maxAgeMs = 60_000, backoff = backoffFromHeaders, budgets = null, subject = null, subjects = null, inFlight = null, jitterRatio = 0 } = assertOptions(options, 'sendPlan');
+  if (!Number.isInteger(at)) refuse('bad_event', 'sendPlan needs a whole-number start clock');
+  if (!Number.isInteger(maxAgeMs) || maxAgeMs <= 0) refuse('bad_event', 'sendPlan needs a positive whole-number max age');
+  if (typeof backoff !== 'function') refuse('bad_event', 'sendPlan needs a backoff function');
   if (!plan || !Array.isArray(plan.calls)) refuse('bad_event', 'sendPlan needs a plan with calls');
   if (typeof transport !== 'function') refuse('bad_event', 'sendPlan needs a transport');
   // A budget without a subject is a number with no owner. The classifier names
@@ -302,6 +308,9 @@ function withConditional(entry, etag) {
  */
 export async function sendReads(plan, transport, options = {}) {
   const { cache = null, at = 0, maxAgeMs = 60_000, backoff = backoffFromHeaders, budgets = null, subject = null, subjects = null, inFlight = null, jitterRatio = 0 } = assertOptions(options, 'sendReads');
+  if (!Number.isInteger(at)) refuse('bad_event', 'sendReads needs a whole-number start clock');
+  if (!Number.isInteger(maxAgeMs) || maxAgeMs <= 0) refuse('bad_event', 'sendReads needs a positive whole-number max age');
+  if (typeof backoff !== 'function') refuse('bad_event', 'sendReads needs a backoff function');
   if (!plan || !Array.isArray(plan.reads)) refuse('bad_event', 'sendReads needs a plan with reads');
   if (typeof transport !== 'function') refuse('bad_event', 'sendReads needs a transport');
   if (cache !== null && (typeof cache !== 'object' || typeof cache.run !== 'function' || typeof cache.key !== 'function')) {
