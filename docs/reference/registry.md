@@ -50,7 +50,7 @@ A traveler built by `init` dies with the process that built it, so a receipt cou
 $ pipestruct run --pack packs/public/pipe-write-coalesce --events events.json --traveler tenant-a.json
 ```
 
-The registry travels **inside** the document rather than beside it, because two files that must agree are two files that can disagree, and the failure would be a traveler granted by one registry and named by another. Loading a document goes through the same checks as declaring by hand, so a document cannot arrive with a grant the vocabulary does not allow: a group that asks for `dial` in the `packs` layer is refused as `pipestruct_layer_permission`.
+The registry travels **inside** the document rather than beside it, because two files that must agree are two files that can disagree, and the failure would be a traveler granted by one registry and named by another. A document is read through the same bounded regular-file door as every other JSON input, so a FIFO or a device named as a traveler is `pipestruct_traveler_corrupt` before any grant is read. Loading a document goes through the same checks as declaring by hand, so a document cannot arrive with a grant the vocabulary does not allow: a group that asks for `dial` in the `packs` layer is refused as `pipestruct_layer_permission`.
 
 Three rules keep it failing closed:
 

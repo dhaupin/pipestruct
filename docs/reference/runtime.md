@@ -59,7 +59,7 @@ $ pipestruct run --pack packs/public/pipe-write-coalesce --events events.json --
 
 The rules make it fail closed rather than open:
 
-- A ledger that cannot be read is not a fresh ledger. A missing file reads as zero spent, because that is a first run; a missing directory is created on first use, and a directory that cannot be created refuses with `pipestruct_ledger_unwritable`. A file that will not parse, or one whose `schemaVersion` is not the one this engine writes, refuses with `pipestruct_ledger_corrupt`.
+- A ledger that cannot be read is not a fresh ledger. A missing file reads as zero spent, because that is a first run; a missing directory is created on first use, and a directory that cannot be created refuses with `pipestruct_ledger_unwritable`. A file that will not parse, or one whose `schemaVersion` is not the one this engine writes, refuses with `pipestruct_ledger_corrupt`. A file that is not a regular file refuses the same way, so a FIFO or a device named as a ledger cannot park the process.
 - A spend is written before it is counted. If the write fails, the call is refused with `pipestruct_ledger_unwritable` instead of being counted in memory and repeated by the next process.
 - The write is a temp file and a rename, so a crash mid-write leaves the previous count rather than a half-written file that the next start would read as corrupt. The temp path carries the process id and a random suffix, because two runs can share one ledger and a fixed `.tmp` is a file they take turns tearing in half.
 - A spend is a positive whole number of calls. A negative count is a refund and a fractional one is a guess, and the file records a count, so either would write a ledger the next read refuses as corrupt. Both are refused with `pipestruct_bad_spend` before anything is written.
@@ -122,7 +122,7 @@ A pack directory names its child in `worker.json`, beside `pack.json`:
 { "command": ["python3", "worker.py"], "label": "rules.json" }
 ```
 
-`command` is argv rather than a shell string, so there is nothing to quote and nothing to escape. `label` is optional, resolved against the pack directory, and opaque to this engine: the child decides whether it is a module path, a directory or an environment name. A label that leaves the pack directory, by `..`, by an absolute path or by a symlink, is `bad_manifest`, because the pack directory is the unit of trust. `pack.json` still names the pipe, so the registry gate and the id check are the same as they are for a JavaScript pack.
+The spec is read through the same bounded regular-file door, so a device or a FIFO named as `worker.json` is `pipestruct_bad_manifest` rather than a read that never returns. `command` is argv rather than a shell string, so there is nothing to quote and nothing to escape. `label` is optional, resolved against the pack directory, and opaque to this engine: the child decides whether it is a module path, a directory or an environment name. A label that leaves the pack directory, by `..`, by an absolute path or by a symlink, is `bad_manifest`, because the pack directory is the unit of trust. `pack.json` still names the pipe, so the registry gate and the id check are the same as they are for a JavaScript pack.
 
 The receipt is the proof. `test/worker-wire.test.mjs` runs a Python decider through this engine and compares the receipts with an in-process run, field for field, which is what makes "the pack may live elsewhere" a claim instead of a hope.
 

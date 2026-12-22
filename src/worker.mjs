@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -298,12 +298,7 @@ const confineLabel = (dir, label, path) => {
 export function readWorkerSpec(dir) {
   if (typeof dir !== 'string' || dir.length === 0) refuse('bad_manifest', 'a worker spec is read from a pack directory');
   const path = join(dir, 'worker.json');
-  let spec;
-  try {
-    spec = JSON.parse(readFileSync(path, 'utf8'));
-  } catch (error) {
-    refuse('bad_manifest', `${path}: ${error.message}`);
-  }
+  const spec = readJsonFile(path, 'bad_manifest').value;
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
     refuse('bad_manifest', `${path}: worker.json is an object`);
   }

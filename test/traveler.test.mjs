@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, renameSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, renameSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -299,4 +299,9 @@ test('a document or a guard that is not shaped is refused by name, not destructu
   assert.throws(() => watchTraveler({ traveler, path: '' }), code('bad_usage'));
   assert.throws(() => watchTraveler({ traveler, path, intervalMs: 'soon' }), code('bad_usage'));
   assert.throws(() => watchTraveler({ traveler, path, clock: 5 }), code('bad_usage'));
+});
+
+test('a traveler document that is not a regular file is refused, not read', () => {
+  if (!existsSync('/dev/zero')) return;
+  assert.throws(() => loadTravelerDocument('/dev/zero'), code('traveler_corrupt'));
 });

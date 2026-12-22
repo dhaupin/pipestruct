@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -345,4 +345,14 @@ test('an event whose payload JSON cannot carry is refused before the child start
       (error) => error instanceof PipeRefusal && error.code === 'bad_event' && error.detail.startsWith(event.id),
     );
   }
+});
+
+test('a worker.json that is not a regular file is refused, not read', () => {
+  if (!existsSync('/dev/zero')) return;
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-worker-spec-device-'));
+  symlinkSync('/dev/zero', join(dir, 'worker.json'));
+  assert.throws(
+    () => readWorkerSpec(dir),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_manifest' && /not a regular file/.test(error.detail),
+  );
 });

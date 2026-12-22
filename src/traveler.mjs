@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync, renameSync, statSync, unlinkSync } from 'node:fs';
+import { existsSync, renameSync, statSync, unlinkSync } from 'node:fs';
 
 import { createFabric } from './fabric.mjs';
-import { PipeRefusal, assertOptions, refuse, writeBytesFile } from './refusals.mjs';
+import { PipeRefusal, assertOptions, readJsonFile, refuse, writeBytesFile } from './refusals.mjs';
 
 // A traveler is the label a receipt names. In memory it dies with the process,
 // so a receipt could say "somebody" but never "tenant-a" across a restart. A
@@ -77,12 +77,10 @@ export function saveTraveler(path, document) {
 export function loadTravelerDocument(path) {
   if (typeof path !== 'string' || path.length === 0) refuse('bad_usage', 'a traveler document names its file path');
   if (!existsSync(path)) refuse('traveler_missing', path);
-  let parsed;
-  try {
-    parsed = JSON.parse(readFileSync(path, 'utf8'));
-  } catch {
-    refuse('traveler_corrupt', `${path}: not JSON`);
-  }
+  // The same bounded regular-file read as every other JSON door: a traveler
+  // document is input, and a FIFO or a device named as one must not park or
+  // stream the process that is trying to check its own authority.
+  const parsed = readJsonFile(path, 'traveler_corrupt').value;
   if (parsed?.traveler !== TRAVELER_SCHEMA) {
     refuse('traveler_corrupt', `${path}: expected ${TRAVELER_SCHEMA}, got ${parsed?.traveler ?? 'nothing'}`);
   }

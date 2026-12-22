@@ -302,3 +302,11 @@ test('a ledger path that is not a string refuses with bad_usage', () => {
   assert.throws(() => createFileLedger(), code('bad_usage'));
   assert.throws(() => createFileLedger(''), code('bad_usage'));
 });
+
+test('a ledger file that is not a regular file is refused, not read', () => {
+  if (!existsSync('/dev/zero')) return;
+  assert.throws(
+    () => createLedgerBudget({ limit: 1, ledger: createFileLedger('/dev/zero') }),
+    code('ledger_corrupt'),
+  );
+});
