@@ -63,6 +63,9 @@ export function createRenderings(options = {}) {
 export function resolveRendering(renderings, name, options = {}) {
   const { tier = 'private', armedKey = null } = assertOptions(options, 'resolveRendering');
   if (!renderings || typeof renderings !== 'object') refuse('unknown_rendering', show(name));
+  // A name is a property key, and an object that cannot become a primitive
+  // throws out of `hasOwnProperty` before the refusal can name it.
+  if (typeof name !== 'string' || name.length === 0) refuse('unknown_rendering', show(name));
   if (!Object.prototype.hasOwnProperty.call(renderings, name)) refuse('unknown_rendering', show(name));
   const rendering = renderings[name];
   if (!rendering || typeof rendering !== 'object' || typeof rendering.send !== 'function') {
