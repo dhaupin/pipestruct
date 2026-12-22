@@ -15,6 +15,8 @@ The engine is written so that each module has one job, and the port follows the 
 | `src/levers.mjs` | budget, coalesce, squash, defer | `pipestruct/levers.py` | `src/levers.php` |
 | `src/table.mjs` | a pack as data, which is what makes cases portable | `pipestruct/table.py` | `src/table.php` |
 | `src/renderings.mjs` | virtual, file, srv; http and forge refuse without a transport | `pipestruct/renderings.py` | `src/renderings.php` |
+
+The rendering table is a keyed door in every engine: a name that is not a non-empty string is `unknown_rendering` before the lookup, so a list in Python or an array in PHP is a refusal rather than a `TypeError`.
 | `src/trace.mjs` | `trace: 1`, plan before effect | `pipestruct/trace.py` | `src/trace.php` |
 | `src/harness.mjs` | the settle order | `pipestruct/harness.py` | `src/harness.php` |
 | `src/ledger.mjs` | the durable budget, in the same file format | `pipestruct/ledger.py` | `src/ledger.php` (schema 2, keyed by subject) |
