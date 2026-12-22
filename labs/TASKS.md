@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (forty-sixth hardening pass staged after the forty-fifth was promoted at #154 and recorded at #155, `85045de`: 755 tests, version 1.0.0, doctor PASS, forty-five changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (forty-sixth hardening pass promoted at #156, `581de5a`: 755 tests, version 1.0.0, doctor PASS, forty-five changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -644,7 +644,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/agent-schema.test.mjs` refuses a `Symbol` in each vocabulary.
 - [x] `changelog.d/hardening-agent-vocabulary-name.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the forty-sixth hardening pass (2026-12-21)
+## 1.1.0 - the forty-sixth hardening pass (2026-12-21, promoted at #156)
 - [x] A rendering refusal names a non-string rendering name through `show`.
 - [x] `test/doors.test.mjs` runs a rendering whose name is a `Symbol`.
 - [x] `changelog.d/hardening-rendering-name-refusal.md` carries the note; no tag is created in this pass.
