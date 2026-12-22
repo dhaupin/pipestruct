@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (tenth hardening pass promoted at #82, `7e63079`: 708 tests, version 1.0.0, doctor PASS, nine changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (eleventh hardening pass staged after the tenth was promoted at #82, `7e63079`: 711 tests, version 1.0.0, doctor PASS, ten changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -473,6 +473,12 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] A fabric schema version is a positive whole number. A zero, a fraction or a string became part of the schema name without a check, and an unprintable schema name threw in `validate`. Both are `unknown_schema` refusals now, held by `test/fabric.test.mjs`.
 - [x] A pack entry or worker label that cannot be resolved is a refusal. `realpathSync` sat outside the guard in `confineEntry` and `confineLabel`, so a path that existed but could not be resolved escaped as a stack. The resolution is inside the refusal path now.
 - [x] `changelog.d/hardening-extension-path-edges.md` carries the notes; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the eleventh hardening pass (2026-12-21)
+- [x] A typed array in an event is a refusal, not a `TypeError` from `Object.freeze`. `deepFreeze` names it as `bad_event`, because a payload is a JSON value and JSON has no typed array, and `test/harness.test.mjs` holds the case.
+- [x] A table refusal reason is a non-empty string. A reason that was an object with no prototype reached the refusal detail through template interpolation and threw from the error path, so the table refuses the rule as `bad_manifest` when it is built. `test/table.test.mjs` holds the empty, unprintable and numeric reasons.
+- [x] A JSON file read is bounded. `readJsonFile` refuses a file over 64 MiB by default with the verb's own code and accepts a positive whole `maxBytes` for another bound. `test/refusals.test.mjs` holds the limit, the zero and the Symbol.
+- [x] `changelog.d/hardening-json-payload-doors.md` carries the notes; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

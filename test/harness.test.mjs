@@ -258,3 +258,25 @@ test('an async rendering is refused before a promise can settle after the run', 
     (error) => error instanceof PipeRefusal && error.code === 'bad_event' && /promise/.test(error.detail),
   );
 });
+
+test('an event class and payload that cannot be read are refusals', () => {
+  const base = writes(1)[0];
+  assert.throws(
+    () => runPipe({
+      pack: coalescePack,
+      events: [{ ...base, class: Object.create(null) }],
+      rendering: virtual(),
+      budget: createBudget(10),
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_event',
+  );
+  assert.throws(
+    () => runPipe({
+      pack: coalescePack,
+      events: [{ ...base, payload: new Uint8Array([1, 2, 3]) }],
+      rendering: virtual(),
+      budget: createBudget(10),
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_event',
+  );
+});

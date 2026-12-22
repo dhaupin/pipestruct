@@ -102,6 +102,9 @@ export function packFromTable(declaration) {
     if (hasRefuse && (typeof rule.refuse !== 'string' || rule.refuse.length === 0)) {
       refuse('bad_manifest', `${id}: rule ${index} refuse must be a code`);
     }
+    if (rule.reason !== undefined && (typeof rule.reason !== 'string' || rule.reason.length === 0)) {
+      refuse('bad_manifest', `${id}: rule ${index} reason must be a non-empty string`);
+    }
     compiled.push({
       when,
       refuse: rule.refuse,
