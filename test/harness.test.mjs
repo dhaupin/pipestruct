@@ -180,6 +180,12 @@ test('an event key is a non-empty string or nothing', () => {
     );
   }
 
+  assert.throws(
+    () => runPipe({ pack: coalescePack, events: [[Symbol('event')]], rendering: virtual(), budget: createBudget(10) }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_event',
+    'an array that cannot be printed is a refusal, not a TypeError',
+  );
+
   // Nothing is still a legitimate answer: the event stands on its own id.
   const forwards = (result) => result.receipts.filter((row) => row.outcome === 'virtual').length;
   assert.equal(forwards(run(null)()), 1);

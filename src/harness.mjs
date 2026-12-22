@@ -356,7 +356,7 @@ function settleForward({ pack, event, decided, rendering, budget, t, receipts, p
 }
 
 function normalize(raw) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) refuse('bad_event', String(raw));
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) refuse('bad_event', show(raw));
   // The event a caller wrote is the event the frame reads, not whatever its
   // prototype happens to answer. A copy of the own fields is the same rule the
   // options doors apply, and it keeps an inherited class or payload out of a

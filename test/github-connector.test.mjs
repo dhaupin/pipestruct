@@ -75,3 +75,12 @@ test('a transport is required to send, and is refused rather than defaulted', ()
     (error) => error instanceof PipeRefusal && error.code === 'bad_event',
   );
 });
+
+
+test('a connector options object and a value it cannot print are refusals', () => {
+  const code = (expected) => (error) => error instanceof PipeRefusal && error.code === expected;
+  assert.throws(() => github.build(null), code('bad_usage'));
+  assert.throws(() => github.send(null), code('bad_usage'));
+  assert.throws(() => github.build({ event: event({ path: '/x' }), base: Symbol('base') }), code('bad_usage'));
+  assert.throws(() => github.build({ event: event({ path: '/x', method: Symbol('method') }) }), code('bad_event'));
+});

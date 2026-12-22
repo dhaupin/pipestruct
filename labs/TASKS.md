@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (twenty-fifth hardening pass promoted at #114, `986bb6b`: 733 tests, version 1.0.0, doctor PASS, twenty-four changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (twenty-sixth hardening pass staged after the twenty-fifth was promoted at #114 and recorded at #115, `668105e`: 734 tests, version 1.0.0, doctor PASS, twenty-five changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -542,6 +542,11 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `assertSurface` forwards its `limit`, so a scan that stops with a queue is a refusal.
 - [x] Spend, bucket, HTTP port, connector interval and trace marker refusals name a value through `show`, so a `Symbol` is not a `TypeError`.
 - [x] `changelog.d/hardening-options-show.md` carries the note; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the twenty-sixth hardening pass (2026-12-21)
+- [x] `githubRest.build` and `githubRest.send` take `assertOptions`, name the base through `show`, and refuse a method that is not a string before upper-casing it.
+- [x] `normalize` names a non-object event through `show`, so an array carrying a `Symbol` is `bad_event` and not a `TypeError`.
+- [x] `changelog.d/hardening-connector-options.md` carries the note; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
