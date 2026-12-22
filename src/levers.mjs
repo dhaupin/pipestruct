@@ -50,12 +50,15 @@ export function createBudget(limit) {
 // already answered. So the cap is its own counter, keyed by subject, and a call
 // that finds the row full is deferred rather than dropped.
 export function createInFlight(options = {}) {
-  const { limit, waitMs = 1000 } = assertOptions(options, 'createInFlight');
+  const { limit, waitMs = 1000, maxSubjects = 64 } = assertOptions(options, 'createInFlight');
   if (!Number.isInteger(limit) || limit < 1) {
     refuse('bad_event', `an in-flight limit is a positive integer, got ${show(limit)}`);
   }
   if (!Number.isInteger(waitMs) || waitMs < 1) {
     refuse('bad_event', `an in-flight wait is a positive integer of milliseconds, got ${show(waitMs)}`);
+  }
+  if (!Number.isInteger(maxSubjects) || maxSubjects < 1) {
+    refuse('bad_event', `an in-flight subject table holds at least one row, got ${show(maxSubjects)}`);
   }
   const counts = new Map();
   const keyOf = (subject) => {
@@ -63,8 +66,9 @@ export function createInFlight(options = {}) {
     if (key === null) refuse('bad_event', 'an in-flight cap is per credential, so the subject needs a value');
     return key;
   };
-  return {
+  return Object.freeze({
     limit,
+    maxSubjects,
     waitSeconds: Math.max(1, Math.ceil(waitMs / 1000)),
     get inFlight() {
       let total = 0;
@@ -79,7 +83,17 @@ export function createInFlight(options = {}) {
     },
     acquire(subject) {
       const key = keyOf(subject);
-      const current = counts.get(key) ?? 0;
+      let current = counts.get(key);
+      if (current === undefined) {
+        // A subject is caller-supplied, so an uncapped map keyed by one is a
+        // memory leak with a concurrency costume. Past the cap the gate refuses
+        // rather than evicting a row, because forgetting an open slot is how a
+        // cap stops being a cap.
+        if (counts.size >= maxSubjects) {
+          refuse('budget_exhausted', `the in-flight table holds ${maxSubjects} rows; ${key} would grow it without bound`);
+        }
+        current = 0;
+      }
       if (current >= limit) return false;
       counts.set(key, current + 1);
       return true;
@@ -92,7 +106,7 @@ export function createInFlight(options = {}) {
       else counts.set(key, current - 1);
       return true;
     },
-  };
+  });
 }
 
 // Jitter spreads a herd that was deferred together, and it is derived from the

@@ -168,7 +168,7 @@ Three teeth, and each one is a defect it prevents:
 A rate limit is a count per window. A forge's secondary limit is also a count of calls open at once, and a bucket cannot see that: two calls that started together have spent the same two units whether they are still open or already answered. So the cap is its own counter, keyed by subject.
 
 ```js
-const inFlight = createInFlight({ limit: 4, waitMs: 1000 });
+const inFlight = createInFlight({ limit: 4, waitMs: 1000, maxSubjects: 64 });
 await sendPlan(plan, transport, {
   inFlight,
   subject: { kind: 'token', value: 'ghp_...' },
@@ -176,11 +176,12 @@ await sendPlan(plan, transport, {
 });
 ```
 
-Four teeth, and each one is a defect it prevents:
+Five teeth, and each one is a defect it prevents:
 
 - **A full row defers, it never drops.** The call waits `inFlight.waitSeconds` and is named in `deferred` with `reason: 'in-flight'`. `sent + deferred` still equals the calls in the plan.
 - **The slot is released on every path.** The transport call sits in a `try/finally`, so a transport that throws releases the slot rather than leaking it until the process exits.
 - **One row per credential.** Two tokens through one cap do not share a ceiling, for the same reason two budgets do not.
+- **The table is capped.** A subject is caller-supplied, so an uncapped map keyed by one is a memory leak with a concurrency costume. Past `maxSubjects` the gate refuses (`budget_exhausted`) rather than evicting a row, because forgetting an open slot is how a cap stops being a cap.
 - **The wait is jittered, and the jitter is data.** `jitter(seconds, { ratio, seed })` derives its offset from the call's own id, not a clock or a random source, so two calls deferred together retry apart and a replay of the same plan produces the same schedule. `jitterRatio` defaults to `0`, so a caller that does not ask for a spread gets the exact wait it got before. The same `jitter` applies to a budget deferral and a throttle deferral when `jitterRatio` is set, so a herd that hit any ceiling is spread by the same rule.
 
 `test/in-flight.test.mjs` is the proof: two concurrent plans under one cap never put more than the cap in flight, a sequential plan still sends every call because each release precedes the next acquire, a throwing transport still releases its slot, and the jittered wait replays identically.
