@@ -108,7 +108,24 @@ export function audit(trace) {
   const settledEvents = new Set(settles.map((settle) => settle.event));
 
   // 1. Conservation. Every planned event carries a named reason, and a
-  // forward that was planned must settle. An unsettled forward vanished.
+  // forward that was planned must settle. An unsettled forward vanished, and a
+  // settle with no plan is an effect nobody decided. A squash closes its merge
+  // group under a synthesized `squash:` id, so that settle is legal when a
+  // merge plan for the same key or event is present; every other orphan is not.
+  const mergeNames = new Set();
+  for (const plan of plans) {
+    if (plan.action !== 'merge') continue;
+    if (typeof plan.key === 'string') mergeNames.add(plan.key);
+    if (typeof plan.event === 'string') mergeNames.add(plan.event);
+  }
+  const isMergeFlush = (settle) => typeof settle.event === 'string'
+    && settle.event.startsWith('squash:')
+    && mergeNames.has(settle.event.slice('squash:'.length));
+  for (const settle of settles) {
+    if (!planById.has(settle.event) && !isMergeFlush(settle)) {
+      findings.push(finding(1, settle.event, 'settled without a plan'));
+    }
+  }
   for (const plan of plans) {
     if (typeof plan.reason !== 'string' || plan.reason.length === 0) {
       findings.push(finding(1, plan.event, 'no named reason'));
