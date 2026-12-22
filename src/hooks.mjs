@@ -146,11 +146,22 @@ export function runHook(hooks, point, context) {
 // events would be, which is why the harness binds these per run rather than
 // registering them in the global registry.
 export function packHooks(pack) {
-  const declared = pack && Object.hasOwn(pack, 'hooks') ? pack.hooks : {};
+  let declared;
+  try {
+    declared = pack && Object.hasOwn(pack, 'hooks') ? pack.hooks : {};
+  } catch (error) {
+    refuse('hook_capability', `${pack?.id ?? 'a pack'}: hooks could not be read: ${errorText(error)}`);
+  }
   if (!declared || typeof declared !== 'object' || Array.isArray(declared)) {
     refuse('hook_capability', `${pack?.id ?? 'a pack'}: hooks must be an object`);
   }
-  for (const [point, fn] of Object.entries(declared)) {
+  let entries;
+  try {
+    entries = Object.entries(declared);
+  } catch (error) {
+    refuse('hook_capability', `${pack?.id ?? 'a pack'}: hooks could not be read: ${errorText(error)}`);
+  }
+  for (const [point, fn] of entries) {
     if (!isHook(point)) refuse('unknown_hook', `${pack.id}: ${point}`);
     if (typeof fn !== 'function') refuse('hook_capability', `${pack.id}.${point} is not a function`);
   }
@@ -158,11 +169,22 @@ export function packHooks(pack) {
 }
 
 export function runPackHooks(pack, point, context) {
-  const declared = pack && Object.hasOwn(pack, 'hooks') ? pack.hooks : null;
+  let declared;
+  try {
+    declared = pack && Object.hasOwn(pack, 'hooks') ? pack.hooks : null;
+  } catch (error) {
+    refuse('hook_capability', `${pack?.id ?? 'a pack'}: hooks could not be read: ${errorText(error)}`);
+  }
   if (!declared) return true;
   // A hook table is read from the fields the pack wrote, not from a prototype
-  // that happens to answer to the same name.
-  const fn = Object.hasOwn(declared, point) ? declared[point] : undefined;
+  // that happens to answer to the same name. A table whose own read throws is
+  // a hook failure, not an engine error, because the pack wrote it.
+  let fn;
+  try {
+    fn = Object.hasOwn(declared, point) ? declared[point] : undefined;
+  } catch (error) {
+    refuse('hook_failed', `${pack.id} at ${point}: ${errorText(error)}`);
+  }
   if (!fn) return true;
   return callHook(fn, `${pack.id} at ${point}`, context);
 }

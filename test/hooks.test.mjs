@@ -482,3 +482,13 @@ test('a hook that throws a value with no string form is a hook_failed refusal', 
     (error) => code('hook_failed')(error) && /Symbol\(boom\)/.test(error.detail),
   );
 });
+
+test('a pack hook table that cannot be read is a refusal, not an engine error', () => {
+  const pack = { id: 'broken-hooks', decide: () => ({ verdict: 'HELD', action: 'forward', reason: 'r' }) };
+  Object.defineProperty(pack, 'hooks', { enumerable: true, get() { throw new Error('boom'); } });
+  const rendering = resolveRendering(createRenderings(), 'virtual', {});
+  assert.throws(
+    () => runPipe({ pack, events: [], rendering, budget: createBudget(1) }),
+    code('hook_capability'),
+  );
+});
