@@ -299,6 +299,43 @@ test('a pipe runs in a request stage, and request/after is refused by name', () 
 });
 
 
+test('a before stage cannot dial through the pipe even when the rendering dials', () => {
+  const pack = { id: 'stage-dial', decide: () => decision({ verdict: 'BOUNDED', action: 'forward', reason: 'serial is paced' }) };
+  const events = [{ id: 'e1', class: 'serial', seq: 0, payload: {} }];
+  let dialled = 0;
+  const rendering = { name: 'http', dials: true, send: () => { dialled += 1; return { status: 200 }; } };
+  const before = createStage({ lifecycle: LIFECYCLE.REQUEST, phase: PHASE.BEFORE });
+
+  assert.throws(
+    () => runPipe({ pack, events, rendering, budget: createBudget(2), stage: before }),
+    code('stage_refused'),
+    'a before stage refuses a dialing rendering',
+  );
+  assert.equal(dialled, 0, 'the refusal happened before the rendering was called');
+});
+
+test('a stage narrowed traveler is the one the pipe names, not a caller override', () => {
+  const fabric = createFabric();
+  fabric.object({ kind: 'pipe', id: 'stage-demo' });
+  fabric.object({ kind: 'stage', id: 'request/before' });
+  fabric.group({ id: 'gate', permissions: ['observe', 'decide'], objects: ['pipe:stage-demo', 'stage:request/before'] });
+  const stageTraveler = fabric.init({ id: 'stage-t', layer: LAYER.PACKS, groups: ['gate'] });
+  const callerTraveler = fabric.init({ id: 'caller-t', layer: LAYER.PACKS, groups: ['gate'] });
+  const stage = createStage({ lifecycle: LIFECYCLE.REQUEST, phase: PHASE.BEFORE, fabric, traveler: stageTraveler });
+  const pack = { id: 'stage-demo', decide: () => decision({ verdict: 'HELD', action: 'forward', reason: 'clean' }) };
+  const rendering = resolveRendering(createRenderings(), 'virtual', {});
+  const result = runPipe({
+    pack,
+    events: [{ id: 'e1', class: 'serial', seq: 0, payload: {} }],
+    rendering,
+    budget: createBudget(2),
+    fabric,
+    stage,
+    traveler: callerTraveler,
+  });
+  assert.equal(result.receipts[0].attribution.consumer, 'stage-t', 'the stage authority wins');
+});
+
 test('a stage name is printed rather than interpolated', () => {
   assert.equal(stageName(LIFECYCLE.CI, PHASE.BEFORE), 'ci/before');
   assert.equal(typeof stageName(Symbol('ci'), PHASE.BEFORE), 'string');

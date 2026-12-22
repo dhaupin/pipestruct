@@ -98,7 +98,7 @@ const stage = createStage({ lifecycle: LIFECYCLE.REQUEST, phase: PHASE.DURING, f
 const result = runPipe({ pack, events, rendering, stage });   // the stage's narrowed traveler acts
 ```
 
-`runPipe` refuses a `ci` or `publish` stage by name (`unknown_stage`) and refuses `request/after` (`stage_refused`), because a pipe decides and an after stage only observes. `request/before` is legal: it is where a gate refuses before anything is sent. A lifecycle, phase or rendering name that cannot be printed is named through the same safe formatter, so a `Symbol` is `unknown_stage` or `staging_dials` rather than a `TypeError` out of the refusal.
+`runPipe` refuses a `ci` or `publish` stage by name (`unknown_stage`) and refuses `request/after` (`stage_refused`), because a pipe decides and an after stage only observes. `request/before` is legal: it is where a gate refuses before anything is sent, so a dialing rendering is refused there with `stage_refused` and the dial belongs in `request/during`; a virtual rendering is still allowed. The stage's narrowed traveler is the one `runPipe` uses, even when the caller also passes a traveler, so a receipt cannot name a traveler the stage never narrowed. A lifecycle, phase or rendering name that cannot be printed is named through the same safe formatter, so a `Symbol` is `unknown_stage` or `staging_dials` rather than a `TypeError` out of the refusal.
 
 ## What a stage is not
 

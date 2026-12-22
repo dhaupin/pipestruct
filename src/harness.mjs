@@ -126,9 +126,17 @@ export function runPipe(options = {}) {
     if (stage.phase === PHASE.AFTER) {
       refuse('stage_refused', `${stage.name} only observes; a pipe decides, so run it in request/before or request/during`);
     }
+    // The matrix is the rule at the effect too: a before stage decides and
+    // refuses, and the dial belongs to during. A pipe handed a dialing
+    // rendering in before was acting in the phase that has nothing left to
+    // refuse, so the rendering is refused before the first event is planned.
+    if (stage.phase === PHASE.BEFORE && rendering.dials) {
+      refuse('stage_refused', `${stage.name} decides and does not act; a dialing rendering belongs in request/during`);
+    }
     // The stage's narrowed traveler is the one that acts, so the pipe inherits
-    // the stage's authority rather than the caller's.
-    traveler = traveler ?? stage.traveler;
+    // the stage's authority rather than the caller's. A caller that also names
+    // a traveler does not get to replace the narrowing the stage performed.
+    traveler = stage.traveler;
   }
   if (traveler !== null) {
     if (typeof traveler !== 'object' || typeof traveler.id !== 'string' || traveler.id.length === 0) {

@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (fifty-fourth hardening pass promoted at #172, `7fa5dd3`: 760 tests, version 1.0.0, doctor PASS, fifty-three changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (fifty-fifth hardening pass staged after the fifty-fourth was promoted at #172 and recorded at #173, `e06d426`: 762 tests, version 1.0.0, doctor PASS, fifty-four changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -688,6 +688,12 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `planWrites` refuses a classifier class outside the four operation classes instead of letting the operation vanish.
 - [x] `test/gate-conformance.test.mjs` covers `undefined` and an invented class.
 - [x] `changelog.d/hardening-plan-class.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the fifty-fifth hardening pass (2026-12-21)
+- [x] `runPipe` refuses a dialing rendering in `request/before` before the first event, so the before phase cannot act.
+- [x] The stage's narrowed traveler is the pipe's traveler even when the caller passes one.
+- [x] `test/stages.test.mjs` proves the rendering is not called and attribution names the stage traveler.
+- [x] `changelog.d/hardening-stage-dial.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
