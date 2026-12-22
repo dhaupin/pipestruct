@@ -164,6 +164,8 @@ A dialing rendering takes an optional `pace` lever, and `services/token-bucket` 
 
 The bucket is a ceiling, so both halves of it are checked. `take(n)` is a positive whole number of calls, refused with `pipestruct_bad_spend` otherwise: a negative count used to mint tokens above the ceiling, so one call bought a burst, and a burst is the one thing a bucket exists to prevent. A capacity is a non-negative whole number and a refill rate is a finite number, refused with `pipestruct_bad_event` otherwise. Zero is a real answer on both: a bucket that starts closed and opens as it refills is how a kill switch is built. A value the refusal cannot print, such as a `Symbol` or a null-prototype object, is named through `show`, so a bad take is `pipestruct_bad_spend` and not a `TypeError` out of the refusal.
 
+`expire` is the other half of a deferral. It refuses a queue entry whose `expiresAt` is not a whole number with `pipestruct_bad_event`, because an event that never carried a deadline would stay live forever, which is the black hole `deferEvent` refuses to create.
+
 The frame never sleeps and never retries. A sleeping frame is a blocked process with no receipt, and a retrying frame is a hidden policy. Retry, timeout and circuit breaking belong to the transport, which is the caller's code. What the frame guarantees is narrower and more useful: it decides once, it records why, and it never sends more than the pace allows.
 
 `examples/github-forge` is the whole path in one file: the `github-rest` connector shapes the request, the bucket paces it, a pipe decides, and `flush` is the only part that touches a socket.
