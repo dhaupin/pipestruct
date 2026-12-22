@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (forty-third hardening pass promoted at #150, `8cd342d`: 755 tests, version 1.0.0, doctor PASS, forty-two changelog fragments open, v1.0.0 tagged)
+Last updated: 2026-12-21 (forty-fourth hardening pass staged after the forty-third was promoted at #150 and recorded at #151, `b37fc83`: 755 tests, version 1.0.0, doctor PASS, forty-three changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -624,15 +624,20 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `spec/conformance/cases/rendering-name-is-a-string.json` runs in all three engines.
 - [x] `changelog.d/hardening-port-rendering-name.md` carries the note; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the forty-second hardening pass (2026-12-21, promoted at #148)
+## 1.1.0 - the forty-second hardening pass (2026-12-21, promoted at #148)
 - [x] A squash names a non-string key through `show` instead of interpolating it.
 - [x] `test/levers.test.mjs` squashes an event whose key is a `Symbol`.
 - [x] `changelog.d/hardening-squash-key-name.md` carries the note; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the forty-third hardening pass (2026-12-21, promoted at #150)
+## 1.1.0 - the forty-third hardening pass (2026-12-21, promoted at #150)
 - [x] `explain()` names a non-string classifier key through `show`.
 - [x] `test/classify-core.test.mjs` explains a rule whose key is a `Symbol`.
 - [x] `changelog.d/hardening-explain-key-name.md` carries the note; no 1.0.x tag is created in this pass.
+
+## 1.1.0 - the forty-fourth hardening pass (2026-12-21)
+- [x] A classifier rule with a non-string class is refused through `show`.
+- [x] `test/classify-core.test.mjs` refuses a rule whose class is a `Symbol`.
+- [x] `changelog.d/hardening-classifier-class-name.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

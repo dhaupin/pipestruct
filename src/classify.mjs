@@ -138,7 +138,7 @@ function compileRule(id, rule, index) {
     refuse('bad_manifest', `${where} uses a stateful regex, so it would answer differently on the second call`);
   }
   assertPrintablePattern(where, rule.pattern);
-  if (!OP_CLASSES.includes(rule.class)) refuse('bad_manifest', `${where} has class ${rule.class}`);
+  if (!OP_CLASSES.includes(rule.class)) refuse('bad_manifest', `${where} has class ${show(rule.class)}`);
   if (typeof rule.why !== 'string' || rule.why.length === 0) refuse('bad_manifest', `${where} does not say why`);
 
   // A weight is what one call costs in the subject's own units. A forge charges
