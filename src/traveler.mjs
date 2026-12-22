@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, renameSync, statSync, unlinkSync } from 'node:fs';
 
 import { createFabric } from './fabric.mjs';
-import { PipeRefusal, assertOptions, readJsonFile, refuse, writeBytesFile } from './refusals.mjs';
+import { PipeRefusal, assertOptions, readJsonFile, refuse, writeBytesFile, errorText } from './refusals.mjs';
 
 // A traveler is the label a receipt names. In memory it dies with the process,
 // so a receipt could say "somebody" but never "tenant-a" across a restart. A
@@ -54,7 +54,7 @@ export function saveTraveler(path, document) {
     body = `${json}\n`;
   } catch (error) {
     if (error instanceof PipeRefusal) throw error;
-    refuse('schema_violation', `a traveler document cannot be serialized: ${error?.message ?? error}`);
+    refuse('schema_violation', `a traveler document cannot be serialized: ${errorText(error)}`);
   }
   // Write then rename, so a crash mid-write leaves the previous document rather
   // than a truncated one that would read as corrupt on the next start. A temp
@@ -69,7 +69,7 @@ export function saveTraveler(path, document) {
     } catch {
       // the rename failed; a stray temp file is the second problem
     }
-    refuse('bad_usage', `${path}: ${error?.code ?? error?.message ?? error}`);
+    refuse('bad_usage', `${path}: ${error?.code ?? errorText(error)}`);
   }
   return path;
 }

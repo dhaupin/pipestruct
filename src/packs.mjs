@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { readJsonFile, refuse, show } from './refusals.mjs';
+import { errorText, readJsonFile, refuse, show } from './refusals.mjs';
 import { isHook } from './hooks.mjs';
 import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
 
@@ -108,7 +108,7 @@ export async function loadPacks(root, names = null) {
   try {
     entries = readdirSync(root, { withFileTypes: true });
   } catch (error) {
-    refuse('bad_manifest', `${root}: ${error?.code === 'ENOENT' ? 'no such packs directory' : error.message}`);
+    refuse('bad_manifest', `${root}: ${error?.code === 'ENOENT' ? 'no such packs directory' : errorText(error)}`);
   }
   const dirs = requested ?? entries
     // A pack is a directory, and a link to one is a directory too: a linked

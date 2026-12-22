@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { PipeRefusal, assertOptions, readJsonFile, refuse, show } from './refusals.mjs';
+import { PipeRefusal, assertOptions, readJsonFile, refuse, show, errorText } from './refusals.mjs';
 
 // A budget that survives a restart. The in-memory lever is the default and the
 // right choice for a single run; this is what an operator arms when a quota has
@@ -46,7 +46,7 @@ function acquire(lock, { waitMs, staleMs }) {
       }
       return;
     } catch (error) {
-      if (error.code !== 'EEXIST') refuse('ledger_unwritable', `${lock}: ${error.code ?? error.message}`);
+      if (error.code !== 'EEXIST') refuse('ledger_unwritable', `${lock}: ${error.code ?? errorText(error)}`);
     }
     // A holder that died leaves its lock behind, and a lock nobody may break
     // is a ledger bricked by one crash.
@@ -78,7 +78,7 @@ export function createFileLedger(path, options = {}) {
   try {
     mkdirSync(dirname(path), { recursive: true });
   } catch (error) {
-    refuse('ledger_unwritable', `${path}: ${error.code ?? error.message}`);
+    refuse('ledger_unwritable', `${path}: ${error.code ?? errorText(error)}`);
   }
   const lock = `${path}.lock`;
   return {
@@ -134,7 +134,7 @@ export function createFileLedger(path, options = {}) {
         } catch {
           // the write failed; a stray temp file is the second problem
         }
-        refuse('ledger_unwritable', `${path}: ${error.code ?? error.message}`);
+        refuse('ledger_unwritable', `${path}: ${error.code ?? errorText(error)}`);
       }
     },
   };
@@ -194,7 +194,7 @@ export function createLedgerBudget(options = {}) {
           ledger.write(current + n);
         } catch (error) {
           if (error instanceof PipeRefusal) throw error;
-          refuse('ledger_unwritable', `${error.code ?? error.message}`);
+          refuse('ledger_unwritable', `${error.code ?? errorText(error)}`);
         }
         spent = current + n;
         return true;

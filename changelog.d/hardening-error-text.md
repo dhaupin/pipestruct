@@ -1,0 +1,3 @@
+### Security
+
+- **A thrown value with no string form is named instead of crashing the error path** (`src/refusals.mjs`, `src/stages.mjs`, `src/hooks.mjs`, `src/harness.mjs`, `src/contract.mjs`, `src/traveler.mjs`, `src/tenants.mjs`, `src/surface.mjs`, `src/worker.mjs`, `src/worker-child.mjs`, `src/packs.mjs`, `src/ledger.mjs`, `src/verbs.mjs`, `src/lint.mjs`): `errorText` keeps a real `Error` message and falls back to the existing `show` for a `Symbol`, a null-prototype object or a getter that throws. A stage step, hook, rendering, deep freeze, traveler save, tenant mint, worker import or lint read that throws one is now its named refusal rather than a `TypeError` from the refusal itself. `test/stages.test.mjs` and `test/hooks.test.mjs` hold the `Symbol` case.

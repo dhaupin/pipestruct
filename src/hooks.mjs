@@ -1,4 +1,4 @@
-import { isRefusal, refuse, show } from './refusals.mjs';
+import { isRefusal, refuse, show, errorText } from './refusals.mjs';
 
 // The frame is extensible at a fixed set of named points. A point is a
 // moment in the harness, not a file: a hook cannot reach into the harness,
@@ -61,13 +61,13 @@ export function callHook(fn, label, context, may = null) {
       }
       throw error;
     }
-    refuse('hook_failed', `${label}: ${error?.message ?? error}`);
+    refuse('hook_failed', `${label}: ${errorText(error)}`);
   }
   let then;
   try {
     then = result?.then;
   } catch (error) {
-    refuse('hook_failed', `${label}: its return value could not be read: ${error?.message ?? error}`);
+    refuse('hook_failed', `${label}: its return value could not be read: ${errorText(error)}`);
   }
   if (typeof then === 'function') {
     Promise.resolve(result).catch(() => {});

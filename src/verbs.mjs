@@ -15,7 +15,7 @@ import { createRenderings, resolveRendering } from './renderings.mjs';
 import { runPipe } from './harness.mjs';
 import { readWorkerSpec, runForeignWorker } from './worker.mjs';
 import { fanoutFor, recordsFor } from './records.mjs';
-import { CODES, PREFIX, isRefusal, readJsonFile, refuse, writeBytesFile, writeJsonFile } from './refusals.mjs';
+import { CODES, PREFIX, isRefusal, readJsonFile, refuse, writeBytesFile, writeJsonFile, errorText } from './refusals.mjs';
 import { TIERS } from './tiers.mjs';
 import { AGENT_TOOLS, PERMISSION_MODES, agentFromFile } from './agent.mjs';
 
@@ -53,7 +53,7 @@ export const verbTable = {
     try {
       files = readdirSync(dir).filter((file) => file.endsWith('.md')).sort();
     } catch (error) {
-      refuse('bad_usage', `${dir}: ${error?.code === 'ENOENT' ? 'no such directory' : error.message}`);
+      refuse('bad_usage', `${dir}: ${error?.code === 'ENOENT' ? 'no such directory' : errorText(error)}`);
     }
     if (files.length === 0) refuse('bad_manifest', `${dir} has no .md agent definitions`);
     const verdicts = files.map((file) => {

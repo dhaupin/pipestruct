@@ -7,7 +7,7 @@ import { assertDecision } from './contract.mjs';
 import { PERMISSION } from './fabric.mjs';
 import { runPipe } from './harness.mjs';
 import { LAYER } from './layers.mjs';
-import { payloadJson, readJsonFile, assertOptions, refuse } from './refusals.mjs';
+import { payloadJson, readJsonFile, assertOptions, refuse, errorText } from './refusals.mjs';
 import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
 
 const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
@@ -125,7 +125,7 @@ function exchange({ command, init, events, name, timeoutMs, maxBuffer }) {
   });
 
   if (result.error?.code === 'ETIMEDOUT') refuse('worker_timeout', `${name} exceeded ${timeoutMs}ms`);
-  if (result.error) refuse('worker_failed', `${name}: ${result.error.message}`);
+  if (result.error) refuse('worker_failed', `${name}: ${errorText(result.error)}`);
   if (result.status !== 0 && !result.stdout) {
     refuse('worker_failed', `${name}: exit ${result.status} ${result.stderr?.slice(0, 400) ?? ''}`.trim());
   }
@@ -287,7 +287,7 @@ const confineLabel = (dir, label, path) => {
     realBase = realpathSync(base);
     realTarget = realpathSync(target);
   } catch (error) {
-    refuse('bad_manifest', `${path}: label ${label} cannot be resolved inside ${basename(base)}: ${error?.message ?? error}`);
+    refuse('bad_manifest', `${path}: label ${label} cannot be resolved inside ${basename(base)}: ${errorText(error)}`);
   }
   if (realTarget !== realBase && !realTarget.startsWith(`${realBase}${sep}`)) {
     refuse('bad_manifest', `${path}: label ${label} resolves outside ${basename(base)}`);

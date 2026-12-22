@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { basename, join, resolve, sep } from 'node:path';
-import { readJsonFile } from './refusals.mjs';
+import { errorText, readJsonFile } from './refusals.mjs';
 import { scanSurface, moduleEntryProblem } from './surface.mjs';
 
 const SEMVER = /^\d+\.\d+\.\d+/;
@@ -28,7 +28,7 @@ export function lintPacks(root) {
     try {
       manifest = readJsonFile(manifestPath, 'bad_manifest').value;
     } catch (error) {
-      refusals.push({ code: 'pipestruct_bad_manifest', detail: `${name}: ${error.message}` });
+      refusals.push({ code: 'pipestruct_bad_manifest', detail: `${name}: ${errorText(error)}` });
       continue;
     }
     // A manifest that parses to null, a string or a list is not a manifest, and

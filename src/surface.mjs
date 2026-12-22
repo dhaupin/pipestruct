@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { readJsonFile, readTextFile, refuse } from './refusals.mjs';
+import { readJsonFile, readTextFile, refuse, errorText } from './refusals.mjs';
 
 // A pack decides. It does not act, dial, read the host, or carry its own
 // dependencies, so the only modules it may reach are the two that let it say
@@ -366,7 +366,7 @@ export function confineEntry(dir, entry) {
     realBase = realpathSync(base);
     realTarget = realpathSync(target);
   } catch (error) {
-    refuse('bad_manifest', `entry ${entry} cannot be resolved inside ${basename(base)}: ${error?.message ?? error}`);
+    refuse('bad_manifest', `entry ${entry} cannot be resolved inside ${basename(base)}: ${errorText(error)}`);
   }
   if (!realTarget.startsWith(`${realBase}${sep}`)) {
     refuse('bad_manifest', `entry ${entry} resolves outside ${basename(base)}`);

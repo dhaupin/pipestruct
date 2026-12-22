@@ -1,4 +1,4 @@
-import { assertOptions, refuse, show } from './refusals.mjs';
+import { assertOptions, refuse, show, errorText } from './refusals.mjs';
 
 export const VERDICT = Object.freeze({
   HELD: 'HELD',
@@ -136,21 +136,21 @@ export function deepFreeze(value, depth = Infinity, seen = new WeakSet()) {
     try {
       keys = Object.keys(node);
     } catch (error) {
-      refuse('bad_event', `a value the frame freezes could not be read: ${error?.message ?? error}`);
+      refuse('bad_event', `a value the frame freezes could not be read: ${errorText(error)}`);
     }
     for (const key of keys) {
       let child;
       try {
         child = node[key];
       } catch (error) {
-        refuse('bad_event', `a value the frame freezes could not be read: ${error?.message ?? error}`);
+        refuse('bad_event', `a value the frame freezes could not be read: ${errorText(error)}`);
       }
       if (child !== null && typeof child === 'object') stack.push({ node: child, remaining: remaining - 1 });
     }
     try {
       Object.freeze(node);
     } catch (error) {
-      refuse('bad_event', `a value the frame freezes could not be frozen: ${error?.message ?? error}`);
+      refuse('bad_event', `a value the frame freezes could not be frozen: ${errorText(error)}`);
     }
   }
   return value;

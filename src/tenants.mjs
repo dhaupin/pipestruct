@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { SUBJECT, createSubjectBudgets } from './budget.mjs';
-import { assertOptions, refuse, show } from './refusals.mjs';
+import { assertOptions, refuse, show, errorText } from './refusals.mjs';
 
 // A tenant is one credential and one line. The forge counts per credential, so a
 // gate that keeps one token for every installation spends one customer's quota
@@ -149,7 +149,7 @@ export function createTenants(options = {}) {
             return token;
           } catch (error) {
             if (error?.code) throw error;
-            refuse('credential_unavailable', `${row.id}: mint failed: ${error?.message ?? String(error)}`);
+            refuse('credential_unavailable', `${row.id}: mint failed: ${errorText(error)}`);
           } finally {
             inFlight = null;
           }
