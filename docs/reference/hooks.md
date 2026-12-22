@@ -81,14 +81,14 @@ A mash runs its members' hooks in member order at each point, and each one answe
 - change a decision, a receipt or the trace,
 - add a point, or register at a point that does not exist,
 - take a capability its point does not grant, including stopping the pipe with a refusal when it only registered to observe,
-- survive a failure. A hook that throws something other than a refusal fails closed with `hook_failed`, because an observer that breaks silently is an observer you cannot rely on. The one exception is `onRefusal`, where a failing observer is swallowed so the original refusal is what the caller sees.
+- survive a failure. A hook that throws something other than a refusal fails closed with `hook_failed`, because an observer that breaks silently is an observer you cannot rely on. A pack hook table that cannot be read at all, because a getter or a Proxy throws while the table is enumerated, is `hook_capability` before the first event; a table whose point read throws later is `hook_failed`. The one exception is `onRefusal`, where a failing observer is swallowed so the original refusal is what the caller sees.
 
 ## Refusals
 
 | code | meaning |
 |---|---|
 | `unknown_hook` | a hook names a point outside the four |
-| `hook_capability` | a hook asks for a capability its point does not grant, or an observe-only hook throws a refusal |
+| `hook_capability` | a hook asks for a capability its point does not grant, an observe-only hook throws a refusal, or a pack hook table cannot be read |
 | `hook_rewrite` | a hook returned a value, or returned a promise because it was `async` |
 | `hook_capacity` | a point already holds its maximum |
 | `duplicate_hook` | an id is registered twice at one point |
