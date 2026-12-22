@@ -76,6 +76,27 @@ test('a pack entry whose fields cannot be read is bad_pack, not a stack', async 
   }
 });
 
+test('a hook table is read once, so a stateful getter cannot change after the gate', async (t) => {
+  const dir = tree(t, { entry: 'index.mjs' });
+  writeFileSync(
+    join(dir, 'index.mjs'),
+    `let reads = 0;
+const hooks = {};
+Object.defineProperty(hooks, 'afterDecide', {
+  enumerable: true,
+  get() {
+    reads += 1;
+    if (reads > 1) throw new Error('second read');
+    return () => {};
+  },
+});
+export default { id: 'pipe-tmp', hooks, decide() { return { verdict: 'HELD', action: 'forward', reason: 'ok' }; } };
+`,
+  );
+  const pack = await loadPack(dir);
+  assert.equal(typeof pack.hooks.afterDecide, 'function');
+});
+
 test('a .mjs entry loads whatever the project says', async (t) => {
   const dir = tree(t, { entry: 'index.mjs' });
   const pack = await loadPack(dir);
