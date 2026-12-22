@@ -90,6 +90,21 @@ test('a trace entry that is not an object is refused by the same door', () => {
   }
 });
 
+test('a settle with no plan is an effect nobody decided', () => {
+  const trace = {
+    schema: TRACE_SCHEMA,
+    pipe: 'p',
+    entries: [
+      { phase: 'plan', event: 'e1', key: 'k', class: 'serial', seq: 0, action: 'forward', verdict: 'HELD', reason: 'clean', attribution: { consumer: 'p', capability: 'pipe:p', budget: 1 } },
+      { phase: 'settle', event: 'e1', outcome: { rendering: 'virtual' } },
+      { phase: 'settle', event: 'e2', outcome: { rendering: 'virtual' } },
+    ],
+  };
+  const result = audit(trace);
+  assert.equal(result.ok, false);
+  assert.ok(result.findings.some((finding) => finding.property === 1 && /without a plan/.test(finding.detail)));
+});
+
 test('a plan with no key is not one per-key order group', () => {
   const attributed = { consumer: 'pipe', capability: 'pipe:pipe', budget: 1 };
   const trace = {

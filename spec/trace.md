@@ -25,7 +25,7 @@ Two phases, and they are written in the order they happened:
 | `plan` | before the effect, for every event | `event`, `key`, `class`, `seq`, `action`, `verdict`, `reason`, `attribution` |
 | `settle` | after the effect, once per sent or dropped event | `event`, `outcome` |
 
-Receipts: `src/harness.mjs:63-71` plans, `src/harness.mjs:76-102` settles. The order is the invariant: a `settle` never appears before the `plan` of the same event, because the plan is written before the effect and never assembled afterwards (`src/trace.mjs:5-8`).
+Receipts: `src/harness.mjs:63-71` plans, `src/harness.mjs:76-102` settles. The order is the invariant: a `settle` never appears before the `plan` of the same event, because the plan is written before the effect and never assembled afterwards (`src/trace.mjs:5-8`). A `settle` whose event has no `plan` is an effect nobody decided, and `audit` reports it as a property 1 finding rather than ignoring it, except the synthesized `squash:` event that closes a merge group under a matching merge plan.
 
 The `attribution` block is what makes an offline audit possible: consumer, capability, budget line and what remained. A forward without one is a LEAKED finding, so a port that omits the block cannot pass `audit` even if every decision it recorded was correct.
 
