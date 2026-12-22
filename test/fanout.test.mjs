@@ -23,7 +23,7 @@ const traceFile = (name, pipe, budget, plans, settles) => {
 };
 
 const attempt = (event, action, remaining) => ({
-  event: { id: event },
+  event,
   action,
   class: action === 'drop' ? 'serial' : 'read',
   key: null,

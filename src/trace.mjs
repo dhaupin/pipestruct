@@ -1,4 +1,4 @@
-import { ACTIONS, VERDICT } from './contract.mjs';
+import { ACTIONS, OP_CLASSES, VERDICT } from './contract.mjs';
 import { assertOptions, refuse, show } from './refusals.mjs';
 import { assertTier } from './tiers.mjs';
 
@@ -72,6 +72,18 @@ export function fromJSON(json) {
     }
     if (entry.phase !== 'plan' && entry.phase !== 'settle') {
       refuse('trace_missing', `an entry phase is plan or settle, and this one has ${describe(entry.phase)}`);
+    }
+    // An event name is the identity every reader groups by: audit maps a settle
+    // to its plan, replay rebuilds the event, and a receipt names it. A missing
+    // or non-string name cannot be compared, so it is not a trace entry.
+    if (typeof entry.event !== 'string' || entry.event.length === 0) {
+      refuse('trace_missing', `an entry event is a non-empty string, and this one has ${describe(entry.event)}`);
+    }
+    // A plan class is the operation shape audit's last-write and ordering
+    // properties read. A missing class skipped the coalescible check and let a
+    // write pass as if it could not be stale, so the door checks it too.
+    if (entry.phase === 'plan' && !OP_CLASSES.includes(entry.class)) {
+      refuse('trace_missing', `a plan class is one of ${OP_CLASSES.join(', ')}, and this one has ${describe(entry.class)}`);
     }
     if (entry.phase === 'plan' && !ACTIONS.includes(entry.action)) {
       refuse('trace_missing', `a plan action is one of ${ACTIONS.join(', ')}, and this one has ${describe(entry.action)}`);

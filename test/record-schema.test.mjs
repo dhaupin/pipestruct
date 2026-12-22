@@ -60,8 +60,8 @@ test('the record and payload shapes are closed and required as the validator has
 
 test('a record the engine emits fits the schema it ships', () => {
     const trace = createTrace({ pipe: 'pipe-write-coalesce', tier: 'staging' });
-    trace.plan({ event: { id: 'e1' }, seq: 0, action: ACTION.FORWARD });
-    trace.settle({ id: 'e1' }, { action: ACTION.FORWARD });
+    trace.plan({ event: 'e1', class: 'serial', seq: 0, action: ACTION.FORWARD });
+    trace.settle('e1', { action: ACTION.FORWARD });
     const path = join(mkdtempSync(join(tmpdir(), 'pipestruct-record-schema-')), 'trace.json');
     writeFileSync(path, JSON.stringify(trace.toJSON(), null, 2));
     const record = receiptFor(path, { at: '2026-12-19T00:00:00.000Z', by: 'dhaupin', location: 'private/receipts/run.json' });

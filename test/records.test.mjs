@@ -14,7 +14,7 @@ const code = (expected) => (error) => error?.code === expected;
 
 const traceFile = (plans, settles = []) => {
   const trace = createTrace({ pipe: 'pipe-write-coalesce', tier: 'staging' });
-  for (const [index, plan] of plans.entries()) trace.plan({ seq: index, ...plan });
+  for (const [index, plan] of plans.entries()) trace.plan({ seq: index, class: 'serial', ...plan });
   for (const [event, outcome] of settles) trace.settle(event, outcome);
   const path = join(mkdtempSync(join(tmpdir(), 'pipestruct-receipt-')), 'trace.json');
   writeFileSync(path, JSON.stringify(trace.toJSON(), null, 2));
@@ -22,7 +22,7 @@ const traceFile = (plans, settles = []) => {
 };
 
 test('a trace becomes a .this receipt, and the id names the hash of the trace', () => {
-  const path = traceFile([{ event: { id: 'e1' }, action: ACTION.FORWARD }], [[{ id: 'e1' }, { action: ACTION.FORWARD }]]);
+  const path = traceFile([{ event: 'e1', action: ACTION.FORWARD }], [['e1', { action: ACTION.FORWARD }]]);
   const record = receiptFor(path, { at: '2026-12-19T00:00:00.000Z', by: 'dhaupin', location: 'private/receipts/run.json' });
   const hash = sha256(readFileSync(path));
   assert.equal(record.kind, 'receipt');
@@ -38,7 +38,7 @@ test('a trace becomes a .this receipt, and the id names the hash of the trace', 
 });
 
 test('the record shape is closed: an extra key is refused, a missing one is refused', () => {
-  const path = traceFile([{ event: { id: 'e1' }, action: ACTION.FORWARD }]);
+  const path = traceFile([{ event: 'e1', action: ACTION.FORWARD }]);
   const record = receiptFor(path);
   assert.deepEqual(Object.keys(record).filter((key) => !RECORD_KEYS.includes(key)), [], 'no key outside the shape');
   assert.deepEqual(Object.keys(record).sort(), ['at', 'id', 'kind', 'meta', 'payload', 'producer', 'subject'], 'and no required key missing');
@@ -78,7 +78,7 @@ test('something that is not a trace is refused rather than dressed as a receipt'
 });
 
 test('the CLI writes the record where it is told, and prints it either way', () => {
-  const path = traceFile([{ event: { id: 'e1' }, action: ACTION.DROP }]);
+  const path = traceFile([{ event: 'e1', action: ACTION.DROP }]);
   const out = join(dirname(path), 'receipt.json');
   const run = spawnSync(process.execPath, ['bin/cli.mjs', 'receipt', path, '--by', 'ci', '--out', out], { cwd: root, encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr);
@@ -124,7 +124,7 @@ test('a recipe is the pack manifest, read by one engine version', () => {
 });
 
 test('a producer and a by are names, and a coercion is not a name', () => {
-  const path = traceFile([{ event: { id: 'e1' }, action: ACTION.FORWARD }]);
+  const path = traceFile([{ event: 'e1', action: ACTION.FORWARD }]);
   assert.throws(() => receiptFor(path, { producer: true }), code('bad_usage'));
   assert.throws(() => receiptFor(path, { by: 7 }), code('bad_usage'));
   assert.throws(() => receiptFor(path, { refs: null }), code('schema_violation'));
@@ -136,7 +136,7 @@ test('a producer and a by are names, and a coercion is not a name', () => {
 });
 
 test('a receipt subject is the trace pipe, and a trace without one is refused', () => {
-  const path = traceFile([{ event: { id: 'e1' }, action: ACTION.FORWARD }]);
+  const path = traceFile([{ event: 'e1', action: ACTION.FORWARD }]);
   const document = JSON.parse(readFileSync(path, 'utf8'));
   document.pipe = 7;
   writeFileSync(path, JSON.stringify(document));
@@ -153,7 +153,7 @@ test('a recipe refuses a manifest that is not an object or has no name', () => {
 });
 
 test('an origin names the forge, the recipe, the inputs and the outputs', () => {
-  const path = traceFile([{ event: { id: 'e1' }, action: ACTION.MERGE }]);
+  const path = traceFile([{ event: 'e1', action: ACTION.MERGE }]);
   const events = join(dirname(path), 'events.json');
   writeFileSync(events, JSON.stringify([{ id: 'e1', key: 'k', class: 'coalescible' }]));
   const origin = originFor({ tracePath: path, packDir: PACK, eventsPath: events, version: VERSION, by: 'ci' });
@@ -168,7 +168,7 @@ test('an origin names the forge, the recipe, the inputs and the outputs', () => 
 });
 
 test('an events file that cannot be read is a named refusal, not an engine error', () => {
-  const path = traceFile([{ event: { id: 'e1' }, action: ACTION.FORWARD }]);
+  const path = traceFile([{ event: 'e1', action: ACTION.FORWARD }]);
   assert.throws(
     () => originFor({ tracePath: path, packDir: PACK, eventsPath: join(root, 'packs'), version: VERSION }),
     code('bad_event'),
@@ -180,7 +180,7 @@ test('an events file that cannot be read is a named refusal, not an engine error
 });
 
 test('the receipt refs the origin and the recipe, so a tree can walk the run', () => {
-  const path = traceFile([{ event: { id: 'e1' }, action: ACTION.FORWARD }]);
+  const path = traceFile([{ event: 'e1', action: ACTION.FORWARD }]);
   const { receipt, origin, recipe } = recordsFor({ tracePath: path, packDir: PACK, version: VERSION, by: 'ci' });
   assert.deepEqual(receipt.refs, [{ rel: 'origin', id: origin.id }, { rel: 'recipe', id: recipe.id }]);
   assert.equal(receipt.meta.moved, origin.meta.outputs.trace.sha256, 'one body, two claims about it');
@@ -189,7 +189,7 @@ test('the receipt refs the origin and the recipe, so a tree can walk the run', (
 });
 
 test('a non-printable meta value is a schema violation, not a stringify throw', () => {
-  const path = traceFile([{ event: { id: 'e1' }, action: ACTION.FORWARD }]);
+  const path = traceFile([{ event: 'e1', action: ACTION.FORWARD }]);
   const receipt = receiptFor(path);
   assert.throws(
     () => assertRecord({
@@ -203,7 +203,7 @@ test('a non-printable meta value is a schema violation, not a stringify throw', 
 });
 
 test('a record kind with no shape here is refused, not guessed', () => {
-  const path = traceFile([{ event: { id: 'e1' }, action: ACTION.FORWARD }]);
+  const path = traceFile([{ event: 'e1', action: ACTION.FORWARD }]);
   const receipt = receiptFor(path);
   assert.throws(
     () => assertRecord({ ...receipt, kind: 'approval', id: receipt.id.replace(':receipt', ':approval'), meta: { who: 'x' } }),
@@ -217,10 +217,10 @@ test('a record kind with no shape here is refused, not guessed', () => {
 // stop, and reading plans alone told it.
 test('a forward that settled as a deferral is a deferral in the receipt', () => {
   const path = traceFile(
-    [{ event: { id: 'e1' }, key: 'a', action: ACTION.FORWARD }, { event: { id: 'e2' }, key: 'b', action: ACTION.FORWARD }],
+    [{ event: 'e1', key: 'a', action: ACTION.FORWARD }, { event: 'e2', key: 'b', action: ACTION.FORWARD }],
     [
-      [{ id: 'e1' }, { deferred: true, reason: 'budget exhausted, deferred' }],
-      [{ id: 'e2' }, { rendering: 'virtual', ok: true }],
+      ['e1', { deferred: true, reason: 'budget exhausted, deferred' }],
+      ['e2', { rendering: 'virtual', ok: true }],
     ],
   );
   assert.equal(actionOf(JSON.parse(readFileSync(path, 'utf8'))), 'defer');
@@ -229,8 +229,8 @@ test('a forward that settled as a deferral is a deferral in the receipt', () => 
 
 test('a run that only forwarded is still a forward', () => {
   const path = traceFile(
-    [{ event: { id: 'e1' }, key: 'a', action: ACTION.FORWARD }],
-    [[{ id: 'e1' }, { rendering: 'virtual', ok: true }]],
+    [{ event: 'e1', key: 'a', action: ACTION.FORWARD }],
+    [['e1', { rendering: 'virtual', ok: true }]],
   );
   assert.equal(receiptFor(path, { at: '2026-12-19T00:00:00.000Z' }).meta.action, 'forward');
 });

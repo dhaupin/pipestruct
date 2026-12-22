@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (seventy-first hardening pass staged after the seventieth was promoted at #204 and recorded at #205, `f692213`: 779 tests, version 1.0.0, doctor PASS, seventy changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (seventy-second hardening pass staged after the seventy-first was promoted at #206 and recorded at #207, `bc40706`: 780 tests, version 1.0.0, doctor PASS, seventy-one changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -784,11 +784,17 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `spec/worker.md` records the normalized event on the wire.
 - [x] `changelog.d/hardening-worker-normalized-event.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the seventy-first hardening pass (2026-12-21)
+## 1.1.0 - the seventy-first hardening pass (2026-12-21, promoted at #206)
 - [x] `audit` property 1 reports a `settle` with no `plan` as an effect nobody decided, while allowing the synthesized `squash:` flush of a real merge group.
 - [x] `test/trace.test.mjs` carries a planned event, its settle, and a second settle with no plan, and asserts the finding.
 - [x] `spec/trace.md` and `docs/reference/pipe-contract.md` record the orphan rule and the squash exception.
 - [x] `changelog.d/hardening-orphan-settle.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the seventy-second hardening pass (2026-12-21)
+- [x] `fromJSON` requires an event name on every entry and a plan class from the four operation classes, so audit cannot skip last-write or ordering by reading a plan with no class.
+- [x] `test/trace.test.mjs` refuses a plan with no event, an empty event, no class and an unknown class, and a settle with no event; fanout and record fixtures name events and classes.
+- [x] `spec/trace.md` and `docs/reference/pipe-contract.md` record the closed entry shape.
+- [x] `changelog.d/hardening-trace-event-class.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
