@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (thirty-sixth hardening pass staged after the thirty-fifth was promoted at #134 and recorded at #135, `2d8340c`: 748 tests, version 1.0.0, doctor PASS, thirty-five changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (thirty-sixth hardening pass promoted at #136, `779c3da`: 748 tests, version 1.0.0, doctor PASS, thirty-five changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -592,7 +592,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/hooks.test.mjs` holds a `Symbol` capability.
 - [x] `changelog.d/hardening-hook-capability.md` carries the note; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the thirty-sixth hardening pass (2026-12-21)
+## 1.0.1 - the thirty-sixth hardening pass (2026-12-21, promoted at #136)
 - [x] `loadTravelerDocument` and `travelerDocument` name unprintable fields through `show`.
 - [x] `watchTraveler` refuses a clock return that is not a finite number.
 - [x] `test/traveler.test.mjs` holds the hostile document and clock cases.
