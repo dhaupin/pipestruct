@@ -94,6 +94,30 @@ test('a custom in-flight cap is checked for every method the gates call', async 
   }
 });
 
+test('an in-flight cap whose field cannot be read is bad_event, not a ReferenceError', async () => {
+  const hostile = { release: () => {}, waitSeconds: 1 };
+  Object.defineProperty(hostile, 'acquire', { get() { throw new Error('no acquire'); } });
+  await assert.rejects(
+    sendPlan(plan(1), () => ({ status: 201 }), { inFlight: hostile, subject: token('ghp_1') }),
+    code('bad_event'),
+  );
+});
+
+test('an in-flight cap is read once, so a getter cannot change acquire after the gate', async () => {
+  let reads = 0;
+  const flip = {
+    release: () => {},
+    waitSeconds: 1,
+    get acquire() {
+      reads += 1;
+      return reads === 1 ? () => false : 5;
+    },
+  };
+  const result = await sendPlan(plan(1), () => ({ status: 201 }), { inFlight: flip, subject: token('ghp_1') });
+  assert.equal(result.deferred[0].reason, 'in-flight');
+  assert.equal(reads, 1, 'the cap was read once');
+});
+
 test('the in-flight table is capped rather than growing with every subject', () => {
   assert.throws(() => createInFlight({ limit: 1, maxSubjects: 0 }), code('bad_event'));
   const gate = createInFlight({ limit: 2, maxSubjects: 1 });

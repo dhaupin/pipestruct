@@ -2,7 +2,7 @@ import { githubRest } from '../../classifiers/github-rest.mjs';
 import { backoffFromHeaders } from '../../src/classify.mjs';
 import { SUBJECT } from '../../src/budget.mjs';
 import { OP_CLASS, OP_CLASSES } from '../../src/contract.mjs';
-import { assertOptions, payloadJson, refuse, show, UNSENDABLE } from '../../src/refusals.mjs';
+import { assertOptions, errorText, payloadJson, refuse, show, UNSENDABLE } from '../../src/refusals.mjs';
 import { coalesce, deferEvent, jitter, pace, squash } from '../../src/levers.mjs';
 
 // The two halves of the gate. `planWrites` decides which logical operations
@@ -181,11 +181,12 @@ function call({ id, event, from, at, key = event.key, weight = event.weight ?? 1
 }
 
 // A budget is the object createSubjectBudgets returns, and the gate calls
-// peek(), spend() and windowMs. A custom budget that omits one of them used to
-// pass the door and fail with a TypeError at the first call; the shape is
-// checked before the plan is walked, so the refusal names what is missing.
-function assertBudgetShape(budgets) {
-  if (budgets === null) return;
+// peek(), spend() and windowMs. The fields are copied once and every later call
+// uses the copy, so a getter cannot answer the gate with one method and the
+// first call with another. A field that cannot be read is bad_event, not a
+// stack out of the refusal.
+function readBudget(budgets) {
+  if (budgets === null) return null;
   let peek;
   let spend;
   let record;
@@ -203,14 +204,19 @@ function assertBudgetShape(budgets) {
   if (record !== undefined && typeof record !== 'function') {
     refuse('bad_event', 'a subject budget record is a function when it is present');
   }
+  return Object.freeze({
+    peek: peek.bind(budgets),
+    spend: spend.bind(budgets),
+    record: record === undefined ? undefined : record.bind(budgets),
+    windowMs,
+  });
 }
 
 // An in-flight cap is the object createInFlight returns: acquire(), release()
-// and a positive waitSeconds. A custom cap that omits one of them used to pass
-// the door and fail with a TypeError at the first call, so the shape is checked
-// before the plan is walked.
-function assertInFlightShape(inFlight) {
-  if (inFlight === null) return;
+// and a positive waitSeconds. The fields are copied once for the same reason a
+// budget's are: a getter that answers the gate must not answer the call.
+function readInFlight(inFlight) {
+  if (inFlight === null) return null;
   let acquire;
   let release;
   let waitSeconds;
@@ -224,6 +230,11 @@ function assertInFlightShape(inFlight) {
     || typeof waitSeconds !== 'number' || !Number.isFinite(waitSeconds) || waitSeconds <= 0) {
     refuse('bad_event', 'an in-flight cap is the object createInFlight returns');
   }
+  return Object.freeze({
+    acquire: acquire.bind(inFlight),
+    release: release.bind(inFlight),
+    waitSeconds,
+  });
 }
 
 // One call spends from one row. A merge whose members disagree about the row is
@@ -287,12 +298,12 @@ export async function sendPlan(plan, transport, options = {}) {
   if (typeof backoff !== 'function') refuse('bad_event', 'sendPlan needs a backoff function');
   if (!plan || !Array.isArray(plan.calls)) refuse('bad_event', 'sendPlan needs a plan with calls');
   if (typeof transport !== 'function') refuse('bad_event', 'sendPlan needs a transport');
-  assertBudgetShape(budgets);
-  assertInFlightShape(inFlight);
+  const budget = readBudget(budgets);
+  const cap = readInFlight(inFlight);
   // A budget without a subject is a number with no owner. The classifier names
   // the kind; the caller supplies the credential, because only the caller holds
   // it and a gate that derived a token from a payload would be logging secrets.
-  if ((budgets || inFlight) && !subject && !subjects) {
+  if ((budget || cap) && !subject && !subjects) {
     refuse('bad_event', 'a budget or an in-flight cap needs a subject: pass the credential or channel you are spending from');
   }
 
@@ -301,12 +312,12 @@ export async function sendPlan(plan, transport, options = {}) {
   const sent = [];
   const deferred = [];
   for (const entry of plan.calls) {
-    const row = budgets || inFlight ? rowFor(entry) : null;
+    const row = budget || cap ? rowFor(entry) : null;
     // A cap that is full is a deferral, not a drop. The wait is jittered because
     // every caller that hit the same ceiling would otherwise retry at the same
     // instant, which is the herd the cap was meant to avoid.
-    if (inFlight && !inFlight.acquire(row)) {
-      const wait = jitter(inFlight.waitSeconds, { ratio: jitterRatio, seed: entry.id });
+    if (cap && !cap.acquire(row)) {
+      const wait = jitter(cap.waitSeconds, { ratio: jitterRatio, seed: entry.id });
       deferred.push(deferEvent(
         { ...entry, retryAfterSeconds: wait, reason: 'in-flight' },
         { at, maxAgeMs: Math.max(maxAgeMs, wait * 1000) },
@@ -316,8 +327,8 @@ export async function sendPlan(plan, transport, options = {}) {
     try {
       // A full budget is a deferral, not a drop: the call still happens, in the
       // next window, and the wait is the window the limit is counted over.
-      if (budgets && !budgets.spend(row, entry.weight ?? 1)) {
-        const wait = jitter(Math.max(1, Math.ceil(budgets.windowMs / 1000)), { ratio: jitterRatio, seed: entry.id });
+      if (budget && !budget.spend(row, entry.weight ?? 1)) {
+        const wait = jitter(Math.max(1, Math.ceil(budget.windowMs / 1000)), { ratio: jitterRatio, seed: entry.id });
         deferred.push(deferEvent(
           { ...entry, retryAfterSeconds: wait, reason: 'budget' },
           { at, maxAgeMs: Math.max(maxAgeMs, wait * 1000) },
@@ -338,7 +349,7 @@ export async function sendPlan(plan, transport, options = {}) {
         { at, maxAgeMs: Math.max(maxAgeMs, seconds * 1000) },
       ));
     } finally {
-      if (inFlight && row) inFlight.release(row);
+      if (cap && row) cap.release(row);
     }
   }
   return { sent, deferred };
@@ -378,8 +389,8 @@ export async function sendReads(plan, transport, options = {}) {
   if (typeof backoff !== 'function') refuse('bad_event', 'sendReads needs a backoff function');
   if (!plan || !Array.isArray(plan.reads)) refuse('bad_event', 'sendReads needs a plan with reads');
   if (typeof transport !== 'function') refuse('bad_event', 'sendReads needs a transport');
-  assertBudgetShape(budgets);
-  assertInFlightShape(inFlight);
+  const budget = readBudget(budgets);
+  const cap = readInFlight(inFlight);
   if (cache !== null && (
     typeof cache !== 'object'
     || typeof cache.run !== 'function'
@@ -392,7 +403,7 @@ export async function sendReads(plan, transport, options = {}) {
   // A read is counted against the same subject a write is, and a cache keyed by
   // subject cannot key on nothing, so the value is required whenever either is
   // in play.
-  if ((budgets || inFlight || cache) && !subject && !subjects) {
+  if ((budget || cap || cache) && !subject && !subjects) {
     refuse('bad_event', 'a budget, an in-flight cap or a cache needs a subject: pass the credential or channel the read belongs to');
   }
 
@@ -408,7 +419,7 @@ export async function sendReads(plan, transport, options = {}) {
     if (typeof method !== 'string' || typeof path !== 'string') {
       refuse('bad_event', `${entry.id}: a read needs an op with a method and a path`);
     }
-    const row = budgets || inFlight || cache ? rowFor(entry) : null;
+    const row = budget || cap || cache ? rowFor(entry) : null;
     const cacheKey = cache ? cache.key({ subject: row, method, path }) : null;
     if (cache && (typeof cacheKey !== 'string' || cacheKey.length === 0)) {
       refuse('bad_event', `${entry.id}: a cache key is a non-empty string`);
@@ -416,16 +427,16 @@ export async function sendReads(plan, transport, options = {}) {
     const conditional = cacheKey ? cache.get(cacheKey)?.etag ?? null : null;
     // A conditional read may be free, so a full row still lets it through. A
     // plain read will spend, so it is deferred until the window opens.
-    if (budgets && !conditional && budgets.peek(row).exhausted) {
-      const wait = jitter(Math.max(1, Math.ceil(budgets.windowMs / 1000)), { ratio: jitterRatio, seed: entry.id });
+    if (budget && !conditional && budget.peek(row).exhausted) {
+      const wait = jitter(Math.max(1, Math.ceil(budget.windowMs / 1000)), { ratio: jitterRatio, seed: entry.id });
       deferred.push(deferEvent(
         { ...entry, retryAfterSeconds: wait, reason: 'budget' },
         { at, maxAgeMs: Math.max(maxAgeMs, wait * 1000) },
       ));
       continue;
     }
-    if (inFlight && !inFlight.acquire(row)) {
-      const wait = jitter(inFlight.waitSeconds, { ratio: jitterRatio, seed: entry.id });
+    if (cap && !cap.acquire(row)) {
+      const wait = jitter(cap.waitSeconds, { ratio: jitterRatio, seed: entry.id });
       deferred.push(deferEvent(
         { ...entry, retryAfterSeconds: wait, reason: 'in-flight' },
         { at, maxAgeMs: Math.max(maxAgeMs, wait * 1000) },
@@ -448,10 +459,10 @@ export async function sendReads(plan, transport, options = {}) {
       // answered, so it is recorded even if that takes a full row past its
       // limit: `spend` would refuse the fact, and a count that refuses a call
       // the forge already answered undercounts the next window.
-      if (budgets) {
+      if (budget) {
         const price = entry.weight ?? 1;
-        if (typeof budgets.record === 'function') budgets.record(row, price);
-        else budgets.spend(row, price);
+        if (budget.record) budget.record(row, price);
+        else budget.spend(row, price);
       }
       if (cacheKey && response && Number.isInteger(response.status) && response.status >= 200 && response.status < 300) {
         cache.set(cacheKey, { etag: response.headers?.etag, body: response.body ?? null, status: response.status });
@@ -468,7 +479,7 @@ export async function sendReads(plan, transport, options = {}) {
         { at, maxAgeMs: Math.max(maxAgeMs, seconds * 1000) },
       ));
     } finally {
-      if (inFlight && row) inFlight.release(row);
+      if (cap && row) cap.release(row);
     }
   }
   return { sent, deferred };
