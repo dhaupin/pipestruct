@@ -198,9 +198,9 @@ export function createFabric() {
           const live = travelers.get(id);
           if (!live || live.stopped) refuse('revoked', id);
           if (!permissions.has(permission)) {
-            refuse('not_granted', `${id} has no ${permission} at ${layer}`);
+            refuse('not_granted', `${id} has no ${show(permission)} at ${layer}`);
           }
-          if (!reach.has(objectKey)) refuse('not_granted', `${id} has no ${permission} on ${objectKey}`);
+          if (!reach.has(objectKey)) refuse('not_granted', `${id} has no ${show(permission)} on ${show(objectKey)}`);
           return true;
         },
       });
