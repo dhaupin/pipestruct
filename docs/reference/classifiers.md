@@ -158,6 +158,7 @@ budgets.reset({ kind: 'token', value: null });        // a new window for every 
 
 Four teeth, and each one is a defect it prevents:
 
+- **A subject is read once and has a kind.** A single `subject` is copied before the plan is walked, so a getter cannot answer `token` for the first call and `account` for the second. A subject without a kind is `bad_event`, because a value with no row is not a subject.
 - **A full row defers, it never drops.** `sendPlan(plan, transport, { budgets, subject })` turns a full budget into a deferral that waits exactly one window. `sent + deferred` always equals the calls in the plan.
 - **The table is capped.** A subject is a caller-supplied string, and an uncapped map keyed by caller-supplied strings is a memory leak with a rate-limit costume. Past the cap the gate refuses (`budget_exhausted`) rather than evicting a row, because forgetting a subject's spend is how a limit stops being a limit.
 - **A row needs a value to exist.** Spending against `{ kind: 'token', value: null }` is refused: a budget with no owner is a number, not a limit.
