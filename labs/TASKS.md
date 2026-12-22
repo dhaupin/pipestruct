@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (eighty-second hardening pass promoted at #225, `0fb7d03`: 791 tests, version 1.0.0, doctor PASS, eighty-one changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (eighty-third hardening pass staged after the eighty-second was promoted at #225 and recorded at #226, `91b1490`: 795 tests, version 1.0.0, doctor PASS, eighty-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -856,6 +856,13 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/in-flight.test.mjs` refuses a missing method and a `NaN` wait at both gates.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the cap shape.
 - [x] `changelog.d/hardening-in-flight-shape.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the eighty-third hardening pass (2026-12-21)
+- [x] `connectors/github-rest/gate.js` imports `errorText`, so a budget or cap field that cannot be read is `bad_event`, not a `ReferenceError`.
+- [x] `readBudget` and `readInFlight` copy the fields once and every later call uses the copy.
+- [x] `test/subject-budget.test.mjs` and `test/in-flight.test.mjs` cover a throwing getter and a getter that changes after the gate.
+- [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the read-once rule.
+- [x] `changelog.d/hardening-read-once.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

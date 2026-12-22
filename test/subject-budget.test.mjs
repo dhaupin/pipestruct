@@ -126,6 +126,37 @@ test('a custom budget is checked for every method the gates call', async () => {
   }
 });
 
+test('a budget whose field cannot be read is bad_event, not a ReferenceError', async () => {
+  const hostile = { spend: () => true, windowMs: 1000 };
+  Object.defineProperty(hostile, 'peek', { get() { throw new Error('no peek'); } });
+  await assert.rejects(
+    sendPlan(planWrites([{ id: 'w', method: 'POST', path: '/repos/o/r/check-runs', payload: {} }]), () => ({ status: 201 }), {
+      budgets: hostile,
+      subject: token('ghp_1'),
+    }),
+    (error) => isRefusal(error) && error.code === 'bad_event',
+  );
+});
+
+test('a budget is read once, so a getter cannot change the method after the gate', async () => {
+  let reads = 0;
+  const flip = {
+    spend: () => true,
+    windowMs: 1000,
+    get peek() {
+      reads += 1;
+      return reads === 1 ? () => ({ exhausted: true }) : 5;
+    },
+  };
+  const result = await sendReads(
+    planWrites([{ id: 'r', method: 'GET', path: '/repos/o/r/issues/7' }]),
+    () => ({ status: 200 }),
+    { budgets: flip, subject: token('ghp_1') },
+  );
+  assert.equal(result.deferred[0].reason, 'budget');
+  assert.equal(reads, 1, 'the budget was read once');
+});
+
 test('a full budget defers the call rather than dropping it', async () => {
   const operations = Array.from({ length: 4 }, (_, index) => ({
     id: `op-${index}`,
