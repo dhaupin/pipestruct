@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (twenty-ninth hardening pass staged after the twenty-eighth was promoted at #120 and recorded at #121, `8ec6bea`: 738 tests, version 1.0.0, doctor PASS, twenty-eight changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (twenty-ninth hardening pass promoted at #122, `c2cff33`: 738 tests, version 1.0.0, doctor PASS, twenty-eight changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -557,7 +557,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `subjectRow` names a kind it cannot print through `show`.
 - [x] `changelog.d/hardening-connector-clock.md` carries the note; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the twenty-ninth hardening pass (2026-12-21)
+## 1.0.1 - the twenty-ninth hardening pass (2026-12-21, promoted at #122)
 - [x] A cached response status is a whole number from 100 to 599 and its clock is finite.
 - [x] `sendReads` refuses a custom cache key that is not a non-empty string.
 - [x] `changelog.d/hardening-cache-entry.md` carries the note; no 1.0.x tag is created in this pass.
