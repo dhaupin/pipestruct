@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (fifteenth hardening pass promoted at #92, `3b6efcf`: 717 tests, version 1.0.0, doctor PASS, fourteen changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (sixteenth hardening pass staged after the fifteenth was promoted at #92 and recorded at #93, `5cea2b1`: 720 tests, version 1.0.0, doctor PASS, fifteen changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -498,6 +498,10 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 ## 1.0.1 - the fifteenth hardening pass (2026-12-21, promoted at #92)
 - [x] A JSON file read is bounded by the bytes it reads, not by the size the stat reported. A file that grew between the stat and the read was read in full; a `/proc` file reports zero and carries content. The read opens the descriptor, checks that descriptor, and stops one byte past `maxBytes`, with `O_NONBLOCK` so a FIFO that replaced a regular file cannot park the open. `test/refusals.test.mjs` holds the zero-size case.
 - [x] `changelog.d/hardening-bounded-read.md` carries the note; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the sixteenth hardening pass (2026-12-21)
+- [x] The traveler document, the ledger count and a worker spec go through `readJsonFile`, so a FIFO or a device named as any of them is a refusal before a grant, a quota or a command is read. The three tests hold the `/dev/zero` case.
+- [x] `changelog.d/hardening-json-read-doors.md` carries the note; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

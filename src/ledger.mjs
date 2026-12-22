@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { PipeRefusal, assertOptions, refuse, show } from './refusals.mjs';
+import { PipeRefusal, assertOptions, readJsonFile, refuse, show } from './refusals.mjs';
 
 // A budget that survives a restart. The in-memory lever is the default and the
 // right choice for a single run; this is what an operator arms when a quota has
@@ -100,18 +100,7 @@ export function createFileLedger(path, options = {}) {
 
     read() {
       if (!existsSync(path)) return 0;
-      let raw;
-      try {
-        raw = readFileSync(path, 'utf8');
-      } catch (error) {
-        refuse('ledger_corrupt', `${path}: ${error.code ?? error.message}`);
-      }
-      let parsed;
-      try {
-        parsed = JSON.parse(raw);
-      } catch {
-        refuse('ledger_corrupt', `${path}: not JSON`);
-      }
+      const parsed = readJsonFile(path, 'ledger_corrupt').value;
       if (parsed?.schemaVersion !== SCHEMA) {
         refuse('ledger_corrupt', `${path}: schemaVersion ${parsed?.schemaVersion ?? 'missing'}, expected ${SCHEMA}`);
       }
