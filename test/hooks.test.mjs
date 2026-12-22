@@ -433,6 +433,14 @@ test('a registration or a capability list that is the wrong shape is refused', (
 });
 
 
+test('a capability that cannot be printed is named, not thrown', () => {
+  const hooks = createHooks();
+  assert.throws(
+    () => hooks.register({ point: HOOK.BEFORE_DECIDE, id: 'x', fn: () => {}, may: [Symbol('cap')] }),
+    (error) => error?.code === 'hook_capability' && /Symbol\(cap\)/.test(error.detail),
+  );
+});
+
 test('a hook registration reads its own fields, not a prototype', () => {
   const hooks = createHooks();
   assert.throws(
