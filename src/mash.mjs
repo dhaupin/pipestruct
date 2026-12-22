@@ -45,7 +45,7 @@ export function mash(packs, options = {}) {
     members,
 
     appliesTo(event) {
-      return members.some((pack) => (pack.appliesTo ? pack.appliesTo(event) : true));
+      return members.some((pack) => (Object.hasOwn(pack, 'appliesTo') && typeof pack.appliesTo === 'function' ? pack.appliesTo(event) : true));
     },
 
     decide(context) {
@@ -57,7 +57,7 @@ export function mash(packs, options = {}) {
       let winner = null;
 
       for (const pack of members) {
-        if (pack.appliesTo && !pack.appliesTo(event)) continue;
+        if (Object.hasOwn(pack, 'appliesTo') && typeof pack.appliesTo === 'function' && !pack.appliesTo(event)) continue;
         // A member is a pack, so its decision crosses the same door. Without
         // this, an action the contract refuses is merely not the most
         // restrictive, and a missing reason is laundered into `${pack.id}: `.

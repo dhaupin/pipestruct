@@ -220,3 +220,11 @@ test('a cache key, an entry and a loader are checked before they are used', asyn
   await assert.rejects(cache.run('k', null), code('bad_event'));
   await assert.rejects(cache.run(null, () => ({ status: 200 })), code('bad_event'));
 });
+
+test('a cache key refuses a method, path or cap it cannot name', () => {
+  const cache = createResponseCache();
+  const subject = token('ghp_a');
+  assert.throws(() => cache.key({ subject, method: Object.create(null), path: '/x' }), code('bad_event'));
+  assert.throws(() => cache.key({ subject, method: 'GET', path: Object.create(null) }), code('bad_event'));
+  assert.throws(() => createResponseCache({ maxEntries: Symbol('cap') }), code('bad_event'));
+});

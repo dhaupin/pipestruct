@@ -252,3 +252,17 @@ test('a mash decider called without an event is bad_event', () => {
     );
   }
 });
+
+test('a member appliesTo is read from its own fields', () => {
+  const member = Object.assign(
+    Object.create({ appliesTo: () => false }),
+    {
+      id: 'member',
+      decide: () => decision({ verdict: VERDICT.HELD, action: ACTION.DROP, reason: 'own decision' }),
+    },
+  );
+  const combined = mash([member]);
+  const decided = combined.decide({ event: { id: 'e', class: 'serial' } });
+  assert.equal(decided.action, ACTION.DROP);
+  assert.equal(decided.reason, 'member: own decision');
+});

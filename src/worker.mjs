@@ -275,8 +275,14 @@ const confineLabel = (dir, label, path) => {
     refuse('bad_manifest', `${path}: label ${label} is outside ${basename(base)}`);
   }
   if (!existsSync(target)) return target;
-  const realBase = realpathSync(base);
-  const realTarget = realpathSync(target);
+  let realBase;
+  let realTarget;
+  try {
+    realBase = realpathSync(base);
+    realTarget = realpathSync(target);
+  } catch (error) {
+    refuse('bad_manifest', `${path}: label ${label} cannot be resolved inside ${basename(base)}: ${error?.message ?? error}`);
+  }
   if (realTarget !== realBase && !realTarget.startsWith(`${realBase}${sep}`)) {
     refuse('bad_manifest', `${path}: label ${label} resolves outside ${basename(base)}`);
   }

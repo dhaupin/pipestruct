@@ -45,40 +45,52 @@ function matches(when, event) {
 // the receipt would carry the engine's words instead of the author's. One line
 // per table buys a default somebody chose.
 const assertAnswer = (label, answer) => {
+  if (!answer || typeof answer !== 'object' || Array.isArray(answer)) {
+    refuse('bad_manifest', `${label} is an object`);
+  }
+  const own = { ...answer };
   for (const field of ['verdict', 'action', 'reason']) {
-    if (typeof answer?.[field] !== 'string' || answer[field].length === 0) {
+    if (typeof own[field] !== 'string' || own[field].length === 0) {
       refuse('bad_manifest', `${label}.${field} must be a non-empty string`);
     }
   }
-  if (answer.key !== undefined && answer.key !== null && (typeof answer.key !== 'string' || answer.key.length === 0)) {
+  if (own.key !== undefined && own.key !== null && (typeof own.key !== 'string' || own.key.length === 0)) {
     refuse('bad_manifest', `${label}.key must be a non-empty string or null`);
   }
-  if (answer.extra !== undefined && answer.extra !== null) {
-    if (typeof answer.extra !== 'object' || Array.isArray(answer.extra)) {
+  if (own.extra !== undefined && own.extra !== null) {
+    if (typeof own.extra !== 'object' || Array.isArray(own.extra)) {
       refuse('bad_manifest', `${label}.extra must be an object or null`);
     }
-    const mode = answer.extra.mergeMode;
+    const extra = { ...own.extra };
+    own.extra = extra;
+    const mode = extra.mergeMode;
     if (mode !== undefined && mode !== null && mode !== 'coalesce' && mode !== 'squash') {
       refuse('bad_manifest', `${label}.extra.mergeMode is coalesce or squash, got ${show(mode)}`);
     }
   }
+  return own;
 };
 
 export function packFromTable(declaration) {
   if (!declaration || typeof declaration !== 'object' || Array.isArray(declaration)) {
     refuse('bad_manifest', 'a table pack is an object carrying an id, rules and a fallback');
   }
-  const { id, title = null, properties = [], rules, fallback } = { ...declaration };
+  const { id, title = null, properties = [], rules, fallback: rawFallback } = { ...declaration };
   if (typeof id !== 'string' || id.length === 0) refuse('bad_manifest', 'a table pack needs an id');
   if (!Array.isArray(rules)) refuse('bad_manifest', `${id}: rules must be an array`);
-  if (!fallback || typeof fallback !== 'object') {
+  if (!rawFallback || typeof rawFallback !== 'object' || Array.isArray(rawFallback)) {
     refuse('bad_manifest', `${id}: a table must carry a fallback for the events no rule matches`);
   }
-  assertAnswer(`${id}: fallback`, fallback);
+  const fallback = assertAnswer(`${id}: fallback`, rawFallback);
+  const compiled = [];
 
-  for (const [index, rule] of rules.entries()) {
-    if (!rule || typeof rule !== 'object') refuse('bad_manifest', `${id}: rule ${index} is not an object`);
+  for (const [index, rawRule] of rules.entries()) {
+    if (!rawRule || typeof rawRule !== 'object' || Array.isArray(rawRule)) {
+      refuse('bad_manifest', `${id}: rule ${index} is not an object`);
+    }
+    const rule = { ...rawRule };
     assertWhen(`${id}: rule ${index} when`, rule.when);
+    const when = { ...rule.when };
     const hasThen = rule.then !== undefined;
     const hasRefuse = rule.refuse !== undefined;
     if (hasThen === hasRefuse) {
@@ -90,7 +102,12 @@ export function packFromTable(declaration) {
     if (hasRefuse && (typeof rule.refuse !== 'string' || rule.refuse.length === 0)) {
       refuse('bad_manifest', `${id}: rule ${index} refuse must be a code`);
     }
-    if (hasThen) assertAnswer(`${id}: rule ${index} then`, rule.then);
+    compiled.push({
+      when,
+      refuse: rule.refuse,
+      reason: rule.reason,
+      then: hasThen ? assertAnswer(`${id}: rule ${index} then`, rule.then) : null,
+    });
   }
 
   return {
@@ -103,8 +120,9 @@ export function packFromTable(declaration) {
         refuse('bad_event', `${id}: a table decides an event object`);
       }
       const { event } = context;
-      for (const rule of rules) {
-        if (!matches(rule.when, event)) continue;
+      const fields = { ...event };
+      for (const rule of compiled) {
+        if (!matches(rule.when, fields)) continue;
         // Presence, not truthiness: the loader refuses an empty code, so this
         // branch is about whether the rule refuses at all.
         if (rule.refuse !== undefined) refuse(rule.refuse, `${event.id}: ${rule.reason ?? 'refused by a table rule'}`);

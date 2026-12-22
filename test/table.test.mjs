@@ -147,3 +147,28 @@ test('a table decider called without an event is bad_event', () => {
     );
   }
 });
+
+test('a table reads its answers and the event from own fields', () => {
+  const inherited = Object.assign(Object.create({ verdict: 'HELD', action: 'forward', reason: 'prototype' }), {});
+  assert.throws(
+    () => packFromTable({ id: 'table-own', fallback: inherited, rules: [] }),
+    code('bad_manifest'),
+    'a fallback cannot be supplied by a prototype',
+  );
+  assert.throws(
+    () => packFromTable({
+      id: 'table-own',
+      fallback: FALLBACK,
+      rules: [{ when: Object.create({ class: 'serial' }), then: { verdict: 'HELD', action: 'forward', reason: 'r' } }],
+    }),
+    code('bad_manifest'),
+    'a when cannot be supplied by a prototype',
+  );
+  const pack = packFromTable({
+    id: 'table-own',
+    fallback: FALLBACK,
+    rules: [{ when: { class: 'serial' }, then: { verdict: 'HELD', action: 'forward', reason: 'r' } }],
+  });
+  const event = Object.create({ class: 'serial' });
+  assert.equal(pack.decide({ event }).reason, FALLBACK.reason);
+});

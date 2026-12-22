@@ -1,5 +1,5 @@
 import { subjectKey } from './budget.mjs';
-import { assertOptions, refuse } from './refusals.mjs';
+import { assertOptions, refuse, show } from './refusals.mjs';
 
 // A conditional request answered 304 costs nothing at the forge, so the body a
 // reader already has is worth keeping. The cache stores an entry only when the
@@ -10,7 +10,7 @@ import { assertOptions, refuse } from './refusals.mjs';
 export function createResponseCache(options = {}) {
   const { maxEntries = 256, now = () => Date.now() } = assertOptions(options, 'createResponseCache');
   if (!Number.isInteger(maxEntries) || maxEntries < 1) {
-    refuse('bad_event', `a response cache holds at least one entry, got ${maxEntries}`);
+    refuse('bad_event', `a response cache holds at least one entry, got ${show(maxEntries)}`);
   }
   if (typeof now !== 'function') refuse('bad_event', 'a response cache needs a clock function');
 
@@ -22,6 +22,12 @@ export function createResponseCache(options = {}) {
       refuse('bad_event', 'a cache key is declared from a subject, a method and a path');
     }
     const { subject, method, path } = { ...declaration };
+    if (method !== undefined && method !== null && typeof method !== 'string') {
+      refuse('bad_event', `a cache method is a string, got ${show(method)}`);
+    }
+    if (path !== undefined && path !== null && typeof path !== 'string') {
+      refuse('bad_event', `a cache path is a string, got ${show(path)}`);
+    }
     return JSON.stringify([
       subjectKey(subject),
       String(method ?? '').toUpperCase(),

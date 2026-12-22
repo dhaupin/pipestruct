@@ -360,8 +360,14 @@ export function confineEntry(dir, entry) {
     refuse('bad_manifest', `entry ${entry} is outside ${basename(base)}`);
   }
   if (!existsSync(target)) return target;
-  const realBase = realpathSync(base);
-  const realTarget = realpathSync(target);
+  let realBase;
+  let realTarget;
+  try {
+    realBase = realpathSync(base);
+    realTarget = realpathSync(target);
+  } catch (error) {
+    refuse('bad_manifest', `entry ${entry} cannot be resolved inside ${basename(base)}: ${error?.message ?? error}`);
+  }
   if (!realTarget.startsWith(`${realBase}${sep}`)) {
     refuse('bad_manifest', `entry ${entry} resolves outside ${basename(base)}`);
   }
