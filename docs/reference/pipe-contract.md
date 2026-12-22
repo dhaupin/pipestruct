@@ -135,7 +135,7 @@ pipestruct audit --trace labs/trace.json
 pipestruct replay --trace labs/trace.json --pack packs/public/pipe-write-coalesce
 ```
 
-`audit` reads offline and never dials. `replay` re-runs the recorded decisions against the virtual rendering, so a run can be reproduced without spending a single call. `run --trace` checks the path before it decides an event: an existing path must be a regular writable file, so a device or a FIFO is refused as `pipestruct_bad_usage` rather than accepting the run and failing after the effect it was meant to witness. An entry is a plan or a settle, and a plan carries an action from the closed vocabulary, a key that is a non-empty string or nothing, and a whole-number sequence; anything else is `trace_missing`, because a trace the reader cannot name is not evidence and a key or a sequence audit cannot compare is a crash dressed as a record.
+`audit` reads offline and never dials. `replay` re-runs the recorded decisions against the virtual rendering, so a run can be reproduced without spending a single call. `run --trace` checks the path before it decides an event: an existing path must be a regular writable file, so a device or a FIFO is refused as `pipestruct_bad_usage` rather than accepting the run and failing after the effect it was meant to witness. An entry is a plan or a settle, and a plan carries an action from the closed vocabulary, a key that is a non-empty string or nothing, and a whole-number sequence that is required rather than optional; anything else is `trace_missing`, because a trace the reader cannot name is not evidence and a key or a sequence audit cannot compare is a crash dressed as a record.
 
 ## The tiers
 

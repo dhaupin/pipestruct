@@ -29,6 +29,8 @@ Receipts: `src/harness.mjs:63-71` plans, `src/harness.mjs:76-102` settles. The o
 
 The `attribution` block is what makes an offline audit possible: consumer, capability, budget line and what remained. A forward without one is a LEAKED finding, so a port that omits the block cannot pass `audit` even if every decision it recorded was correct.
 
+A plan carries a `seq`, and it is required. `orderPerKey` refuses an event with no sequence, and `audit` now refuses a trace whose plan omits one rather than skipping the ordering check, because a plan the check cannot compare is a trace that reports itself ordered without evidence.
+
 A `plan` entry exists even for an event that is dropped or deferred. A trace with fewer plans than events is a trace that lost one, and that is a `LEAKED` finding rather than a gap.
 
 ## 3. The three postures

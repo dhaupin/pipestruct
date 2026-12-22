@@ -66,6 +66,21 @@ test('a plan key and seq are checked before audit compares them', () => {
   }
 });
 
+test('a plan without a sequence is refused, because the order check would skip it', () => {
+  const trace = {
+    schema: TRACE_SCHEMA,
+    pipe: 'p',
+    entries: [
+      { phase: 'plan', event: 'e1', key: 'k', class: 'coalescible', action: 'forward', reason: 'clean' },
+    ],
+  };
+  assert.throws(
+    () => fromJSON(trace),
+    (error) => error instanceof PipeRefusal && error.code === 'trace_missing' && /seq/.test(error.detail),
+  );
+  assert.throws(() => audit(trace), (error) => error instanceof PipeRefusal && error.code === 'trace_missing');
+});
+
 test('a trace entry that is not an object is refused by the same door', () => {
   for (const entry of [null, 'plan', 7, ['plan']]) {
     assert.throws(
