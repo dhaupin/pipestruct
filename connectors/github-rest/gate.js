@@ -82,9 +82,13 @@ export function planWrites(operations, options = {}) {
     ? coalesce(coalescible)
     : { merged: [], superseded: [] };
   const coalesced = merged.map((event) => {
-    const members = coalescible.filter((member) => member.key === event.key);
+    // A write that names no key is its own group, named by its id. Comparing
+    // `member.key` alone put every keyless write in one group called `null`,
+    // so two unrelated calls shared an id and both claimed every source.
+    const group = event.key ?? event.id;
+    const members = coalescible.filter((member) => (member.key ?? member.id) === group);
     oneSubject(members, 'a coalesce');
-    return call({ id: `call:${event.key}`, event, from: members.map((member) => member.id), at: null });
+    return call({ id: `call:${group}`, event, from: members.map((member) => member.id), at: null, key: group });
   });
 
   const squashed = [];
