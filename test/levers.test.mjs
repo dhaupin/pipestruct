@@ -27,6 +27,7 @@ const coalescible = (id, key, seq = 0, payload = {}) => ({
 
 test('the budget refuses to overspend and reports what is left', () => {
   const budget = createBudget(2);
+  assert.equal(Object.isFrozen(budget), true, 'a budget handed to a pack cannot be replaced');
   assert.equal(budget.spend(), true);
   assert.equal(budget.spend(), true);
   assert.equal(budget.spend(), false);
@@ -149,4 +150,12 @@ test('jitter spreads by seed, is bounded by the ratio and replays identically', 
     assert.throws(() => jitter(10, { ratio }), code('bad_event'), `ratio ${ratio}`);
   }
   assert.throws(() => jitter(0), code('bad_event'));
+});
+
+
+test('a coalesce needs a merge key, not an empty group', () => {
+  assert.throws(
+    () => coalesce([{ id: 'e1', key: '', class: OP_CLASS.COALESCIBLE }]),
+    (error) => error.code === 'bad_event',
+  );
 });

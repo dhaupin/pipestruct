@@ -1,4 +1,4 @@
-# Pipestruct Marketing & Adoption — Product Requirements Document
+# Pipestruct Marketing and Adoption: Product Requirements Document
 
 **Version:** 0.1 **Branch:** staging **Date:** 2026-12-17 **Status:** drafted, pending owner approval **Companion:** `labs/plan.md` (roadmap), `docs/reference/classifiers.md` (the normative page)
 

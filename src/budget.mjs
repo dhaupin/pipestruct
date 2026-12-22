@@ -1,4 +1,4 @@
-import { refuse } from './refusals.mjs';
+import { assertOptions, refuse } from './refusals.mjs';
 
 // A limit is counted against something, and that something is the subject. A
 // token, a channel, an account, an address: the forge counts per credential and
@@ -30,8 +30,8 @@ export const SUBJECTS = Object.freeze(Object.values(SUBJECT));
  * @returns {string|null}
  */
 export function subjectKey(subject) {
-  if (!subject || typeof subject !== 'object') refuse('bad_event', 'a subject is an object');
-  const { kind, value = null } = subject;
+  if (!subject || typeof subject !== 'object' || Array.isArray(subject)) refuse('bad_event', 'a subject is an object');
+  const { kind, value = null } = { ...subject };
   if (!SUBJECTS.includes(kind)) {
     refuse('bad_event', `subject kind must be one of ${SUBJECTS.join(', ')}, got ${String(kind)}`);
   }
@@ -52,7 +52,8 @@ export function subjectKey(subject) {
  *
  * @param {{limit: number, windowMs?: number, maxSubjects?: number}} options
  */
-export function createSubjectBudgets({ limit, windowMs = 60_000, maxSubjects = 64 } = {}) {
+export function createSubjectBudgets(options = {}) {
+  const { limit, windowMs = 60_000, maxSubjects = 64 } = assertOptions(options, 'createSubjectBudgets');
   if (!Number.isInteger(limit) || limit < 0) {
     refuse('bad_event', `budget limit must be a non-negative integer, got ${limit}`);
   }

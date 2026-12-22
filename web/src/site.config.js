@@ -14,7 +14,7 @@ const site = {
     "publishers": [
       "npm"
     ],
-    "refuseZero": false,
+    "refuseZero": true,
     "tagTrigger": true,
     "binProbe": false
   },

@@ -1,17 +1,27 @@
 import { OP_CLASS } from './contract.mjs';
 import { subjectKey } from './budget.mjs';
-import { refuse } from './refusals.mjs';
+import { assertOptions, refuse } from './refusals.mjs';
 
 // The levers are pure in the sense that matters: no clock, no sockets, and no
 // module state. The budget and the in-flight cap hold the counter they are, so
 // every property can still be tested against a fixed list of events.
+
+const assertEvents = (events, label) => {
+  if (!Array.isArray(events)) refuse('bad_event', `${label} takes a list of events`);
+  for (const event of events) {
+    if (!event || typeof event !== 'object' || Array.isArray(event)) {
+      refuse('bad_event', `${label} takes events, not ${event === null ? 'null' : typeof event}`);
+    }
+  }
+  return events;
+};
 
 export function createBudget(limit) {
   if (!Number.isInteger(limit) || limit < 0) {
     refuse('bad_event', `budget limit must be a non-negative integer, got ${limit}`);
   }
   let spent = 0;
-  return {
+  return Object.freeze({
     limit,
     get spent() {
       return spent;
@@ -31,7 +41,7 @@ export function createBudget(limit) {
       spent += n;
       return true;
     },
-  };
+  });
 }
 
 // A rate limit is a count per window; a forge's secondary limit is also a count
@@ -39,7 +49,8 @@ export function createBudget(limit) {
 // started together have spent the same two units whether they are still open or
 // already answered. So the cap is its own counter, keyed by subject, and a call
 // that finds the row full is deferred rather than dropped.
-export function createInFlight({ limit, waitMs = 1000 } = {}) {
+export function createInFlight(options = {}) {
+  const { limit, waitMs = 1000 } = assertOptions(options, 'createInFlight');
   if (!Number.isInteger(limit) || limit < 1) {
     refuse('bad_event', `an in-flight limit is a positive integer, got ${limit}`);
   }
@@ -87,7 +98,8 @@ export function createInFlight({ limit, waitMs = 1000 } = {}) {
 // Jitter spreads a herd that was deferred together, and it is derived from the
 // call's own id rather than a clock or a random source, so a replay produces the
 // same schedule. `ratio` is the fraction of the wait that may be added.
-export function jitter(seconds, { ratio = 0, seed = '' } = {}) {
+export function jitter(seconds, options = {}) {
+  const { ratio = 0, seed = '' } = assertOptions(options, 'jitter');
   if (!Number.isFinite(seconds) || seconds < 1) {
     refuse('bad_event', `jitter needs a wait of at least one second, got ${seconds}`);
   }
@@ -113,6 +125,7 @@ export function jitter(seconds, { ratio = 0, seed = '' } = {}) {
 // Last write wins per key. The final state for a key survives; the earlier
 // ones are superseded and named, never silently discarded.
 export function coalesce(events) {
+  assertEvents(events, 'coalesce');
   const order = [];
   const latest = new Map();
   const superseded = [];
@@ -121,9 +134,15 @@ export function coalesce(events) {
     if (event.class !== OP_CLASS.COALESCIBLE) {
       refuse('bad_event', `${event.id} is ${event.class}, not coalescible`);
     }
-    if (latest.has(event.key)) superseded.push(latest.get(event.key).id);
-    else order.push(event.key);
-    latest.set(event.key, event);
+    // A write that names no key is its own group, named by its id. The harness
+    // uses the same fallback, so this lever and the flush cannot disagree.
+    const key = event.key ?? event.id;
+    if (typeof key !== 'string' || key.length === 0) {
+      refuse('bad_event', `${event.id} has no merge key, so there is no group to coalesce`);
+    }
+    if (latest.has(key)) superseded.push(latest.get(key).id);
+    else order.push(key);
+    latest.set(key, event);
   }
 
   return { merged: order.map((key) => latest.get(key)), superseded };
@@ -131,7 +150,9 @@ export function coalesce(events) {
 
 // N operations become one with an identical effect. Only squashable
 // operations may enter; a serial operation is a refusal, not a merge.
-export function squash(events, { id } = {}) {
+export function squash(events, options = {}) {
+  assertEvents(events, 'squash');
+  const { id } = assertOptions(options, 'squash');
   const merged = [];
   const absorbed = [];
 
@@ -160,7 +181,11 @@ export function squash(events, { id } = {}) {
 
 // Space events by an interval. Returns new events carrying an `at` field so
 // the schedule is inspectable rather than implied by a sleep.
-export function pace(events, { intervalMs = 1000, startAt = 0 } = {}) {
+export function pace(events, options = {}) {
+  assertEvents(events, 'pace');
+  const { intervalMs = 1000, startAt = 0 } = assertOptions(options, 'pace');
+  if (!Number.isInteger(intervalMs) || intervalMs < 0) refuse('bad_event', 'a pace interval is a non-negative whole number of milliseconds');
+  if (!Number.isInteger(startAt)) refuse('bad_event', 'a pace start is a whole number of milliseconds');
   return events.map((event, index) => ({
     ...event,
     at: startAt + index * intervalMs,
@@ -169,7 +194,10 @@ export function pace(events, { intervalMs = 1000, startAt = 0 } = {}) {
 
 // A deferral without a maximum age is a black hole. Every deferred event
 // carries one, and an event that ages out is a finding, not a deletion.
-export function deferEvent(event, { at = 0, maxAgeMs }) {
+export function deferEvent(event, options = {}) {
+  if (!event || typeof event !== 'object' || Array.isArray(event)) refuse('bad_event', 'a deferral names an event');
+  const { at = 0, maxAgeMs } = assertOptions(options, 'deferEvent');
+  if (!Number.isInteger(at)) refuse('bad_event', 'a deferral clock is a whole number');
   if (!Number.isInteger(maxAgeMs) || maxAgeMs <= 0) {
     refuse('no_max_age', `${event.id} was deferred with maxAgeMs=${maxAgeMs}`);
   }
@@ -177,6 +205,8 @@ export function deferEvent(event, { at = 0, maxAgeMs }) {
 }
 
 export function expire(queue, at) {
+  assertEvents(queue, 'expire');
+  if (!Number.isInteger(at)) refuse('bad_event', 'an expiry clock is a whole number');
   const live = [];
   const agedOut = [];
   for (const event of queue) {
@@ -190,6 +220,7 @@ export function expire(queue, at) {
 // never coalesced across, because a non-fast-forward means an intermediate
 // commit may be pinned by an open pull request.
 export function orderPerKey(events) {
+  assertEvents(events, 'orderPerKey');
   const lastByKey = new Map();
   for (const event of events) {
     const key = event.key ?? event.id;

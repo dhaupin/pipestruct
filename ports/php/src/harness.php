@@ -24,10 +24,14 @@ final class Harness
         if (!in_array($klass, Contract::OP_CLASSES, true)) {
             Refusals::refuse('bad_event', $ident . ' has unknown class ' . $klass);
         }
+        $key = array_key_exists('key', $raw) ? $raw['key'] : null;
+        if ($key !== null && (!is_string($key) || $key === '')) {
+            Refusals::refuse('bad_event', $ident . ' has a key that is not a non-empty string');
+        }
         $seq = isset($raw['seq']) && is_int($raw['seq']) ? $raw['seq'] : 0;
         return array(
             'id' => $ident,
-            'key' => isset($raw['key']) ? $raw['key'] : null,
+            'key' => $key,
             'class' => $klass,
             'op' => isset($raw['op']) ? $raw['op'] : null,
             'seq' => $seq,
@@ -51,6 +55,7 @@ final class Harness
             $budget = Levers::createBudget(100);
         }
         $t = $trace instanceof Trace ? $trace : new Trace($pack['id'], $tier, $mode, $budget->limit);
+        $packBudget = new BudgetView($budget);
         $receipts = array();
         $pending = array();
         $queue = array();
@@ -62,15 +67,21 @@ final class Harness
             $decided = call_user_func($pack['decide'], array(
                 'event' => $event,
                 'state' => $state,
-                'budget' => $budget,
+                'budget' => $packBudget,
                 'at' => $clock,
             ));
             // The one boundary every decider crosses, in process or in a sandbox.
-            if (!Contract::isVerdict(isset($decided['verdict']) ? $decided['verdict'] : null)) {
-                Refusals::refuse('unknown_verdict', json_encode(isset($decided['verdict']) ? $decided['verdict'] : null));
-            }
-            if (!Contract::isAction(isset($decided['action']) ? $decided['action'] : null)) {
-                Refusals::refuse('unknown_action', json_encode(isset($decided['action']) ? $decided['action'] : null));
+            $decided = Contract::assertDecision($decided);
+            // A merge is a promise about the event, not only about the decision:
+            // the flush would refuse it after earlier events had already settled.
+            if ($decided['action'] === 'merge') {
+                $extra = isset($decided['extra']) && is_array($decided['extra']) ? $decided['extra'] : array();
+                $mode = isset($extra['mergeMode']) ? $extra['mergeMode'] : 'coalesce';
+                $wanted = $mode === 'squash' ? 'squashable' : 'coalescible';
+                if ($event['class'] !== $wanted) {
+                    Refusals::refuse('bad_decision', $event['id'] . ' is ' . $event['class']
+                        . ', and a ' . $mode . ' merge needs a ' . $wanted . ' event');
+                }
             }
 
             $t->plan(array(
@@ -172,6 +183,9 @@ final class Harness
         }
 
         $outcome = call_user_func($rendering['send'], $event);
+        if (!is_array($outcome)) {
+            Refusals::refuse('bad_event', 'a rendering returned no outcome for ' . $event['id']);
+        }
         $t->settle($event['id'], $outcome);
         $receipts[] = Contract::receipt($pack['id'], $event, $decided, $outcome['rendering'], $at, self::attributeFor($traveler, $pack, $budget));
         return array('deferred' => false);

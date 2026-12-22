@@ -1,7 +1,8 @@
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { existsSync, readFileSync, renameSync, statSync, unlinkSync } from 'node:fs';
 
 import { createFabric } from './fabric.mjs';
-import { refuse } from './refusals.mjs';
+import { PipeRefusal, assertOptions, refuse, writeBytesFile } from './refusals.mjs';
 
 // A traveler is the label a receipt names. In memory it dies with the process,
 // so a receipt could say "somebody" but never "tenant-a" across a restart. A
@@ -15,10 +16,19 @@ import { refuse } from './refusals.mjs';
 
 export const TRAVELER_SCHEMA = 'traveler: 1';
 
-export function travelerDocument(traveler, { registry, revoked = false } = {}) {
-  if (!traveler || typeof traveler.id !== 'string') refuse('unknown_traveler', 'a document needs a traveler');
-  if (!registry || typeof registry !== 'object') {
+export function travelerDocument(traveler, options = {}) {
+  const { registry, revoked = false } = assertOptions(options, 'travelerDocument');
+  if (!traveler || typeof traveler.id !== 'string' || traveler.id.length === 0) {
+    refuse('unknown_traveler', 'a document needs a traveler');
+  }
+  if (typeof traveler.layer !== 'string' || !Array.isArray(traveler.groups) || traveler.groups.some((group) => typeof group !== 'string' || !group)) {
+    refuse('schema_violation', 'a document needs a layer and a list of group names');
+  }
+  if (!registry || typeof registry !== 'object' || Array.isArray(registry)) {
     refuse('schema_violation', 'a traveler document carries the registry it is read against');
+  }
+  if (typeof revoked !== 'boolean') {
+    refuse('schema_violation', `a traveler document's revoked is true or false, got ${String(revoked)}`);
   }
   return {
     traveler: TRAVELER_SCHEMA,
@@ -31,15 +41,41 @@ export function travelerDocument(traveler, { registry, revoked = false } = {}) {
 }
 
 export function saveTraveler(path, document) {
+  if (typeof path !== 'string' || path.length === 0) {
+    refuse('bad_usage', 'a traveler document names its file path');
+  }
+  if (!document || typeof document !== 'object' || Array.isArray(document)) {
+    refuse('schema_violation', 'a traveler document is an object');
+  }
+  let body;
+  try {
+    const json = JSON.stringify(document, null, 2);
+    if (json === undefined) refuse('schema_violation', 'a traveler document cannot be serialized');
+    body = `${json}\n`;
+  } catch (error) {
+    if (error instanceof PipeRefusal) throw error;
+    refuse('schema_violation', `a traveler document cannot be serialized: ${error?.message ?? error}`);
+  }
   // Write then rename, so a crash mid-write leaves the previous document rather
-  // than a truncated one that would read as corrupt on the next start.
-  const temp = `${path}.tmp`;
-  writeFileSync(temp, `${JSON.stringify(document, null, 2)}\n`);
-  renameSync(temp, path);
+  // than a truncated one that would read as corrupt on the next start. A temp
+  // path per writer, because two processes can save the same traveler.
+  const temp = `${path}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
+  writeBytesFile(temp, body);
+  try {
+    renameSync(temp, path);
+  } catch (error) {
+    try {
+      unlinkSync(temp);
+    } catch {
+      // the rename failed; a stray temp file is the second problem
+    }
+    refuse('bad_usage', `${path}: ${error?.code ?? error?.message ?? error}`);
+  }
   return path;
 }
 
 export function loadTravelerDocument(path) {
+  if (typeof path !== 'string' || path.length === 0) refuse('bad_usage', 'a traveler document names its file path');
   if (!existsSync(path)) refuse('traveler_missing', path);
   let parsed;
   try {
@@ -52,6 +88,12 @@ export function loadTravelerDocument(path) {
   }
   // A revoked traveler is refused at load, not after it has decided something.
   // Revocation that arrives late is revocation that arrived after the spend.
+  // The flag is a boolean, and a document that wrote `"true"` or `1` is
+  // malformed rather than revoked: reading only `=== true` would load a
+  // document its author meant to revoke and say nothing.
+  if (parsed.revoked !== undefined && typeof parsed.revoked !== 'boolean') {
+    refuse('traveler_corrupt', `${path}: revoked must be true or false, got ${JSON.stringify(parsed.revoked)}`);
+  }
   if (parsed.revoked === true) refuse('revoked', `${path}: ${parsed.id}`);
   if (typeof parsed.id !== 'string' || parsed.id.length === 0) {
     refuse('traveler_corrupt', `${path}: no id`);
@@ -66,14 +108,21 @@ export function loadTravelerDocument(path) {
 // declaring by hand. A document cannot arrive with a grant the vocabulary does
 // not allow, because it is loaded by the code that refuses those.
 export function initTraveler(document) {
-  const fabric = createFabric().load({ document: document.registry });
+  if (!document || typeof document !== 'object' || Array.isArray(document)) {
+    refuse('schema_violation', 'a traveler document is an object');
+  }
+  const ownDocument = { ...document };
+  if (!ownDocument.registry || typeof ownDocument.registry !== 'object' || Array.isArray(ownDocument.registry)) {
+    refuse('schema_violation', 'a traveler document carries a registry object');
+  }
+  const fabric = createFabric().load({ document: ownDocument.registry });
   // A document that omits its groups holds none; a document that writes
   // `"groups": null` is malformed, and the fabric refuses it by name rather
   // than reading a broken field as an empty one.
   const traveler = fabric.init({
-    id: document.id,
-    layer: document.layer,
-    groups: document.groups === undefined ? [] : document.groups,
+    id: ownDocument.id,
+    layer: ownDocument.layer,
+    groups: ownDocument.groups === undefined ? [] : ownDocument.groups,
   });
   return { fabric, traveler };
 }
@@ -91,7 +140,15 @@ export function loadTraveler(path) {
 // that the document took away cannot be taken out of a handle already handed
 // out, so the run stops instead of continuing on a grant the file no longer
 // carries. That is the only direction that is honest.
-export function watchTraveler({ traveler, path, intervalMs = 1000, clock = () => Date.now() } = {}) {
+export function watchTraveler(options = {}) {
+  const { traveler, path, intervalMs = 1000, clock = () => Date.now() } = assertOptions(options, 'watchTraveler');
+  if (!traveler || typeof traveler !== 'object' || typeof traveler.id !== 'string' || !traveler.id
+    || typeof traveler.layer !== 'string' || !Array.isArray(traveler.permissions) || !Array.isArray(traveler.objects)) {
+    refuse('unknown_traveler', 'a guard watches a traveler handle');
+  }
+  if (typeof path !== 'string' || path.length === 0) refuse('bad_usage', 'a guard watches a file path');
+  if (!Number.isInteger(intervalMs) || intervalMs < 0) refuse('bad_usage', 'a guard interval is a non-negative whole number of milliseconds');
+  if (typeof clock !== 'function') refuse('bad_usage', 'a guard clock is a function');
   let checkedAt = 0;
   let stamp = null;
 

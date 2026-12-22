@@ -50,7 +50,7 @@ def assert_hook(value):
     return value
 
 
-def _call_hook(fn, label, context):
+def _call_hook(fn, label, context, may=None):
     """Call one hook, and hold the two rules that make a hook a hook.
 
     A hook is synchronous: the frame has no place to await one, so an async hook
@@ -58,10 +58,16 @@ def _call_hook(fn, label, context):
     it. The coroutine is closed so its body cannot run later and its "never
     awaited" warning cannot surface as noise, and the refusal names the real
     mistake rather than calling a coroutine a return value.
+
+    `observe` is a call, and `refuse` is a call plus the right to raise a
+    refusal that stops the pipe. A registry hook carries the capabilities it
+    asked for, so an observe-only hook cannot stop the run by raising one.
     """
     try:
         result = fn(context)
-    except Refusal:
+    except Refusal as error:
+        if may is not None and CAPABILITY["REFUSE"] not in may:
+            refuse("hook_capability", "%s is observe-only and raised %s" % (label, error.code))
         raise
     except Exception as error:  # noqa: BLE001 - any other failure is hook_failed
         refuse("hook_failed", "%s: %s" % (label, error))
@@ -104,7 +110,7 @@ def create_hooks():
     def run(point, context):
         assert_hook(point)
         for hook in registered[point]:
-            _call_hook(hook["fn"], "%s at %s" % (hook["id"], point), context)
+            _call_hook(hook["fn"], "%s at %s" % (hook["id"], point), context, hook["may"])
         return True
 
     def listing():

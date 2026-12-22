@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { connect } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -190,6 +191,28 @@ test('the bucket refills against an injected clock and stops cleanly', () => {
   assert.equal(bucket.running, false, 'a stopped service holds no timer');
 });
 
+test('a malformed Host is a 400, not an uncaught stack in the serving frame', async () => {
+  const registry = createRegistry();
+  registry.provision({ id: 'demo', tier: 'private', budget: 5 });
+  const frame = await httpSrv.bind({ registry });
+  try {
+    const raw = await new Promise((resolve, reject) => {
+      const socket = connect(frame.port, frame.host, () => {
+        socket.write('GET /healthz HTTP/1.1\r\nHost: bad host\r\nConnection: close\r\n\r\n');
+      });
+      let text = '';
+      socket.on('data', (chunk) => { text += chunk; });
+      socket.on('end', () => resolve(text));
+      socket.on('error', reject);
+    });
+    assert.match(raw, /^HTTP\/1\.1 400/);
+    const health = await fetch(`http://${frame.host}:${frame.port}/healthz`);
+    assert.equal(health.status, 200, 'the frame stopped serving after one bad host');
+  } finally {
+    await frame.close();
+  }
+});
+
 test('the serving frame writes the header policy on every response', async () => {
   const registry = createRegistry();
   registry.provision({ id: 'demo', tier: 'private', budget: 5 });
@@ -230,4 +253,16 @@ test('the core check is not vacuous: it finds a core file that reaches into a pa
   assert.equal(report.ok, false);
   assert.equal(report.findings[0].code, 'core_imports_layer');
   assert.match(report.findings[0].imports, /packs/);
+});
+
+test('a layer scan reads text and a core scan names a tree that exists', () => {
+  assert.deepEqual(specifiersIn("export { readFileSync } from 'node:fs';"), ['fs']);
+  assert.deepEqual(specifiersIn("export * from 'node:child_process';"), ['child_process']);
+  const badUsage = (error) => error instanceof PipeRefusal && error.code === 'bad_usage';
+  assert.throws(() => specifiersIn(null), badUsage);
+  assert.throws(() => forbiddenIn({ layer: LAYER.PACKS, source: null }), badUsage);
+  assert.throws(() => lintLayers(null), badUsage);
+  assert.throws(() => lintCore(null), badUsage);
+  const empty = mkdtempSync(join(tmpdir(), 'pipestruct-no-src-'));
+  assert.throws(() => lintCore(empty), badUsage);
 });

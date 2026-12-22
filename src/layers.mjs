@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
-import { refuse } from './refusals.mjs';
+import { assertOptions, refuse } from './refusals.mjs';
 
 // The five extension layers. Three are required, because a frame without a
 // way in, a way out and a way to serve is not a frame. The layer a module
@@ -69,11 +69,15 @@ const normalize = (specifier) => specifier.replace(/^node:/, '');
 // enough here because a false negative is not silent: the runtime import
 // still fails, and the gate runs on every contribution.
 export function specifiersIn(source) {
+  if (typeof source !== 'string') refuse('bad_usage', 'a layer scan reads source text');
   const found = new Set();
   const patterns = [
     /(?:^|[^.\w])import\s+(?:[^'"]*?\sfrom\s*)?['"]([^'"]+)['"]/g,
     /(?:^|[^.\w])import\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
     /(?:^|[^.\w])require\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
+    // A re-export is an import with another name: `export { x } from 'node:fs'`
+    // reached the host while the scan reported no import at all.
+    /(?:^|[^.\w])export\s+(?:[^'"]*?\sfrom\s*)?['"]([^'"]+)['"]/g,
   ];
   for (const pattern of patterns) {
     for (const match of source.matchAll(pattern)) found.add(normalize(match[1]));
@@ -81,12 +85,14 @@ export function specifiersIn(source) {
   return [...found].sort();
 }
 
-export function forbiddenIn({ layer, source } = {}) {
+export function forbiddenIn(options = {}) {
+  const { layer, source } = assertOptions(options, 'forbiddenIn');
   const banned = new Set(BY_LAYER[assertLayer(layer)]);
   return specifiersIn(source).filter((specifier) => banned.has(normalize(specifier)));
 }
 
-export function assertLayerClean({ id, layer, source } = {}) {
+export function assertLayerClean(options = {}) {
+  const { id, layer, source } = assertOptions(options, 'assertLayerClean');
   const bad = forbiddenIn({ layer, source });
   if (bad.length) {
     refuse('layer_capability', `${id} in ${layer} may not import ${bad.join(', ')}`);
@@ -97,7 +103,8 @@ export function assertLayerClean({ id, layer, source } = {}) {
 // A service runs inside the frame and is kept alive, so it must be able to
 // stop. A service with a timer and no stop is a leak that outlives the pipe
 // that started it, which is the exact failure this layer exists to prevent.
-export function assertService({ id, service } = {}) {
+export function assertService(options = {}) {
+  const { id, service } = assertOptions(options, 'assertService');
   if (!service || typeof service !== 'object') refuse('service_unmanaged', `${id} is not a service`);
   if (typeof service.start !== 'function') refuse('service_unmanaged', `${id} has no start`);
   if (typeof service.stop !== 'function') refuse('service_unmanaged', `${id} has no stop`);
@@ -131,6 +138,7 @@ function collect(dir, prefix = '') {
 // Read the tree without running it. Community code is inspected as text,
 // never imported, so a hostile module cannot execute during the gate.
 export function lintLayers(root) {
+  if (typeof root !== 'string' || root.length === 0) refuse('bad_usage', 'a layer scan names its root');
   const layers = {};
   const findings = [];
 
@@ -175,7 +183,9 @@ export function assertLayers(root) {
 // a pack is a runtime that cannot be released without the pack, which is how
 // a frame stops being an engine.
 export function lintCore(root) {
+  if (typeof root !== 'string' || root.length === 0) refuse('bad_usage', 'a core scan names its root');
   const coreDir = join(root, 'src');
+  if (!existsSync(coreDir)) refuse('bad_usage', `${root} has no src directory`);
   const findings = [];
 
   for (const file of readdirSync(coreDir).filter((name) => name.endsWith('.mjs'))) {

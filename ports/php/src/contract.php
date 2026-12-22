@@ -21,24 +21,42 @@ final class Contract
         return in_array($value, self::ACTIONS, true);
     }
 
+    public static function assertDecision($decided)
+    {
+        if (!is_array($decided)) {
+            Refusals::refuse('bad_decision', 'a decision is an object');
+        }
+        if (!self::isVerdict(isset($decided['verdict']) ? $decided['verdict'] : null)) {
+            Refusals::refuse('unknown_verdict', self::describe(isset($decided['verdict']) ? $decided['verdict'] : null));
+        }
+        if (!self::isAction(isset($decided['action']) ? $decided['action'] : null)) {
+            Refusals::refuse('unknown_action', self::describe(isset($decided['action']) ? $decided['action'] : null));
+        }
+        $reason = isset($decided['reason']) ? $decided['reason'] : null;
+        if (!is_string($reason) || $reason === '') {
+            Refusals::refuse('bad_decision', 'a decision needs a named reason, and a reason is a string');
+        }
+        $key = isset($decided['key']) ? $decided['key'] : null;
+        if ($key !== null && (!is_string($key) || $key === '')) {
+            Refusals::refuse('bad_decision', 'a decision key is a non-empty string or nothing, got ' . (is_string($key) ? var_export($key, true) : gettype($key)));
+        }
+        $extra = isset($decided['extra']) ? $decided['extra'] : null;
+        $mode = is_array($extra) && array_key_exists('mergeMode', $extra) ? $extra['mergeMode'] : null;
+        if ($mode !== null && !in_array($mode, array('coalesce', 'squash'), true)) {
+            Refusals::refuse('bad_decision', 'a merge mode is coalesce or squash, got ' . self::describe($mode));
+        }
+        return $decided;
+    }
+
     public static function decision($verdict, $action, $reason, $key = null, $extra = null)
     {
-        if (!self::isVerdict($verdict)) {
-            Refusals::refuse('unknown_verdict', self::describe($verdict));
-        }
-        if (!self::isAction($action)) {
-            Refusals::refuse('unknown_action', self::describe($action));
-        }
-        if (!is_string($reason) || $reason === '') {
-            Refusals::refuse('bad_event', 'a decision needs a named reason');
-        }
-        return array(
+        return self::assertDecision(array(
             'verdict' => $verdict,
             'action' => $action,
             'reason' => $reason,
             'key' => $key,
             'extra' => $extra,
-        );
+        ));
     }
 
     public static function receipt($pipe, array $event, array $decided, $outcome = null, $at = 0, $attribution = null)

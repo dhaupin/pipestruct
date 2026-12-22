@@ -20,6 +20,7 @@ test('a subject without a value is the caller\'s to supply, and a key only exist
   assert.equal(subjectKey({ kind: 'token', value: null }), null);
   assert.equal(subjectKey({ kind: 'token', value: 'ghp_1' }), 'token:ghp_1');
   assert.equal(subjectKey({ kind: 'channel', value: 'C123' }), 'channel:C123');
+  assert.throws(() => subjectKey(Object.create({ kind: 'token', value: 'ghp_1' })), (error) => isRefusal(error) && error.code === 'bad_event');
 });
 
 test('GitHub counts per token and Stripe per account; a provider that names neither gets the credential default', () => {

@@ -40,7 +40,7 @@ final class Table
             if ($hasThen === $hasRefuse) {
                 Refusals::refuse('bad_manifest', $ident . ': rule ' . $index . ' must carry exactly one of then or refuse');
             }
-            if ($hasRefuse && !is_string($rule['refuse'])) {
+            if ($hasRefuse && (!is_string($rule['refuse']) || $rule['refuse'] === '')) {
                 Refusals::refuse('bad_manifest', $ident . ': rule ' . $index . ' refuse must be a code');
             }
             if ($hasThen) {
@@ -96,6 +96,20 @@ final class Table
             $value = is_array($answer) && isset($answer[$field]) ? $answer[$field] : null;
             if (!is_string($value) || $value === '') {
                 Refusals::refuse('bad_manifest', $label . '.' . $field . ' must be a non-empty string');
+            }
+        }
+        $key = is_array($answer) && array_key_exists('key', $answer) ? $answer['key'] : null;
+        if ($key !== null && (!is_string($key) || $key === '')) {
+            Refusals::refuse('bad_manifest', $label . '.key must be a non-empty string or null');
+        }
+        $extra = is_array($answer) && array_key_exists('extra', $answer) ? $answer['extra'] : null;
+        if ($extra !== null) {
+            if (!is_array($extra)) {
+                Refusals::refuse('bad_manifest', $label . '.extra must be an object or null');
+            }
+            if (array_key_exists('mergeMode', $extra)
+                && !in_array($extra['mergeMode'], array('coalesce', 'squash'), true)) {
+                Refusals::refuse('bad_manifest', $label . '.extra.mergeMode is coalesce or squash, got ' . json_encode($extra['mergeMode']));
             }
         }
     }

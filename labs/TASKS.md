@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (third hardening pass on the four extension doors: 548 tests, version 0.9.0 in 34 places, doctor PASS, six changelog fragments open)
+Last updated: 2026-12-21 (eighth hardening pass on own-field options, pack entry confinement, decision keys, merge classes, re-export scans and the publish lane: 687 tests, version 1.0.0, doctor PASS, seven changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -420,6 +420,43 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `budgetsFor` guards its options. A null options object was a destructuring `TypeError`, and a `maxSubjects` of `0` or `"4"` reached the subject table as a `bad_event`. Both are `bad_usage` before a table exists, and `test/agent-runtime.test.mjs` pins the three calls.
 - [x] coreforge 1.10.3: the shell pin moved from 1.10.2, the update took `docs/connectors.md` and `docs/shell-cli.md`, and `publish declare` re-rendered the lane from the 1.10.3 declaration. `docs-deploy.yml` and `docs/packages.md` stayed out as before (the repo's lane is `docs.yml`; no `docs.packages`), and `siteChanged` left `test.yml` and `web/src/shared/how.md` as this repo's. `sync:check` and `doctor` are green.
 - [x] 1.0.0 is published: tagged `v1.0.0` at `63fc95d`, the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0.
+
+## 1.0.0 - the fifth hardening pass (2026-12-21)
+- [x] A pack cannot replace the budget it is handed. `runPipe` put the real budget object in the decision context, so `budget.spend = () => true` made every forward free; the context now carries a frozen view over the real counter, a write to `spend`, `limit` or the prototype is `bad_spend`, and the in-memory and ledger budgets are frozen too. `test/harness.test.mjs` and `test/levers.test.mjs` hold the cases.
+- [x] `classify.subject()` selects with the same rule `classify()` used. It took the first route match and ignored `when`, so a route carrying two operations charged one conversation's channel row to another's account row. `test/classifier-when.test.mjs` pins the two-rule case, and `docs/reference/classifiers.md` records the rule.
+- [x] A null options object is a refusal at every documented door, and the rest of the options objects (tenant table, response cache, subject budgets, levers, records, token bucket) follow the same rule. The fourth pass checked the omitted argument and not the null one, so `runWorker(null)`, `createStage(null)`, `createTrace(null)`, `createLedgerBudget(null)`, `provision(null)`, `watchTraveler(null)`, `createRenderings(null)`, `resolveRendering(renderings, name, null)`, `forbiddenIn(null)`, `assertService(null)` and `http.bind(null)` were `TypeError`s. `assertOptions` names the door and refuses `bad_usage`; `test/doors.test.mjs` holds each one.
+- [x] A revocation flag that is not a boolean is corrupt. `loadTravelerDocument` refused only `revoked === true`, so `1` or `"true"` loaded a document its author meant to revoke; `travelerDocument` refuses to write one. `test/traveler.test.mjs` holds four non-boolean values and `docs/reference/registry.md` states the rule.
+- [x] A malformed `reads` list is `bad_manifest` (`reads: 'GET'` reached `.map`, `reads: [null]` became the method `"NULL"`), an unwritable `fanout` body path is `bad_usage` rather than exit 70, and an unwritable traveler save is a refusal. `test/classify-core.test.mjs`, `test/fanout.test.mjs` and `test/traveler.test.mjs` hold the cases.
+- [x] `changelog.d/hardening-budget-subject-doors.md` carries the notes; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the sixth hardening pass (2026-12-21)
+- [x] An observe-only hook cannot stop a pipe. `callHook` rethrew every refusal and the registered `may` list was never passed, so `observe` and `observe + refuse` behaved the same at run time. The registry passes `may` now, an observe-only refusal is `hook_capability`, and `test/hooks.test.mjs` and `test/port.test.mjs` hold both engines.
+- [x] `runPipe` checks every collaborator it is handed. A null rendering, a non-function decider or guard, hooks without `run`, a trace without `plan`/`settle`/`toJSON`, a pace without `take`, a malformed traveler, a bad tier and a non-integer `at` are refusals, not `TypeError`s. `test/doors.test.mjs` holds each one.
+- [x] A table validates the answer it returns. `key`, `extra` and `extra.mergeMode` are checked at load in the engine and both ports, the ports refuse an empty `refuse` code, and `table-answer-key-is-not-a-string`, `table-answer-merge-mode-is-unknown` and `table-empty-refuse-code-is-refused` are conformance cases.
+- [x] PHP asserts the whole decision at the harness door and refuses an empty or non-string event key. `Contract::assertDecision` covers the reason, key and merge mode, and `test/php.test.mjs` holds four raw decisions.
+- [x] A fabric schema checks own fields. `hasOwnProperty` replaces `in`, required names must be non-empty strings, and `test/fabric.test.mjs` proves an inherited `toString` or `__proto__` is not a field.
+- [x] `changelog.d/hardening-capability-table-collaborators.md` carries the notes; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the seventh hardening pass (2026-12-21)
+- [x] `loadPack` refuses a manifest that is null, nameless or carries a bad hook declaration before the import, and `runWorker` refuses a null manifest as `bad_pack` and checks its timeout, buffer, guard and traveler before the child exists. `test/pack-module.test.mjs` holds both.
+- [x] The agent front matter parser builds null-prototype maps, `assertAgent` and `assertGate` read own fields, and an inherited or `__proto__` field is refused rather than accepted. `test/agent-schema.test.mjs` holds the parser and the validator.
+- [x] Record keys are own keys, `actionOf` refuses a trace with no entries list or a non-object entry, and `test/records.test.mjs` pins both.
+- [x] `travelerDocument`, `initTraveler` and `watchTraveler` name their shapes instead of destructuring them. `test/traveler.test.mjs` holds the five calls.
+- [x] The response cache checks its key, entry and loader, and `coalesce`, `squash`, `pace`, `expire`, `deferEvent` and `orderPerKey` check the lists and clocks they are handed. `test/response-cache.test.mjs` and `test/doors.test.mjs` hold the cases.
+- [x] `changelog.d/hardening-manifest-agent-records.md` carries the notes; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the eighth hardening pass (2026-12-21)
+- [x] A pack entry that is a symlink out of its directory is `bad_manifest` at load. The lint resolved the real path and the loader imported the link, so a pack could point at a module beside it and the surface scan read the clean link. `confineEntry` compares real paths for the entry and for every import, and `test/surface.test.mjs` holds the escape.
+- [x] A pack cannot reach the host process through a bracket. The surface scan refused `process.env` and missed `process["env"]`; any mention of `process` is now a finding, and `test/surface.test.mjs` pins the bracket form.
+- [x] A layer scan reads a re-export as an import. `export { readFileSync } from 'node:fs'` and `export * from 'node:child_process'` were invisible to `specifiersIn`, so the layer gate reported a clean tree while the module reached a forbidden host. `test/layers.test.mjs` pins both.
+- [x] Options are the fields the caller wrote. `assertOptions` copies own fields, so an inherited `lifecycle`, hook registration, mash id or fabric declaration is not a grant; `runPipe` reads through the same door, `runPackHooks` reads own fields, and `test/doors.test.mjs`, `test/hooks.test.mjs` and `test/fabric.test.mjs` hold the cases.
+- [x] A decision key is a non-empty string in the engine and both ports, and a merge must fit its event. A `coalesce` on a `serial` event and a `squash` on a `coalescible` one are `bad_decision` where the decision is made, not during the flush after earlier events settled. `test/harness.test.mjs`, `test/contract.test.mjs` and `test/port.test.mjs` hold it.
+- [x] A coalesce falls back to the event id when a write names no key, so the lever and the harness agree on two keyless writes. `test/levers.test.mjs` holds the empty-key refusal and the fallback.
+- [x] A classifier reads only `GET` and `HEAD`, and an operation that is a list, a number or a string is `bad_event` instead of a defaulted `GET`; a GitHub path that names a host, a method that is a request line and an etag that splits the request are refused, the base path survives for an Enterprise `/api/v3` base, and the HTTP frame refuses a host header that is not a name or a registry that cannot list. `test/classify-core.test.mjs`, `test/github-connector.test.mjs` and `test/layers.test.mjs` hold the cases.
+- [x] A rendering answers synchronously. A promise outcome settled after the run, and a non-object outcome crashed on the receipt; both are `bad_event` in the engine and both ports, and `test/harness.test.mjs` holds the promise case.
+- [x] A traveler save validates its path and document, writes through a temporary file and renames; a failed write is a refusal. `test/traveler.test.mjs` holds it.
+- [x] The publish lane refuses a 0.x tag. `release.refuseZero` is true in `site.config.js` and the lane is rendered from it, because this tree is past 0.x and a v0 tag would cut a GitHub release for a version the registry never saw. Note for the next session: coreforge 1.10.3 `publish declare` hardcodes `refuseZero: false`; the lane here was rendered through `applyPublishers(..., true)`, so re-running `publish declare` would regress it until coreforge fixes that argument.
+- [x] `changelog.d/hardening-own-fields-and-gates.md` carries the notes; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

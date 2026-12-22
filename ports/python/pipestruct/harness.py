@@ -6,7 +6,7 @@ pack's decision, then settle. The trace is therefore never behind the effect.
 
 from .contract import ACTION, OP_CLASS, VERDICT, assert_decision, decision, is_action, is_verdict, readonly, receipt
 from .hooks import HOOK, pack_hooks, run_hook, run_pack_hooks
-from .levers import coalesce, create_budget, defer_event, squash
+from .levers import BudgetView, coalesce, create_budget, defer_event, squash
 from .refusals import Refusal, refuse
 from .trace import create_trace
 
@@ -68,6 +68,7 @@ def run_pipe(pack, events, rendering, budget=None, tier="private", at=0, trace=N
 
 def _run(pack, events, rendering, budget, tier, at, trace, traveler, mode, pace, hooks):
     t = trace if trace is not None else create_trace(pipe=pack["id"], tier=tier, mode=mode, budget=budget.limit)
+    pack_budget = BudgetView(budget)
     receipts = []
     pending = {}
     queue = []
@@ -78,9 +79,17 @@ def _run(pack, events, rendering, budget, tier, at, trace, traveler, mode, pace,
         event = normalize(raw)
         run_pack_hooks(pack, HOOK["BEFORE_DECIDE"], {"pipe": pack["id"], "event": readonly(event), "tier": tier})
         run_hook(hooks, HOOK["BEFORE_DECIDE"], {"pipe": pack["id"], "event": readonly(event), "tier": tier})
-        decided = pack["decide"]({"event": event, "state": state, "budget": budget, "at": clock})
+        decided = pack["decide"]({"event": event, "state": state, "budget": pack_budget, "at": clock})
         # The one boundary every decider crosses, in process or in a sandbox.
         assert_decision(decided)
+        # A merge is a promise about the event, not only about the decision:
+        # the flush would refuse it after earlier events had already settled.
+        if decided["action"] == ACTION["MERGE"]:
+            mode = (decided.get("extra") or {}).get("mergeMode", "coalesce")
+            wanted = OP_CLASS["SQUASHABLE"] if mode == "squash" else OP_CLASS["COALESCIBLE"]
+            if event["class"] != wanted:
+                refuse("bad_decision", "%s is %s, and a %s merge needs a %s event"
+                       % (event["id"], event["class"], mode, wanted))
         # A decision and an outcome are frozen for the same reason the event is:
         # a hook that could rewrite either would make the trace a record of what
         # a hook preferred.
@@ -166,6 +175,8 @@ def _settle_forward(pack, event, decided, rendering, budget, t, receipts, at, pa
         return {"deferred": True, "maxAgeMs": bounded["extra"]["maxAgeMs"]}
 
     outcome = rendering["send"](event)
+    if not isinstance(outcome, dict):
+        refuse("bad_event", "a rendering returned no outcome for %s" % event["id"])
     seen = {"pipe": pack["id"], "event": readonly(event), "decided": readonly(decided),
             "outcome": readonly(outcome), "tier": tier}
     run_pack_hooks(pack, HOOK["AFTER_FORWARD"], seen)

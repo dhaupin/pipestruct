@@ -67,6 +67,15 @@ test('the Python port refuses a table decision with no event', () => {
   assert.match(result.stderr, /bad_event/);
 });
 
+test('the port refuses an empty decision key, the same rule the engine enforces', () => {
+  const result = spawnSync('python3', ['-c', [
+    'from pipestruct.contract import decision',
+    "decision('HELD', 'forward', 'r', key='')",
+  ].join('\n')], { cwd: portDir, encoding: 'utf8' });
+  assert.notEqual(result.status, 0, 'the port accepted an empty merge key');
+  assert.match(result.stderr, /bad_decision/);
+});
+
 test('the port and this engine produce the same receipts, field for field', () => {
   const spec = {
     id: 'parity-demo',
@@ -135,6 +144,39 @@ print(json.dumps(out))
   assert.deepEqual(codes, ['bad_spend', 'bad_spend', 'bad_spend', 'bad_spend', 'bad_spend', 'bad_spend']);
 });
 
+test('the Python port gives a pack a budget it can spend and cannot replace', () => {
+  const script = `
+from pipestruct.harness import run_pipe
+from pipestruct.levers import BudgetView, create_budget
+from pipestruct.renderings import create_renderings, resolve_rendering
+from pipestruct.refusals import Refusal
+
+def decide(context):
+    context["budget"].spend = lambda n=1: True
+    return {"verdict": "HELD", "action": "forward", "reason": "free"}
+
+try:
+    run_pipe(
+        {"id": "budget-view", "decide": decide},
+        [{"id": "e", "class": "serial", "seq": 0, "payload": {}}],
+        resolve_rendering(create_renderings(), "virtual"),
+        create_budget(1),
+    )
+    print("accepted")
+except Refusal as error:
+    print(error.code)
+try:
+    BudgetView(create_budget(1))._budget
+    print("exposed")
+except Refusal as error:
+    print(error.code)
+`;
+  const result = spawnSync('python3', ['-c', script], { cwd: portDir, encoding: 'utf8' });
+  assert.equal(result.error, undefined, 'python3 is not on PATH');
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.stdout.trim().split('\n'), ['bad_spend', 'bad_spend']);
+});
+
 // The decision door is the same in both implementations, or a raw decision is
 // refused in one and recorded in the other.
 test('the port refuses a raw decision the contract does not allow, with the same codes', () => {
@@ -145,6 +187,8 @@ from pipestruct.refusals import Refusal
 
 out = []
 for decided in [
+    None,
+    [],
     {"verdict": "MAYBE", "action": "forward", "reason": "x"},
     {"verdict": "HELD", "action": "teleport", "reason": "x"},
     {"verdict": "HELD", "action": "forward"},
@@ -160,7 +204,7 @@ print(json.dumps(out))
   const result = spawnSync('python3', ['-c', script], { cwd: portDir, encoding: 'utf8' });
   assert.equal(result.error, undefined, 'python3 is not on PATH');
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout), ['unknown_verdict', 'unknown_action', 'bad_decision', 'bad_decision']);
+  assert.deepEqual(JSON.parse(result.stdout), ['bad_decision', 'bad_decision', 'unknown_verdict', 'unknown_action', 'bad_decision', 'bad_decision']);
 });
 
 // The hook surface is part of the contract, so the port has it too: the same
@@ -316,6 +360,14 @@ def stop():
     hooks["register"](HOOK["AFTER_DECIDE"], halt, "halt", may=(CAPABILITY["REFUSE"],))
     run(hooks)
 attempt("refusal", stop)
+
+def observe():
+    hooks = create_hooks()
+    def quiet(context):
+        raise Refusal("secret_in_payload", "I only asked to watch")
+    hooks["register"](HOOK["AFTER_DECIDE"], quiet, "quiet")
+    run(hooks)
+attempt("observe", observe)
 print(json.dumps(out))
 `;
   const result = spawnSync('python3', ['-c', script], { cwd: portDir, encoding: 'utf8' });
@@ -329,6 +381,7 @@ print(json.dumps(out))
     ['hook_failed', 'frozen'],
     ['hook_failed', 'failed'],
     ['secret_in_payload', 'refusal'],
+    ['hook_capability', 'observe'],
   ]);
 });
 

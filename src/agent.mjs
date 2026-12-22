@@ -3,7 +3,7 @@ import { basename } from 'node:path';
 
 import { SUBJECTS, createSubjectBudgets } from './budget.mjs';
 import { STAGE_NAMES } from './stages.mjs';
-import { readJsonFile, refuse } from './refusals.mjs';
+import { assertOptions, readJsonFile, refuse } from './refusals.mjs';
 
 // An agent definition is the smallest artifact that says what an agent is
 // allowed to do: a name, a purpose, the tools it may hold, and - in this
@@ -85,7 +85,10 @@ function parseYamlSubset(text) {
   };
 
   const parseBlock = (indent) => {
-    const object = {};
+    // A null prototype keeps a front matter key named `__proto__` from
+    // becoming the object's prototype, which would hide it from the closed
+    // schema instead of being refused by it.
+    const object = Object.create(null);
     while (index < lines.length) {
       skipBlank();
       const raw = lines[index];
@@ -98,7 +101,7 @@ function parseYamlSubset(text) {
       const match = line.match(/^([A-Za-z0-9_.-]+):\s*(.*)$/);
       if (!match) refuse('bad_manifest', `front matter line "${line}" is not key: value`);
       const [, key, rest] = match;
-      if (key in object) refuse('bad_manifest', `front matter repeats ${key}`);
+      if (Object.prototype.hasOwnProperty.call(object, key)) refuse('bad_manifest', `front matter repeats ${key}`);
       index += 1;
       if (rest === '') {
         const next = lines[index];
@@ -147,13 +150,18 @@ const isString = (value) => typeof value === 'string' && value.trim().length > 0
  * @param {object} data parsed front matter
  * @param {{body?: string}} [options]
  */
-export function assertAgent(data, { body = '' } = {}) {
+export function assertAgent(data, options = {}) {
+  const { body = '' } = assertOptions(options, 'assertAgent');
   if (!data || typeof data !== 'object') refuse('bad_manifest', 'an agent definition needs front matter');
-  for (const key of Object.keys(data)) {
+  // The schema is closed over the fields the caller wrote, not over whatever
+  // its prototype happens to answer. A copy of the own fields makes an
+  // inherited `name` or `gate` a missing field rather than a free pass.
+  const own = { ...data };
+  for (const key of Object.keys(own)) {
     if (!AGENT_FIELDS.includes(key)) refuse('bad_manifest', `agent field "${key}" is not in the schema (${AGENT_FIELDS.join(', ')})`);
   }
 
-  const { name, description, tools } = data;
+  const { name, description, tools } = own;
   if (!isString(name) || !NAME.test(name)) {
     refuse('bad_manifest', `agent name must match ${NAME} (a slug, e.g. agent-alpha), got ${JSON.stringify(name)}`);
   }
@@ -170,15 +178,15 @@ export function assertAgent(data, { body = '' } = {}) {
     seen.add(tool);
   }
 
-  const model = data.model ?? 'inherit';
-  if (!isString(model)) refuse('bad_manifest', `${name} has model ${JSON.stringify(data.model)}`);
-  const permissionMode = data.permission_mode ?? 'confirm_risky';
+  const model = own.model ?? 'inherit';
+  if (!isString(model)) refuse('bad_manifest', `${name} has model ${JSON.stringify(own.model)}`);
+  const permissionMode = own.permission_mode ?? 'confirm_risky';
   if (!PERMISSION_MODES.includes(permissionMode)) {
     refuse('bad_manifest', `${name} has permission_mode "${permissionMode}", not one of ${PERMISSION_MODES.join(', ')}`);
   }
-  if (data.color !== undefined && !isString(data.color)) refuse('bad_manifest', `${name} has color ${JSON.stringify(data.color)}`);
+  if (own.color !== undefined && !isString(own.color)) refuse('bad_manifest', `${name} has color ${JSON.stringify(own.color)}`);
 
-  const gate = assertGate(data.gate, name);
+  const gate = assertGate(own.gate, name);
 
   return Object.freeze({
     name,
@@ -186,7 +194,7 @@ export function assertAgent(data, { body = '' } = {}) {
     tools: Object.freeze([...tools]),
     model,
     permissionMode,
-    color: data.color ?? null,
+    color: own.color ?? null,
     gate,
     body,
   });
@@ -195,11 +203,12 @@ export function assertAgent(data, { body = '' } = {}) {
 function assertGate(gate, name) {
   if (gate === undefined || gate === null) return null;
   if (typeof gate !== 'object' || Array.isArray(gate)) refuse('bad_manifest', `${name} has a gate that is not a map`);
-  for (const key of Object.keys(gate)) {
+  const own = { ...gate };
+  for (const key of Object.keys(own)) {
     if (!GATE_FIELDS.includes(key)) refuse('bad_manifest', `${name} gate field "${key}" is not in the schema (${GATE_FIELDS.join(', ')})`);
   }
 
-  const { provider, subject, stages, budget } = gate;
+  const { provider, subject, stages, budget } = own;
   if (!isString(provider)) refuse('bad_manifest', `${name} gate names no provider (e.g. github-rest, stripe-rest, openai-agents)`);
   if (!SUBJECTS.includes(subject)) {
     refuse('bad_manifest', `${name} gate counts per "${String(subject)}", not one of ${SUBJECTS.join(', ')}`);
@@ -215,14 +224,15 @@ function assertGate(gate, name) {
   let limits = null;
   if (budget !== undefined && budget !== null) {
     if (typeof budget !== 'object' || Array.isArray(budget)) refuse('bad_manifest', `${name} gate budget is not a map`);
-    for (const key of Object.keys(budget)) {
+    const ownBudget = { ...budget };
+    for (const key of Object.keys(ownBudget)) {
       if (!BUDGET_FIELDS.includes(key)) refuse('bad_manifest', `${name} budget field "${key}" is not in the schema (${BUDGET_FIELDS.join(', ')})`);
     }
-    if (!Number.isInteger(budget.limit) || budget.limit < 1) refuse('bad_manifest', `${name} budget limit must be a positive integer`);
-    if (!isString(budget.window) || !DURATION.test(budget.window) || Number(budget.window.slice(0, -1)) <= 0) {
-      refuse('bad_manifest', `${name} budget window must be a positive duration like 30m or 1h, got ${JSON.stringify(budget.window)}`);
+    if (!Number.isInteger(ownBudget.limit) || ownBudget.limit < 1) refuse('bad_manifest', `${name} budget limit must be a positive integer`);
+    if (!isString(ownBudget.window) || !DURATION.test(ownBudget.window) || Number(ownBudget.window.slice(0, -1)) <= 0) {
+      refuse('bad_manifest', `${name} budget window must be a positive duration like 30m or 1h, got ${JSON.stringify(ownBudget.window)}`);
     }
-    limits = Object.freeze({ limit: budget.limit, window: budget.window });
+    limits = Object.freeze({ limit: ownBudget.limit, window: ownBudget.window });
   }
 
   return Object.freeze({

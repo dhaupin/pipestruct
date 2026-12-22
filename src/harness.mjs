@@ -1,10 +1,11 @@
 import { ACTION, OP_CLASS, VERDICT, assertDecision, decision, deepFreeze, receipt } from './contract.mjs';
 import { coalesce, createBudget, deferEvent, squash } from './levers.mjs';
-import { refuse } from './refusals.mjs';
-import { createTrace } from './trace.mjs';
+import { assertOptions, refuse } from './refusals.mjs';
+import { assertTraceMode, createTrace } from './trace.mjs';
 import { HOOK, packHooks, runHook, runPackHooks } from './hooks.mjs';
 import { PERMISSION } from './fabric.mjs';
 import { LIFECYCLE, PHASE } from './stages.mjs';
+import { assertTier } from './tiers.mjs';
 import { assertStageAllowed } from './agent.mjs';
 
 // One pipe over a list of events. The harness owns the order of operations:
@@ -23,24 +24,57 @@ function attributeFor({ traveler, pack, budget }) {
   };
 }
 
-export function runPipe({
-  pack,
-  events,
-  rendering,
-  budget = createBudget(100),
-  tier = 'private',
-  at = 0,
-  trace = null,
-  hooks = null,
-  fabric = null,
-  traveler = null,
-  decider = null,
-  mode = 'live',
-  pace = null,
-  guard = null,
-  stage = null,
-  agent = null,
-} = {}) {
+// A pack may read the budget and spend from it, and may not replace it. The
+// context is extension code: `budget.spend = () => true` used to turn a budget
+// of one into as many forwards as the pack liked, because the harness called the
+// method the pack had just written. The view closes over the real counter, and
+// its traps refuse a write by name instead of letting a silent mutation pass.
+function packBudget(budget) {
+  const view = Object.freeze({
+    get limit() {
+      return budget.limit;
+    },
+    get spent() {
+      return budget.spent;
+    },
+    get remaining() {
+      return budget.remaining;
+    },
+    get exhausted() {
+      return budget.exhausted;
+    },
+    spend(n = 1) {
+      return budget.spend(n);
+    },
+  });
+  const refuseWrite = () => refuse('bad_spend', 'a pack may spend a budget but not replace it');
+  return new Proxy(view, {
+    set: refuseWrite,
+    defineProperty: refuseWrite,
+    deleteProperty: refuseWrite,
+    setPrototypeOf: refuseWrite,
+  });
+}
+
+export function runPipe(options = {}) {
+  let {
+    pack,
+    events,
+    rendering,
+    budget = createBudget(100),
+    tier = 'private',
+    at = 0,
+    trace = null,
+    hooks = null,
+    fabric = null,
+    traveler = null,
+    decider = null,
+    mode = 'live',
+    pace = null,
+    guard = null,
+    stage = null,
+    agent = null,
+  } = assertOptions(options, 'runPipe');
   // A run's inputs are a declaration, and a declaration read before it is
   // checked is a stack waiting for a missing argument. `pack.decide` is not
   // required when a `decider` is supplied, because that is the one step a
@@ -51,6 +85,32 @@ export function runPipe({
     refuse('bad_usage', 'runPipe needs a pack with decide(), or a decider');
   }
   if (!Array.isArray(events)) refuse('bad_event', 'runPipe needs a list of events');
+  if (!budget || typeof budget.spend !== 'function' || !Number.isInteger(budget.limit)) {
+    refuse('bad_usage', 'runPipe needs a budget with a limit and spend()');
+  }
+  assertTier(tier);
+  assertTraceMode(mode);
+  if (!Number.isInteger(at)) refuse('bad_usage', 'runPipe needs a whole-number start clock');
+  if (!rendering || typeof rendering !== 'object' || typeof rendering.send !== 'function' || typeof rendering.dials !== 'boolean') {
+    refuse('bad_usage', 'runPipe needs a rendering with send() and dials');
+  }
+  if (decider !== null && typeof decider !== 'function') refuse('bad_usage', 'a decider is a function');
+  if (hooks !== null && (typeof hooks !== 'object' || typeof hooks.run !== 'function')) {
+    refuse('bad_usage', 'runPipe needs hooks with run()');
+  }
+  if (trace !== null && (typeof trace !== 'object' || typeof trace.plan !== 'function' || typeof trace.settle !== 'function' || typeof trace.toJSON !== 'function')) {
+    refuse('bad_usage', 'a trace is an object with plan(), settle() and toJSON()');
+  }
+  if (pace !== null && (typeof pace !== 'object' || typeof pace.take !== 'function')) {
+    refuse('bad_usage', 'a pace needs take()');
+  }
+  if (guard !== null && typeof guard !== 'function') refuse('bad_usage', 'a guard is a function');
+  if (fabric !== null && (typeof fabric !== 'object' || Array.isArray(fabric))) {
+    refuse('bad_usage', 'a fabric is an object');
+  }
+  if (agent !== null && (typeof agent !== 'object' || Array.isArray(agent))) {
+    refuse('bad_manifest', 'an agent is a definition object');
+  }
   // A pipe is a request, so it runs inside a request stage or it does not run.
   // `request/after` is refused by name: an after stage only observes, and a
   // pipe that decided would be a post-phase rewriting history.
@@ -67,6 +127,14 @@ export function runPipe({
     // The stage's narrowed traveler is the one that acts, so the pipe inherits
     // the stage's authority rather than the caller's.
     traveler = traveler ?? stage.traveler;
+  }
+  if (traveler !== null) {
+    if (typeof traveler !== 'object' || typeof traveler.id !== 'string' || traveler.id.length === 0) {
+      refuse('unknown_traveler', 'a traveler handle names its id');
+    }
+    if (fabric && typeof traveler.assert !== 'function') {
+      refuse('unknown_traveler', 'a traveler under a fabric has assert()');
+    }
   }
   // An agent definition that lists its stages is a promise about where the agent
   // acts, and the runtime holds it to that promise.
@@ -94,6 +162,7 @@ export function runPipe({
   // method; out of process it is a pull from a sandboxed worker that never
   // sees the state, the budget or the trace. Settling stays in the core.
   const decide = decider ?? ((context) => pack.decide(context));
+  const spentBudget = packBudget(budget);
   const t = trace ?? createTrace({ pipe: pack.id, tier, mode, budget: budget.limit });
   const receipts = [];
   const pending = new Map();
@@ -109,11 +178,21 @@ export function runPipe({
     const event = normalize(raw);
     runPackHooks(pack, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
     runHook(hooks, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
-    const decided = decide({ event, state, budget, at: clock });
+    const decided = decide({ event, state, budget: spentBudget, at: clock });
     // A decider may hand back a raw object instead of going through decision(),
     // so the whole shape is checked here too. This is the one boundary every
     // decider crosses: in process, in a mash, or in a sandbox.
     assertDecision(decided);
+    // A merge is a promise about the event, not only about the decision. The
+    // flush would refuse a serial event two phases later, after earlier events
+    // had already settled; the decision is refused where it is made instead.
+    if (decided.action === ACTION.MERGE) {
+      const mode = decided.extra?.mergeMode ?? 'coalesce';
+      const wanted = mode === 'squash' ? OP_CLASS.SQUASHABLE : OP_CLASS.COALESCIBLE;
+      if (event.class !== wanted) {
+        refuse('bad_decision', `${event.id} is ${event.class}, and a ${mode} merge needs a ${wanted} event`);
+      }
+    }
     runPackHooks(pack, HOOK.AFTER_DECIDE, { pipe: pack.id, event, decided, tier });
     runHook(hooks, HOOK.AFTER_DECIDE, { pipe: pack.id, event, decided, tier });
 
@@ -239,7 +318,17 @@ function settleForward({ pack, event, decided, rendering, budget, t, receipts, p
   // and the receipt names. Frozen before a hook sees it, for the same reason
   // the event is: an observer that can rewrite it can report a call that did
   // not happen, or a status the wire never returned.
-  const outcome = deepFreeze(rendering.send(event));
+  const sent = rendering.send(event);
+  if (!sent || typeof sent !== 'object' || Array.isArray(sent)) {
+    refuse('bad_event', `${rendering.name ?? 'the rendering'} returned no outcome for ${event.id}`);
+  }
+  // A rendering is synchronous for the same reason a hook is: the frame has no
+  // place to await one, and a promise would settle after the run that called it.
+  if (typeof sent.then === 'function') {
+    Promise.resolve(sent).catch(() => {});
+    refuse('bad_event', `${rendering.name ?? 'the rendering'} returned a promise, and a rendering is synchronous`);
+  }
+  const outcome = deepFreeze(sent);
   runPackHooks(pack, HOOK.AFTER_FORWARD, { pipe, event, decided, outcome, tier });
   runHook(hooks, HOOK.AFTER_FORWARD, { pipe, event, decided, outcome, tier });
   t.settle(event.id, outcome);

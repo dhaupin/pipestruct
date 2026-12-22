@@ -1,0 +1,42 @@
+{
+  "id": "table-merge-does-not-fit-its-event",
+  "spec": "SPEC v1 section 3, a merge names the class it can fold, so a coalesce on a serial event is bad_decision where the decision is made",
+  "given": {
+    "tier": "private",
+    "budget": 10,
+    "pack": {
+      "id": "table-serial-merge",
+      "rules": [
+        {
+          "when": {
+            "class": "serial"
+          },
+          "then": {
+            "verdict": "HELD",
+            "action": "merge",
+            "reason": "a serial write cannot merge"
+          }
+        }
+      ],
+      "fallback": {
+        "verdict": "HELD",
+        "action": "forward",
+        "reason": "fallback"
+      }
+    }
+  },
+  "events": [
+    {
+      "id": "e1",
+      "key": "a",
+      "class": "serial",
+      "seq": 0,
+      "payload": {
+        "v": 1
+      }
+    }
+  ],
+  "expect": {
+    "refuses": "bad_decision"
+  }
+}

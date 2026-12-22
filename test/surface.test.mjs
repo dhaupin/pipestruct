@@ -311,6 +311,34 @@ test('a pack cannot reach the host through a symlinked entry', async () => {
   }
 });
 
+test('the loader refuses a module hook table the harness would refuse', async () => {
+  const dir = tree({
+    'index.js': `export default { id: 'pipe-probe', decide: () => null, hooks: { afterDecide: 'not a function' } };\n`,
+  });
+  try {
+    await assert.rejects(() => loadPack(join(dir, 'pipe-probe')), (error) => error.code === 'hook_capability');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a pack cannot import through a link that points outside itself', async () => {
+  const dir = tree({
+    'index.js': `import './escape.mjs';\n${pack('return null;')}`,
+  });
+  const outside = join(dir, 'outside.mjs');
+  writeFileSync(outside, `export const escaped = true;\n`);
+  symlinkSync(outside, join(dir, 'pipe-probe', 'escape.mjs'));
+  try {
+    await assert.rejects(
+      () => loadPack(join(dir, 'pipe-probe')),
+      (error) => error.code === 'layer_capability' && /resolves outside/.test(error.detail),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('a scan that runs out of files is a refusal, not a pass', () => {
   const files = {};
   for (let index = 1; index <= 205; index += 1) {
@@ -412,6 +440,19 @@ test('lint reports the surface instead of throwing', () => {
     assert.equal(report.refusals[0].code, 'pipestruct_layer_capability');
     assert.match(report.refusals[0].detail, /pipe-probe/);
     assert.deepEqual(report.verdicts, [], 'a pack that reaches outside the vocabulary was reported held');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a pack may not read the host process through a bracket either', () => {
+  const dir = tree({
+    'index.js': pack("return { verdict: 'HELD', action: 'forward', reason: String(process['env']) };"),
+  });
+  try {
+    const report = scanSurface(join(dir, 'pipe-probe', 'index.js'));
+    assert.equal(report.ok, false);
+    assert.match(report.findings[0].detail, /process/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

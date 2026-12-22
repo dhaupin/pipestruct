@@ -1,4 +1,4 @@
-import { refuse } from './refusals.mjs';
+import { assertOptions, refuse } from './refusals.mjs';
 
 export const VERDICT = Object.freeze({
   HELD: 'HELD',
@@ -52,13 +52,16 @@ export const MERGE_MODES = Object.freeze(['coalesce', 'squash']);
 // effects that are not the same, so a typo in either is a silent change of
 // meaning rather than a shape a reader can see.
 export function assertDecision(decided) {
-  if (!isVerdict(decided?.verdict)) refuse('unknown_verdict', String(decided?.verdict));
-  if (!isAction(decided?.action)) refuse('unknown_action', String(decided?.action));
+  if (!decided || typeof decided !== 'object' || Array.isArray(decided)) {
+    refuse('bad_decision', 'a decision is an object');
+  }
+  if (!isVerdict(decided.verdict)) refuse('unknown_verdict', String(decided.verdict));
+  if (!isAction(decided.action)) refuse('unknown_action', String(decided.action));
   if (typeof decided.reason !== 'string' || decided.reason.length === 0) {
     refuse('bad_decision', 'a decision needs a named reason, and a reason is a string');
   }
-  if (decided.key != null && typeof decided.key !== 'string') {
-    refuse('bad_decision', `a decision key is a string or nothing, got ${typeof decided.key}`);
+  if (decided.key != null && (typeof decided.key !== 'string' || decided.key.length === 0)) {
+    refuse('bad_decision', `a decision key is a non-empty string or nothing, got ${typeof decided.key === 'string' ? JSON.stringify(decided.key) : typeof decided.key}`);
   }
   const mode = decided.extra?.mergeMode;
   if (mode !== undefined && !MERGE_MODES.includes(mode)) {
@@ -72,11 +75,13 @@ export function assertDecision(decided) {
   return deepFreeze(decided);
 }
 
-export function decision({ verdict, action, reason, key = null, extra = null } = {}) {
+export function decision(options = {}) {
+  const { verdict, action, reason, key = null, extra = null } = assertOptions(options, 'decision');
   return Object.freeze(assertDecision({ verdict, action, reason, key, extra }));
 }
 
-export function receipt({ pipe, event, decided, outcome = null, at = 0, attribution = null } = {}) {
+export function receipt(options = {}) {
+  const { pipe, event, decided, outcome = null, at = 0, attribution = null } = assertOptions(options, 'receipt');
   // The receipt reads the event and the decision it names. A missing one is a
   // receipt with a hole in it, and `event.id` on nothing is a TypeError out of
   // the constructor that exists to write the record.

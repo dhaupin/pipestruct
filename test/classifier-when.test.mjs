@@ -42,6 +42,32 @@ test('a when predicate decides whether a rule applies, and false falls through',
   assert.match(unnamed.why, /unnamed/);
 });
 
+test('the subject comes from the rule that classified, when included', () => {
+  const classifier = createClassifier({
+    id: 'subjectful',
+    rules: [
+      {
+        methods: ['POST'],
+        pattern: /^\/chat$/,
+        class: OP_CLASS.SERIAL,
+        when: (_match, query) => query.turn === '1',
+        subject: { kind: 'channel', why: 'one conversation counts per channel' },
+        why: 'a named turn',
+      },
+      {
+        methods: ['POST'],
+        pattern: /^\/chat$/,
+        class: OP_CLASS.SERIAL,
+        subject: { kind: 'account', why: 'an unnamed completion counts per account' },
+        why: 'a fresh completion',
+      },
+    ],
+  });
+  assert.equal(classifier.classify({ method: 'POST', path: '/chat' }).why, 'a fresh completion');
+  assert.equal(classifier.subject({ method: 'POST', path: '/chat' }).kind, 'account');
+  assert.equal(classifier.subject({ method: 'POST', path: '/chat?turn=1' }).kind, 'channel');
+});
+
 test('the predicate sees the match, the query and the operation', () => {
   let seen;
   const classifier = createClassifier({

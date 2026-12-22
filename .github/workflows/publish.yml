@@ -105,7 +105,10 @@ jobs:
         run: |
           set -e
           V="$(node -p "require('./package.json').version")"
-          # 0.x is allowed: release.refuseZero is false (the default).
+          # A tree that ships 1.0.0+ only says so; the shell no longer assumes it.
+          case "$V" in
+            0.*) echo "publish gate: refusing $V - this tree declares release.refuseZero"; exit 1 ;;
+          esac
           # A stamped site is `private: true` on purpose (a website is not a
           # library), and npm refuses to publish one - but only after the tag is
           # already cut, with the other registries waiting behind this job. The

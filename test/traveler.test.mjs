@@ -104,10 +104,28 @@ test('a revoked document refuses at load, before anything decides', () => {
   assert.equal(JSON.parse(result.stderr).code, 'pipestruct_revoked');
 });
 
+test('a revocation flag that is not a boolean is corrupt, not ignored', () => {
+  for (const revoked of [1, 'true', {}, []]) {
+    assert.throws(
+      () => loadTravelerDocument(scratch(document({ revoked })).path),
+      code('traveler_corrupt'),
+      `revoked ${JSON.stringify(revoked)} should not load as a live traveler`,
+    );
+  }
+});
+
+test('a traveler document path that cannot be written is a refusal', () => {
+  const { traveler } = initTraveler(document());
+  const path = join(tmpdir(), `pipestruct-no-such-dir-${process.pid}`, 'traveler.json');
+  assert.throws(() => saveTraveler(path, travelerDocument(traveler, { registry })), code('bad_usage'));
+});
+
 test('a document that cannot be read refuses instead of running unmanaged', () => {
   assert.throws(() => loadTravelerDocument(scratch('{ nope').path), code('traveler_corrupt'));
   assert.throws(() => loadTravelerDocument(scratch({ traveler: 'traveler: 2' }).path), code('traveler_corrupt'));
   assert.throws(() => loadTravelerDocument(join(tmpdir(), 'not-a-traveler-anywhere.json')), code('traveler_missing'));
+  assert.throws(() => loadTravelerDocument(null), code('bad_usage'));
+  assert.throws(() => saveTraveler(join(tmpdir(), 'traveler.json'), { toJSON: () => undefined }), code('schema_violation'));
 });
 
 test('a document cannot grant more than its layer holds', () => {
@@ -266,4 +284,19 @@ test('a traveler document with a group that is not a list is refused, not a cras
 
 test('a traveler document whose group list is not a list is refused, not a crash', () => {
   assert.throws(() => initTraveler(document({ groups: null })), code('schema_violation'));
+});
+
+
+test('a document or a guard that is not shaped is refused by name, not destructured', () => {
+  const { path } = scratch(document());
+  const { traveler } = loadTraveler(path);
+
+  assert.throws(() => travelerDocument({ id: 'tenant-a' }), code('schema_violation'));
+  assert.throws(() => travelerDocument(traveler, { registry: [] }), code('schema_violation'));
+  assert.throws(() => initTraveler(null), code('schema_violation'));
+  assert.throws(() => initTraveler(document({ registry: [] })), code('schema_violation'));
+  assert.throws(() => watchTraveler({ traveler: { id: 'x' }, path }), code('unknown_traveler'));
+  assert.throws(() => watchTraveler({ traveler, path: '' }), code('bad_usage'));
+  assert.throws(() => watchTraveler({ traveler, path, intervalMs: 'soon' }), code('bad_usage'));
+  assert.throws(() => watchTraveler({ traveler, path, clock: 5 }), code('bad_usage'));
 });

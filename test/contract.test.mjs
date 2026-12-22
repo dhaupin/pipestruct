@@ -91,10 +91,14 @@ test('a registered refusal keeps its code', () => {
 // string, while the run reported success.
 test('a raw decision crosses the same door as decision()', () => {
   for (const decided of [
+    null,
+    [],
+    'decision',
     { verdict: VERDICT.HELD, action: ACTION.FORWARD },
     { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: '' },
     { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: { $ne: null } },
     { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'x', key: 7 },
+    { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'x', key: '' },
     { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'x', extra: { mergeMode: 'squashh' } },
     { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'x', extra: { mergeMode: 'COALESCE' } },
   ]) {

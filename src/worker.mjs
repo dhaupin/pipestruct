@@ -7,10 +7,25 @@ import { assertDecision } from './contract.mjs';
 import { PERMISSION } from './fabric.mjs';
 import { runPipe } from './harness.mjs';
 import { LAYER } from './layers.mjs';
-import { payloadJson, readJsonFile, refuse } from './refusals.mjs';
+import { payloadJson, readJsonFile, assertOptions, refuse } from './refusals.mjs';
 import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
 
 const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
+
+function assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler }) {
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 0) refuse('bad_usage', 'a worker timeout is a non-negative whole number of milliseconds');
+  if (!Number.isInteger(maxBuffer) || maxBuffer < 1) refuse('bad_usage', 'a worker buffer is a positive whole number of bytes');
+  if (guard !== null && typeof guard !== 'function') refuse('bad_usage', 'a worker guard is a function');
+  if (fabric !== null && (typeof fabric !== 'object' || Array.isArray(fabric))) refuse('bad_usage', 'a worker fabric is an object');
+  if (traveler !== null) {
+    if (typeof traveler !== 'object' || typeof traveler.id !== 'string' || traveler.id.length === 0) {
+      refuse('unknown_traveler', 'a worker traveler handle names its id');
+    }
+    if (fabric && typeof traveler.assert !== 'function') {
+      refuse('unknown_traveler', 'a worker traveler under a fabric has assert()');
+    }
+  }
+}
 
 // Run a pack out of process. The registry gate happens before the process
 // exists, so a pack the registry does not allow never starts, and the child is
@@ -21,25 +36,30 @@ const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
 // Node process under the same user, so it can read what that user can read.
 // What it cannot do is reach the frame's state, budget, trace or rendering,
 // because none of them are in its process and none of them are in the protocol.
-export function runWorker({
-  packDir,
-  events,
-  rendering,
-  budget,
-  tier = 'private',
-  at = 0,
-  fabric = null,
-  traveler = null,
-  timeoutMs = 5000,
-  maxBuffer = 8 * 1024 * 1024,
-  guard = null,
-  mode = 'live',
-} = {}) {
+export function runWorker(options = {}) {
+  const {
+    packDir,
+    events,
+    rendering,
+    budget,
+    tier = 'private',
+    at = 0,
+    fabric = null,
+    traveler = null,
+    timeoutMs = 5000,
+    maxBuffer = 8 * 1024 * 1024,
+    guard = null,
+    mode = 'live',
+  } = assertOptions(options, 'runWorker');
   if (typeof packDir !== 'string' || packDir.length === 0) refuse('bad_manifest', 'runWorker needs a pack directory');
   if (!Array.isArray(events)) refuse('bad_event', 'runWorker needs a list of events');
+  assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler });
   const manifestPath = join(packDir, 'pack.json');
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
   const manifest = readJsonFile(manifestPath, 'bad_manifest').value;
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    refuse('bad_pack', `${manifestPath}: pack.json is not an object`);
+  }
   const name = manifest.name;
   // A nameless manifest used to surface as `undefined announced itself as p`,
   // which sends the reader to the child instead of to the file that is wrong.
@@ -187,27 +207,32 @@ function settle({ name, decisions, events, rendering, budget, tier, at, fabric, 
 // name and nothing about its rules, which is the same deal the JavaScript child
 // gets: one event in, one decision out, and every consequential step settled
 // here. `spec/worker.md` is the wire.
-export function runForeignWorker({
-  id,
-  command,
-  label = null,
-  events,
-  rendering,
-  budget,
-  tier = 'private',
-  at = 0,
-  fabric = null,
-  traveler = null,
-  timeoutMs = 5000,
-  maxBuffer = 8 * 1024 * 1024,
-  guard = null,
-  mode = 'live',
-} = {}) {
+export function runForeignWorker(options = {}) {
+  const {
+    id,
+    command,
+    label = null,
+    events,
+    rendering,
+    budget,
+    tier = 'private',
+    at = 0,
+    fabric = null,
+    traveler = null,
+    timeoutMs = 5000,
+    maxBuffer = 8 * 1024 * 1024,
+    guard = null,
+    mode = 'live',
+  } = assertOptions(options, 'runForeignWorker');
   if (typeof id !== 'string' || id.length === 0) refuse('bad_usage', 'a foreign worker needs an id');
-  if (!Array.isArray(command) || command.length === 0 || command.some((part) => typeof part !== 'string' || !part)) {
-    refuse('bad_usage', 'a foreign worker needs a command as a non-empty list of strings');
+  if (!Array.isArray(command) || command.length === 0 || command.some((part) => typeof part !== 'string' || !part || part.includes('\0'))) {
+    refuse('bad_usage', 'a foreign worker needs a command as a non-empty list of strings without a NUL');
+  }
+  if (label !== null && (typeof label !== 'string' || !label || label.includes('\0'))) {
+    refuse('bad_usage', 'a foreign worker label is a non-empty string without a NUL');
   }
   if (!Array.isArray(events)) refuse('bad_event', 'a foreign worker needs a list of events');
+  assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler });
   if (fabric) {
     if (!traveler) refuse('unknown_traveler', `pipe ${id} needs a traveler`);
     traveler.assert(PERMISSION.DECIDE, `pipe:${id}`);
@@ -271,8 +296,8 @@ export function readWorkerSpec(dir) {
     refuse('bad_manifest', `${path}: worker.json is an object`);
   }
   const { command } = spec;
-  if (!Array.isArray(command) || command.length === 0 || command.some((part) => typeof part !== 'string' || !part)) {
-    refuse('bad_manifest', `${path}: command must be a non-empty array of strings`);
+  if (!Array.isArray(command) || command.length === 0 || command.some((part) => typeof part !== 'string' || !part || part.includes('\0'))) {
+    refuse('bad_manifest', `${path}: command must be a non-empty array of strings without a NUL`);
   }
   if (spec.label !== undefined && (typeof spec.label !== 'string' || !spec.label || spec.label.includes('\0'))) {
     refuse('bad_manifest', `${path}: label must be a non-empty string without a NUL`);

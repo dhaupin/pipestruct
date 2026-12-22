@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { PipeRefusal, refuse } from './refusals.mjs';
+import { PipeRefusal, assertOptions, refuse } from './refusals.mjs';
 
 // A budget that survives a restart. The in-memory lever is the default and the
 // right choice for a single run; this is what an operator arms when a quota has
@@ -64,10 +64,13 @@ function acquire(lock, { waitMs, staleMs }) {
   }
 }
 
-export function createFileLedger(path, { waitMs = LOCK_WAIT_MS, staleMs = LOCK_STALE_MS } = {}) {
+export function createFileLedger(path, options = {}) {
+  const { waitMs = LOCK_WAIT_MS, staleMs = LOCK_STALE_MS } = assertOptions(options, 'createFileLedger');
   if (typeof path !== 'string' || path.length === 0) {
     refuse('bad_usage', 'a ledger names its file path');
   }
+  if (!Number.isInteger(waitMs) || waitMs < 0) refuse('bad_usage', 'a ledger lock wait is a non-negative whole number of milliseconds');
+  if (!Number.isInteger(staleMs) || staleMs < 1) refuse('bad_usage', 'a ledger lock lifetime is a positive whole number of milliseconds');
   // A missing directory is a first run, not a corrupt ledger. The lock and the
   // document both live beside this path, so create the parent once here rather
   // than letting the first acquire fail with ENOENT on a path the caller meant.
@@ -81,6 +84,7 @@ export function createFileLedger(path, { waitMs = LOCK_WAIT_MS, staleMs = LOCK_S
     // The count is read and written inside one lock, so the pair is a
     // transaction rather than two runs reading zero and both writing one.
     transaction(fn) {
+      if (typeof fn !== 'function') refuse('bad_usage', 'a ledger transaction is a function');
       acquire(lock, { waitMs, staleMs });
       try {
         return fn();
@@ -119,6 +123,9 @@ export function createFileLedger(path, { waitMs = LOCK_WAIT_MS, staleMs = LOCK_S
     // Write then rename, so a crash mid-write leaves the previous count rather
     // than a half-written file that would read as corrupt on the next start.
     write(spent) {
+      if (!Number.isInteger(spent) || spent < 0) {
+        refuse('bad_usage', `a ledger count is a non-negative whole number of calls, got ${String(spent)}`);
+      }
       const body = `${JSON.stringify({ schemaVersion: SCHEMA, spent })}\n`;
       // A temp path per writer, because two runs can share one ledger file and
       // a fixed `.tmp` is a file they take turns tearing in half.
@@ -143,7 +150,8 @@ export function createFileLedger(path, { waitMs = LOCK_WAIT_MS, staleMs = LOCK_S
   };
 }
 
-export function createLedgerBudget({ limit, ledger } = {}) {
+export function createLedgerBudget(options = {}) {
+  const { limit, ledger } = assertOptions(options, 'createLedgerBudget');
   if (!Number.isInteger(limit) || limit < 0) {
     refuse('bad_event', `budget limit must be a non-negative integer, got ${limit}`);
   }
@@ -151,9 +159,16 @@ export function createLedgerBudget({ limit, ledger } = {}) {
     refuse('bad_event', 'a ledger budget needs a ledger with read() and write()');
   }
 
-  let spent = ledger.read();
+  const readCount = () => {
+    const value = ledger.read();
+    if (!Number.isInteger(value) || value < 0) {
+      refuse('ledger_corrupt', `a ledger read returned ${String(value)}, expected a non-negative whole number`);
+    }
+    return value;
+  };
+  let spent = readCount();
 
-  return {
+  return Object.freeze({
     limit,
     get spent() {
       return spent;
@@ -175,7 +190,7 @@ export function createLedgerBudget({ limit, ledger } = {}) {
       // sharing a file both read zero at start; without this they both write
       // one, and the quota they agreed to hold is spent twice.
       const commit = () => {
-        const current = ledger.read();
+        const current = readCount();
         if (current + n > limit) {
           spent = current;
           return false;
@@ -197,5 +212,5 @@ export function createLedgerBudget({ limit, ledger } = {}) {
 
       return typeof ledger.transaction === 'function' ? ledger.transaction(commit) : commit();
     },
-  };
+  });
 }

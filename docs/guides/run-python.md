@@ -41,7 +41,7 @@ python3 -m pipestruct run --pack ./rules.json --events ./events.json --budget 10
 
 Matching is equality on primitives and nothing else. A richer predicate would be a language, and a language is what a port gets wrong.
 
-`fallback` is the answer for an event no rule matches, and it is required. The engine will not choose it for you: a table that says nothing about the events it has no rule for is a table that forwards everything it forgot, and the receipt would carry the engine's words instead of yours. A table without one refuses as `bad_manifest` before a single event is read. The field is a decision like any other, so `{ "verdict": "LEAKED", "action": "drop", "reason": "no rule covers this event" }` is as available as a forward.
+`fallback` is the answer for an event no rule matches, and it is required. The engine will not choose it for you: a table that says nothing about the events it has no rule for is a table that forwards everything it forgot, and the receipt would carry the engine's words instead of yours. A table without one refuses as `bad_manifest` before a single event is read. The field is a decision like any other, so `{ "verdict": "LEAKED", "action": "drop", "reason": "no rule covers this event" }` is as available as a forward. Every answer is checked when the table is built, not when the first event arrives: `key` is a non-empty string or null, `extra` is an object or null, and `extra.mergeMode` is `coalesce` or `squash`. A table that gets one of those wrong is `bad_manifest` before a run starts.
 
 ## A pack decided in Python
 

@@ -1,5 +1,5 @@
 import { audit, fromJSON } from './trace.mjs';
-import { accessSync, constants, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { LAYER_PERMISSIONS, OBJECT_KINDS, PERMISSIONS, createFabric } from './fabric.mjs';
@@ -15,7 +15,7 @@ import { createRenderings, resolveRendering } from './renderings.mjs';
 import { runPipe } from './harness.mjs';
 import { readWorkerSpec, runForeignWorker } from './worker.mjs';
 import { fanoutFor, recordsFor } from './records.mjs';
-import { CODES, PREFIX, isRefusal, readJsonFile, refuse, writeJsonFile } from './refusals.mjs';
+import { CODES, PREFIX, isRefusal, readJsonFile, refuse, writeBytesFile, writeJsonFile } from './refusals.mjs';
 import { TIERS } from './tiers.mjs';
 import { AGENT_TOOLS, PERMISSION_MODES, agentFromFile } from './agent.mjs';
 
@@ -134,7 +134,7 @@ export const verbTable = {
     }
     const bodyLocation = location ?? `fanout-${String(action).replace(/[^A-Za-z0-9._-]+/g, '-')}.json`;
     const result = fanoutFor({ action, traces, by: by ?? 'pipestruct', location: bodyLocation });
-    writeFileSync(bodyLocation, result.bytes);
+    writeBytesFile(bodyLocation, result.bytes);
     if (out) writeJsonFile(out, result.record);
     return {
       ok: true,

@@ -55,10 +55,10 @@ The registry travels **inside** the document rather than beside it, because two 
 Three rules keep it failing closed:
 
 - A document that is not there refuses as `pipestruct_traveler_missing`, and one that will not parse, or carries a schema this engine does not write, refuses as `pipestruct_traveler_corrupt`. Neither falls back to an anonymous run.
-- A revoked document refuses at load with `pipestruct_revoked`, before anything decides. Revocation that arrives after the spend is revocation that arrived too late.
+- A revoked document refuses at load with `pipestruct_revoked`, before anything decides. Revocation that arrives after the spend is revocation that arrived too late. The flag is a boolean; `1`, `"true"` or an object is `pipestruct_traveler_corrupt` rather than a live traveler, because reading only `true` would load a document its author meant to revoke.
 - `saveTraveler` writes a temp file and renames it, so a crash mid-write leaves the previous document rather than a truncated one that would read as corrupt on the next start.
 
-Loading once is a label, not a control: a process that runs for an hour would keep the authority it read at the start. `watchTraveler({ traveler, path })` returns a guard that `run` passes to the frame, which calls it before every decision. The guard stats the document and parses it only when the file changed, so the cost is a stat per event and a read per edit.
+Loading once is a label, not a control: a process that runs for an hour would keep the authority it read at the start. `watchTraveler({ traveler, path })` returns a guard that `run` passes to the frame, which calls it before every decision. The guard stats the document and parses it only when the file changed, so the cost is a stat per event and a read per edit. The guard is checked when it is built: it needs a traveler handle with an id, a layer, and permission and object lists, a non-empty path, a whole-number interval and a clock function. A guard without those is a refusal at the call, not a `TypeError` at the next event.
 
 The guard fails closed in the direction that matters. A document that says `revoked` stops the run. A document that **takes a permission away** stops the run too, with `pipestruct_not_granted`, rather than being ignored: authority already handed to a handle cannot be taken back out of it, so continuing on a grant the file no longer carries would be the one dishonest option. A document that renames the traveler is refused as `pipestruct_revoked`, because a process cannot become a different tenant mid-run.
 

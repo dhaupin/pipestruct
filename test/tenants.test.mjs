@@ -48,6 +48,10 @@ test('a row is a token or an installation, and a credential that cannot be sent 
   assert.throws(() => createTenants({ tenants: { acme: { installation: 7 } } }), refusal('bad_tenant'), 'an installation needs a mint');
   assert.throws(() => createTenants({ tenants: { acme: { token: 'ghp_x', limit: -1 } } }), refusal('bad_tenant'));
   assert.throws(() => createTenants({ tenants: [] }), refusal('bad_tenant'));
+  assert.throws(() => createTenants({ tenants: { acme: Object.create({ token: 'ghp_x' }) } }), refusal('bad_tenant'), 'an inherited token is not a row');
+  assert.throws(() => createTenants({ tenants: { acme: { token: 'ghp_x' } }, now: 'soon' }), refusal('bad_tenant'));
+  const inheritedLimit = createTenants({ tenants: { acme: Object.assign(Object.create({ limit: 1 }), { token: 'ghp_x' }) }, budget: { limit: 5 } });
+  assert.equal(inheritedLimit.for('acme').budget.limit, 5, 'an inherited limit is not a ceiling the row wrote');
 });
 
 test('the handle describes the credential without carrying it', async () => {

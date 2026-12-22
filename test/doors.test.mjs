@@ -5,19 +5,26 @@ import thisRecord from '../adapters/this-record/index.js';
 import githubRest from '../connectors/github-rest/index.js';
 import { explainOperation, retryAfterOf } from '../connectors/github-rest/classify.js';
 import { decision, receipt } from '../src/contract.mjs';
+import { assertAgent } from '../src/agent.mjs';
+import { createSubjectBudgets } from '../src/budget.mjs';
+import { createResponseCache } from '../src/cache.mjs';
 import { runPipe } from '../src/harness.mjs';
 import { forbiddenIn, assertService } from '../src/layers.mjs';
 import { createLedgerBudget } from '../src/ledger.mjs';
+import { coalesce, createInFlight, deferEvent, expire, jitter, orderPerKey, pace, squash } from '../src/levers.mjs';
 import { loadPack } from '../src/packs.mjs';
-import { PipeRefusal, readJsonFile, writeJsonFile } from '../src/refusals.mjs';
-import { assertRecord } from '../src/records.mjs';
+import { PipeRefusal, payloadJson, readJsonFile, writeJsonFile } from '../src/refusals.mjs';
+import { assertRecord, fanoutFor, originFor, receiptFor, recipeFor, recordsFor } from '../src/records.mjs';
 import { createRegistry } from '../src/registry.mjs';
 import { createRenderings, resolveRendering } from '../src/renderings.mjs';
 import { LIFECYCLE, PHASE, createStage } from '../src/stages.mjs';
+import { createTenants } from '../src/tenants.mjs';
+import { assertRendering, widen } from '../src/tiers.mjs';
 import { createTrace } from '../src/trace.mjs';
 import { watchTraveler } from '../src/traveler.mjs';
 import { runForeignWorker, runWorker } from '../src/worker.mjs';
 import httpSrv from '../srv/http/index.js';
+import { createTokenBucket } from '../services/token-bucket/index.js';
 
 // Every door here takes an options object. A destructured parameter read
 // before it is checked is a TypeError from the frame that exists to refuse,
@@ -28,10 +35,12 @@ const code = (expected) => (error) => error instanceof PipeRefusal && error.code
 test('a decision built from nothing is an unknown verdict, not a stack', () => {
   assert.throws(() => decision(), code('unknown_verdict'));
   assert.throws(() => decision({}), code('unknown_verdict'));
+  assert.throws(() => decision(null), code('bad_usage'));
 });
 
 test('a receipt names its pipe, its event and its decision before it reads them', () => {
   assert.throws(() => receipt(), code('bad_usage'));
+  assert.throws(() => receipt(null), code('bad_usage'));
   assert.throws(() => receipt({ pipe: 'p' }), code('bad_event'));
   assert.throws(() => receipt({ pipe: 'p', event: { id: 'e' } }), code('bad_decision'));
 });
@@ -62,8 +71,14 @@ test('a connector build needs an event and a base that is a URL', () => {
 });
 
 test('a rendering table, a file map and an event are checked before they are used', () => {
+  assert.throws(() => createRenderings(null), code('bad_usage'));
   assert.throws(() => createRenderings({ files: null }), code('bad_usage'));
   assert.throws(() => resolveRendering(null, 'http'), code('unknown_rendering'));
+  assert.throws(() => resolveRendering(createRenderings(), '__proto__'), code('unknown_rendering'));
+  assert.throws(() => resolveRendering(createRenderings(), 'constructor'), code('unknown_rendering'));
+  assert.throws(() => resolveRendering([], 'length'), code('unknown_rendering'));
+  assert.throws(() => resolveRendering(createRenderings(), 'file', { tier: 'private' }).send({ payload: { v: 1 } }), code('bad_event'));
+  assert.throws(() => resolveRendering({}, 'virtual', null), code('bad_usage'));
   const renderings = createRenderings();
   assert.throws(() => renderings.virtual.send(null), code('bad_event'));
   assert.throws(() => renderings.file.send(null), code('bad_event'));
@@ -91,15 +106,25 @@ test('a classifier reads a null operation and a null response as no throttle', (
 
 test('a stage and a step built from nothing refuse by name', () => {
   assert.throws(() => createStage(), code('unknown_stage'));
+  assert.throws(() => createStage(null), code('bad_usage'));
+  assert.throws(() => createStage(Object.create({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE })), code('unknown_stage'));
+  assert.throws(() => createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE, travelers: null }), code('bad_usage'));
+  assert.throws(() => createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE, require: 'x' }), code('bad_usage'));
+  assert.throws(() => createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE, traveler: { id: 'x' } }), code('unknown_traveler'));
   const stage = createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE });
   assert.throws(() => stage.step(), code('unknown_stage'));
+  assert.throws(() => stage.step(null), code('bad_usage'));
 });
 
 test('a trace, a ledger budget, a registry row and a traveler are checked at the door', () => {
   assert.throws(() => createTrace(), code('bad_usage'));
+  assert.throws(() => createTrace(null), code('bad_usage'));
   assert.throws(() => createLedgerBudget(), code('bad_event'));
+  assert.throws(() => createLedgerBudget(null), code('bad_usage'));
   assert.throws(() => createRegistry().provision(), code('bad_usage'));
-  assert.throws(() => watchTraveler()(), code('traveler_missing'));
+  assert.throws(() => createRegistry().provision(null), code('bad_usage'));
+  assert.throws(() => watchTraveler(), code('unknown_traveler'));
+  assert.throws(() => watchTraveler(null), code('bad_usage'));
 });
 
 test('a pack is loaded from a directory, never from nothing', async () => {
@@ -109,16 +134,47 @@ test('a pack is loaded from a directory, never from nothing', async () => {
 
 test('a pipe needs a pack with an id and a decision, and a list of events', () => {
   assert.throws(() => runPipe(), code('bad_usage'));
+  assert.throws(() => runPipe(null), code('bad_usage'));
   assert.throws(() => runPipe({ pack: { id: 'p' } }), code('bad_usage'));
   assert.throws(
     () => runPipe({ pack: { id: 'p', decide: () => ({}) }, events: 'not a list' }),
     code('bad_event'),
   );
+  assert.throws(
+    () => runPipe({ pack: { id: 'p', decide: () => ({}) }, events: [], budget: null }),
+    code('bad_usage'),
+  );
+});
+
+test('a pipe checks the collaborators it is handed, not just its pack and events', () => {
+  const pack = { id: 'p', decide: () => ({ verdict: 'HELD', action: 'forward', reason: 'r' }) };
+  const rendering = resolveRendering(createRenderings(), 'virtual', { tier: 'private' });
+  const base = { pack, events: [], rendering };
+  assert.throws(() => runPipe({ ...base, rendering: null }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, rendering: {} }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, decider: 'nope' }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, hooks: {} }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, trace: {} }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, pace: {} }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, guard: 'nope' }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, fabric: [] }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, traveler: { id: 5 } }), code('unknown_traveler'));
+  assert.throws(() => runPipe({ ...base, traveler: { id: 't' }, fabric: {} }), code('unknown_traveler'));
+  assert.throws(() => runPipe({ ...base, stage: { ...createStage({ lifecycle: LIFECYCLE.REQUEST, phase: PHASE.BEFORE }), traveler: { id: 5 } } }), code('unknown_traveler'));
+  assert.throws(() => runPipe({ ...base, agent: 'nope' }), code('bad_manifest'));
+  assert.throws(() => runPipe({ ...base, tier: 'nowhere' }), code('unknown_tier'));
+  assert.throws(() => runPipe({ ...base, at: '0' }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, mode: 'audit-please' }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, events: [{ id: 'e1', class: 'read' }], rendering: { dials: false, send: () => null } }), code('bad_event'));
+  assert.throws(() => payloadJson({}, null), code('bad_usage'));
+  assert.throws(() => writeJsonFile('/dev/null', undefined), code('bad_usage'));
 });
 
 test('a worker needs a directory, a command and a list of events', () => {
   assert.throws(() => runWorker(), code('bad_manifest'));
+  assert.throws(() => runWorker(null), code('bad_usage'));
   assert.throws(() => runForeignWorker(), code('bad_usage'));
+  assert.throws(() => runForeignWorker(null), code('bad_usage'));
   assert.throws(() => runForeignWorker({ id: 'w', command: [] }), code('bad_usage'));
   assert.throws(() => runForeignWorker({ id: 'w', command: ['node', {}] }), code('bad_usage'));
   assert.throws(() => runForeignWorker({ id: 'w', command: [''] }), code('bad_usage'));
@@ -130,11 +186,15 @@ test('a worker needs a directory, a command and a list of events', () => {
 
 test('a layer check and a service check refuse an empty declaration', () => {
   assert.throws(() => forbiddenIn(), code('unknown_layer'));
+  assert.throws(() => forbiddenIn(null), code('bad_usage'));
   assert.throws(() => assertService(), code('service_unmanaged'));
+  assert.throws(() => assertService(null), code('bad_usage'));
 });
 
 test('a serving frame refuses a port it cannot bind', () => {
   const registry = createRegistry();
+  assert.throws(() => httpSrv.bind(), code('bad_usage'));
+  assert.throws(() => httpSrv.bind(null), code('bad_usage'));
   assert.throws(() => httpSrv.bind({ registry, port: -1 }), code('bad_usage'));
   assert.throws(() => httpSrv.bind({ registry, port: 70000 }), code('bad_usage'));
   assert.throws(() => httpSrv.bind({ registry, host: '' }), code('bad_usage'));
@@ -145,4 +205,32 @@ test('a file door refuses a path that is not a non-empty string', () => {
     assert.throws(() => readJsonFile(bad, 'bad_event'), code('bad_usage'));
     assert.throws(() => writeJsonFile(bad, {}), code('bad_usage'));
   }
+});
+
+test('the remaining options objects refuse a null rather than destructure it', () => {
+  assert.throws(() => createSubjectBudgets(null), code('bad_usage'));
+  assert.throws(() => createResponseCache(null), code('bad_usage'));
+  assert.throws(() => createTenants(null), code('bad_usage'));
+  assert.throws(() => createInFlight(null), code('bad_usage'));
+  assert.throws(() => jitter(1, null), code('bad_usage'));
+  assert.throws(() => coalesce(null), code('bad_event'));
+  assert.throws(() => coalesce([null]), code('bad_event'));
+  assert.throws(() => expire(null, 0), code('bad_event'));
+  assert.throws(() => expire([], 'now'), code('bad_event'));
+  assert.throws(() => orderPerKey(null), code('bad_event'));
+  assert.throws(() => pace([], { intervalMs: 'soon' }), code('bad_event'));
+  assert.throws(() => deferEvent(null, { maxAgeMs: 1 }), code('bad_event'));
+  assert.throws(() => deferEvent({ id: 'e' }, { at: 'now', maxAgeMs: 1 }), code('bad_event'));
+  assert.throws(() => squash([], null), code('bad_usage'));
+  assert.throws(() => pace([], null), code('bad_usage'));
+  assert.throws(() => deferEvent({ id: 'e' }, null), code('bad_usage'));
+  assert.throws(() => widen('local', 'private', null), code('bad_usage'));
+  assert.throws(() => assertRendering('private', 'virtual', null), code('bad_usage'));
+  assert.throws(() => assertAgent({}, null), code('bad_usage'));
+  assert.throws(() => receiptFor('trace.json', null), code('bad_usage'));
+  assert.throws(() => recipeFor('packs', null), code('bad_usage'));
+  assert.throws(() => originFor(null), code('bad_usage'));
+  assert.throws(() => recordsFor(null), code('bad_usage'));
+  assert.throws(() => fanoutFor(null), code('bad_usage'));
+  assert.throws(() => createTokenBucket(null), code('bad_usage'));
 });

@@ -47,7 +47,11 @@ test('the record shape is closed: an extra key is refused, a missing one is refu
   const { meta, ...withoutMeta } = record;
   assert.throws(() => assertRecord(withoutMeta), code('schema_violation'));
   assert.throws(() => assertRecord({ ...record, id: 'receipt-1' }), code('schema_violation'));
+  assert.throws(() => assertRecord({ ...record, id: 7 }), code('schema_violation'));
+  assert.throws(() => assertRecord({ ...record, at: {} }), code('schema_violation'));
   assert.throws(() => assertRecord({ ...record, meta: { ...meta, moved: '' } }), code('schema_violation'));
+  const inherited = Object.assign(Object.create({ location: 'private/elsewhere' }), { sha256: record.payload.sha256 });
+  assert.throws(() => assertRecord({ ...record, payload: inherited }), code('schema_violation'));
 });
 
 test('the action a receipt names is the most severe thing the run did', () => {
@@ -58,6 +62,9 @@ test('the action a receipt names is the most severe thing the run did', () => {
   assert.equal(actionOf(trace([ACTION.DEFER, ACTION.DROP])), 'drop', 'a drop outranks a defer');
   assert.equal(actionOf(trace([ACTION.DEGRADE])), 'degrade');
   assert.equal(actionOf({ entries: [] }), 'forward', 'a run with no plan is a run that planned nothing');
+  assert.throws(() => actionOf(null), code('trace_missing'));
+  assert.throws(() => actionOf({ entries: null }), code('trace_missing'));
+  assert.throws(() => actionOf({ entries: [null] }), code('trace_missing'));
 });
 
 test('something that is not a trace is refused rather than dressed as a receipt', () => {

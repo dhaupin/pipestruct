@@ -26,11 +26,75 @@ final class Budget
 
     public function spend($count = 1)
     {
+        if (!is_int($count) || $count < 1) {
+            Refusals::refuse('bad_spend', 'a spend is a positive whole number of calls, got ' . json_encode($count));
+        }
         if ($this->spent + $count > $this->limit) {
             return false;
         }
         $this->spent += $count;
         return true;
+    }
+}
+
+/**
+ * The budget a pack sees: it can spend, and it cannot replace the spend.
+ * The real Budget stays in the harness, so a pack cannot write limit or spent.
+ */
+final class BudgetView
+{
+    private $budget;
+
+    public function __construct(Budget $budget)
+    {
+        $this->budget = $budget;
+    }
+
+    public function __get($name)
+    {
+        if ($name === 'limit') {
+            return $this->budget->limit;
+        }
+        if ($name === 'spent') {
+            return $this->budget->spent;
+        }
+        if ($name === 'remaining') {
+            return $this->budget->remaining();
+        }
+        if ($name === 'exhausted') {
+            return $this->budget->exhausted();
+        }
+        Refusals::refuse('bad_spend', 'a pack cannot read ' . $name . ' off the budget view');
+    }
+
+    public function __set($name, $value)
+    {
+        Refusals::refuse('bad_spend', 'a pack cannot replace the budget it is handed');
+    }
+
+    public function __unset($name)
+    {
+        Refusals::refuse('bad_spend', 'a pack cannot replace the budget it is handed');
+    }
+
+    public function __isset($name)
+    {
+        return in_array($name, array('limit', 'spent', 'remaining', 'exhausted'), true);
+    }
+
+    public function spend($count = 1)
+    {
+        return $this->budget->spend($count);
+    }
+
+    public function remaining()
+    {
+        return $this->budget->remaining();
+    }
+
+    public function exhausted()
+    {
+        return $this->budget->exhausted();
     }
 }
 

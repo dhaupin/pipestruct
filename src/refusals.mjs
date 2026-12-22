@@ -32,6 +32,19 @@ export function refuse(code, detail) {
   throw new PipeRefusal(code, detail);
 }
 
+// Every public door takes an options object, and a null is not "nothing":
+// destructuring it is a TypeError out of the frame that exists to refuse. The
+// label is the function's name, so the refusal says which door was knocked on.
+export function assertOptions(options, label) {
+  if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+    refuse('bad_usage', `${label} takes an options object`);
+  }
+  // A copy of the own fields, so a default read from a prototype is not a
+  // default the caller wrote. Every door in the frame reads its options through
+  // here, so this is the one place the rule can be stated once.
+  return { ...options };
+}
+
 // A file the caller named is input, not a bug. A missing path, a directory
 // where a file was asked for, and text that is not JSON are the three ways a
 // named file fails, and all three are refusals with the code the verb owns -
@@ -65,12 +78,12 @@ export function readJsonFile(path, code) {
 // The same law on the way out: a path the caller named and this engine cannot
 // write is a refusal, not an ENOENT that escapes as an engine error after the
 // decision was already made and printed.
-export function writeJsonFile(path, value, code = 'bad_usage') {
+export function writeBytesFile(path, bytes, code = 'bad_usage') {
   if (typeof path !== 'string' || path.length === 0) {
     refuse('bad_usage', 'a file path must be a non-empty string');
   }
   try {
-    writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
+    writeFileSync(path, bytes);
   } catch (error) {
     const why = error?.code === 'ENOENT'
       ? 'no such directory'
@@ -83,6 +96,19 @@ export function writeJsonFile(path, value, code = 'bad_usage') {
   }
 }
 
+export function writeJsonFile(path, value, code = 'bad_usage') {
+  let body;
+  try {
+    const json = JSON.stringify(value, null, 2);
+    if (json === undefined) refuse(code, `the value cannot be serialized: ${String(value)} is not JSON`);
+    body = `${json}\n`;
+  } catch (error) {
+    if (error instanceof PipeRefusal) throw error;
+    refuse(code, `the value cannot be serialized: ${error?.message ?? error}`);
+  }
+  return writeBytesFile(path, body, code);
+}
+
 // A payload is what crosses a wire - to a child process, to a transport, into a
 // receipt - so "can JSON carry it" is a question every door asks, and the answer
 // is one function because a second copy of a rule is how the first copy drifts.
@@ -90,7 +116,8 @@ export function writeJsonFile(path, value, code = 'bad_usage') {
 // `TypeError` out of a boundary is a stack trace where the caller was promised a
 // code. Refused as `bad_event` naming the operation, which is the code the plan
 // uses for the same payload.
-export function payloadJson(payload, { id = 'a payload', where = 'the wire' } = {}) {
+export function payloadJson(payload, options = {}) {
+  const { id = 'a payload', where = 'the wire' } = assertOptions(options, 'payloadJson');
   try {
     return JSON.stringify(payload ?? null);
   } catch {

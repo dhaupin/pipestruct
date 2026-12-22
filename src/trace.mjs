@@ -1,13 +1,26 @@
 import { VERDICT } from './contract.mjs';
-import { refuse } from './refusals.mjs';
+import { assertOptions, refuse } from './refusals.mjs';
+import { assertTier } from './tiers.mjs';
 
 export const TRACE_SCHEMA = 'trace: 1';
+export const TRACE_MODES = Object.freeze(['live', 'simulate', 'audit']);
+
+export function assertTraceMode(mode) {
+  if (!TRACE_MODES.includes(mode)) refuse('bad_usage', `a trace mode is ${TRACE_MODES.join(', ')}, got ${String(mode)}`);
+  return mode;
+}
 
 // The trace is written before the forward, never assembled after the run.
 // A record reconstructed at the end is a summary, and a summary is what you
 // get when you could not afford a record.
-export function createTrace({ pipe, tier = 'private', mode = 'live', budget = null } = {}) {
+export function createTrace(options = {}) {
+  const { pipe, tier = 'private', mode = 'live', budget = null } = assertOptions(options, 'createTrace');
   if (typeof pipe !== 'string' || pipe.length === 0) refuse('bad_usage', 'a trace names its pipe');
+  assertTier(tier);
+  assertTraceMode(mode);
+  if (budget !== null && (!Number.isInteger(budget) || budget < 0)) {
+    refuse('bad_usage', `a trace budget is a non-negative whole number of calls, got ${String(budget)}`);
+  }
   const entries = [];
   return {
     pipe,
@@ -44,6 +57,11 @@ export function fromJSON(json) {
   // the same door that checks the marker.
   if (typeof json.pipe !== 'string' || json.pipe.length === 0) {
     refuse('trace_missing', `${TRACE_SCHEMA} names its pipe, and this one has ${describe(json.pipe)}`);
+  }
+  if (json.tier !== undefined) assertTier(json.tier);
+  if (json.mode !== undefined) assertTraceMode(json.mode);
+  if (json.budget !== undefined && json.budget !== null && (!Number.isInteger(json.budget) || json.budget < 0)) {
+    refuse('trace_missing', `${TRACE_SCHEMA} carries a non-negative whole-number budget, and this one has ${describe(json.budget)}`);
   }
   if (!Array.isArray(json.entries)) {
     refuse('trace_missing', `${TRACE_SCHEMA} carries an entries list, and this one has ${describe(json.entries)}`);

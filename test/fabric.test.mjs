@@ -243,6 +243,24 @@ test('a schema that contradicts itself or uses an unknown type is refused', () =
   assert.throws(() => fabric.schema({ id: 'c', version: 1, fields: { x: 'string' } }), code('duplicate_schema'));
 });
 
+test('a schema checks own fields, not the prototype chain', () => {
+  const fabric = wired();
+  fabric.schema({ id: 'strict', required: ['toString'], fields: { toString: 'string' } });
+  assert.throws(
+    () => fabric.validate({ schema: 'strict/1', value: {} }),
+    (error) => code('schema_violation')(error) && /missing toString/.test(error.message),
+  );
+  assert.equal(fabric.validate({ schema: 'strict/1', value: { toString: 'x' } }), true);
+
+  const protoFields = JSON.parse('{"__proto__":"string"}');
+  fabric.schema({ id: 'proto', required: ['__proto__'], fields: protoFields });
+  assert.throws(
+    () => fabric.validate({ schema: 'proto/1', value: {} }),
+    (error) => code('schema_violation')(error) && /missing __proto__/.test(error.message),
+  );
+  assert.equal(fabric.validate({ schema: 'proto/1', value: JSON.parse('{"__proto__":"x"}') }), true);
+});
+
 test('a registry is a document, and loading one goes through the same checks', () => {
   const fabric = createFabric();
   fabric.load({
@@ -326,4 +344,20 @@ test('a registry document with a null list is malformed, not empty', () => {
       `a null ${field} list is a refusal`,
     );
   }
+});
+
+test('a grant inherited from a prototype is not a grant', () => {
+  const fabric = createFabric();
+  const pipe = fabric.object({ kind: 'pipe', id: 'p' });
+  const inheritedGroup = Object.assign(
+    Object.create({ permissions: ['decide'], objects: [pipe], includes: [] }),
+    { id: 'inherited' },
+  );
+  fabric.group(inheritedGroup);
+  const traveler = fabric.init({ id: 't', layer: 'packs', groups: ['inherited'] });
+  assert.deepEqual([...traveler.permissions], [], 'an inherited permission list grants nothing');
+  assert.throws(() => fabric.object(Object.create({ kind: 'pipe', id: 'q' })), code('unknown_object'));
+
+  const inheritedTraveler = Object.assign(Object.create({ groups: ['inherited'] }), { id: 'u', layer: 'packs' });
+  assert.deepEqual([...fabric.init(inheritedTraveler).groups], [], 'an inherited membership is not a membership');
 });

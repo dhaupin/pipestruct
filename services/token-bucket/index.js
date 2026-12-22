@@ -1,10 +1,11 @@
 import { assertService } from '../../src/layers.mjs';
-import { refuse } from '../../src/refusals.mjs';
+import { assertOptions, refuse } from '../../src/refusals.mjs';
 
 // The pace lever is pure: no clock, no memory. A bucket that refills needs
 // both, so it lives here, is started once, and is stopped when the instance
 // is revoked. `now` is injected so a test can move time without sleeping.
-export function createTokenBucket({ capacity = 10, refillPerSecond = 1, now = () => Date.now() } = {}) {
+export function createTokenBucket(options = {}) {
+  const { capacity = 10, refillPerSecond = 1, now = () => Date.now() } = assertOptions(options, 'createTokenBucket');
   // A bucket is a ceiling. A capacity that is not a whole number and a refill
   // that is not a number leave it either always empty or never refilling, and
   // both of those are a pace the operator did not ask for. Zero is a real

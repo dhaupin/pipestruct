@@ -185,3 +185,12 @@ test('a read plan and a read entry are checked before use', async () => {
     'a read needs an op',
   );
 });
+
+test('a cache key, an entry and a loader are checked before they are used', async () => {
+  const cache = createResponseCache();
+  assert.throws(() => cache.key(null), code('bad_event'));
+  assert.throws(() => cache.set('k', null), code('bad_event'));
+  assert.throws(() => cache.set('', { etag: 'x' }), code('bad_event'));
+  await assert.rejects(cache.run('k', null), code('bad_event'));
+  await assert.rejects(cache.run(null, () => ({ status: 200 })), code('bad_event'));
+});

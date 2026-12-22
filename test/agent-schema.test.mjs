@@ -101,6 +101,23 @@ test('the gate names a provider, a subject from the vocabulary, and stages from 
   );
 });
 
+test('a front matter key named __proto__ is a field the schema refuses, not a prototype', () => {
+  const parsed = parseFrontMatter(definition('name: a\ntools:\n  - terminal\n__proto__:\n  polluted: true'));
+  assert.equal(Object.getPrototypeOf(parsed.data), null);
+  assert.ok(Object.prototype.hasOwnProperty.call(parsed.data, '__proto__'));
+  assert.throws(() => assertAgent(parsed.data), code('bad_manifest'));
+});
+
+test('an inherited field is not a field the closed schema has to accept', () => {
+  const inherited = Object.create({ name: 'a', description: 'b', tools: ['terminal'] });
+  assert.throws(() => assertAgent(inherited), code('bad_manifest'));
+  const gate = Object.create({ provider: 'github-rest', subject: 'token', stages: ['request/before'] });
+  assert.throws(
+    () => assertAgent({ name: 'a', description: 'b', tools: ['terminal'], gate }),
+    code('bad_manifest'),
+  );
+});
+
 test('a definition with no front matter, or one outside the YAML subset, is refused rather than guessed', () => {
   assert.throws(() => parseFrontMatter('# just prose\n'), code('bad_manifest'));
   assert.throws(() => parseFrontMatter(definition('name: a\ntags: [one, two]')), code('bad_manifest'));
