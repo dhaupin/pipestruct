@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (thirty-first hardening pass staged after the thirtieth was promoted at #124 and recorded at #125, `d63268d`: 741 tests, version 1.0.0, doctor PASS, thirty changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (thirty-first hardening pass promoted at #126, `5f42d86`: 741 tests, version 1.0.0, doctor PASS, thirty changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -567,7 +567,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `assertRendering` and `assertStageAllowed` name a rendering, an agent and a declared stage through `show`.
 - [x] `changelog.d/hardening-stage-names.md` carries the note; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the thirty-first hardening pass (2026-12-21)
+## 1.0.1 - the thirty-first hardening pass (2026-12-21, promoted at #126)
 - [x] Python and PHP render a refusal detail through `show` instead of interpolating it.
 - [x] A non-hashable Python refusal code is `unregistered_code`, the same as PHP.
 - [x] `changelog.d/hardening-port-refusals.md` carries the note; no 1.0.x tag is created in this pass.
