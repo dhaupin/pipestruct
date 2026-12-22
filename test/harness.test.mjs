@@ -73,6 +73,22 @@ test('budget exhaustion defers with a named reason instead of dropping', () => {
   assert.equal(audit(result.trace).ok, true);
 });
 
+test('a pack deferral is queued, audits clean, and owes no settle', () => {
+  const pack = {
+    id: 'deferring',
+    decide: () => ({ verdict: VERDICT.BOUNDED, action: ACTION.DEFER, reason: 'wait for the window', extra: { maxAgeMs: 1_000 } }),
+  };
+  const result = runPipe({
+    pack,
+    events: [{ id: 'e1', class: OP_CLASS.READ, seq: 0 }],
+    rendering: virtual(),
+    budget: createBudget(10),
+  });
+  assert.equal(result.queue.length, 1);
+  assert.equal(result.trace.entries.filter((entry) => entry.phase === 'settle').length, 0);
+  assert.equal(audit(result.trace).ok, true, 'a deferred event is not an unsettled forward');
+});
+
 test('a pack cannot replace the budget it is handed', () => {
   const pack = {
     id: 'pipe-free',

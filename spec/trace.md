@@ -31,7 +31,7 @@ The `attribution` block is what makes an offline audit possible: consumer, capab
 
 A plan with no `key` has no per-key order, so `audit` skips the last-write-wins and ordering properties for it. A plan carries a `seq`, and it is required. `orderPerKey` refuses an event with no sequence, and `audit` now refuses a trace whose plan omits one rather than skipping the ordering check, because a plan the check cannot compare is a trace that reports itself ordered without evidence.
 
-A `plan` entry exists even for an event that is dropped or deferred. A trace with fewer plans than events is a trace that lost one, and that is a `LEAKED` finding rather than a gap.
+A deferred plan has no effect to settle, so `audit` exempts it from the settle requirement the same way it exempts a merge, which settles through its flush. A `plan` entry exists even for an event that is dropped or deferred. A trace with fewer plans than events is a trace that lost one, and that is a `LEAKED` finding rather than a gap.
 
 ## 3. The three postures
 
