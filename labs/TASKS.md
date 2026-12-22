@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (twenty-second hardening pass promoted at #108, `724fca6`: 728 tests, version 1.0.0, doctor PASS, twenty-one changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (twenty-third hardening pass staged after the twenty-second was promoted at #108 and recorded at #109, `7efc9d9`: 729 tests, version 1.0.0, doctor PASS, twenty-two changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -528,6 +528,10 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] A receipt `meta.action` is validated against the five severities, matching `schemas/record.json`.
 - [x] A trace entry must be a plan or a settle, and a plan action must be in the same vocabulary; `fromJSON` and `actionOf` both refuse the alternatives.
 - [x] `changelog.d/hardening-record-action.md` carries the note; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the twenty-third hardening pass (2026-12-21)
+- [x] `registry.get` names an unknown id through `show`, so a null-prototype object is `revoked` and not a `TypeError` on the error path.
+- [x] `changelog.d/hardening-registry-id.md` carries the note; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

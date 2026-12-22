@@ -39,6 +39,14 @@ test('revoking destroys the key, the state and the instance', () => {
   );
 });
 
+test('an unknown id is refused even when it cannot be stringified', () => {
+  const registry = createRegistry();
+  assert.throws(
+    () => registry.get(Object.create(null)),
+    (error) => error instanceof PipeRefusal && error.code === 'revoked',
+  );
+});
+
 test('a revoked instance cannot be reached for isolation checks either', () => {
   const registry = createRegistry();
   registry.provision({ id: 'd' });

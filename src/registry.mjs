@@ -32,7 +32,7 @@ export function createRegistry() {
 
     get(id) {
       const instance = instances.get(id);
-      if (!instance) refuse('revoked', String(id));
+      if (!instance) refuse('revoked', id);
       return instance;
     },
 
