@@ -133,3 +133,14 @@ test('an agent with no stages declared is not constrained, which is a choice the
   const noGate = { name: 'free', gate: null };
   assert.equal(assertStageAllowed(noGate, 'publish/after'), true);
 });
+
+test('an agent refusal names an unprintable agent or classifier without throwing', () => {
+  assert.throws(
+    () => budgetsFor({ name: Symbol('agent'), gate: null }),
+    (error) => code('bad_manifest')(error) && /Symbol\(agent\)/.test(error.detail),
+  );
+  assert.throws(
+    () => assertProvider({ name: Symbol('agent'), gate: { provider: 'github-rest' } }, { id: Symbol('classifier') }),
+    (error) => code('bad_manifest')(error) && /Symbol\(classifier\)/.test(error.detail),
+  );
+});
