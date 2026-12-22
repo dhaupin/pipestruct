@@ -37,7 +37,8 @@ export function assertRendering(tier, renderingName, options = {}) {
   const { dials = false } = assertOptions(options, 'assertRendering');
   assertTier(tier);
   if (tier === TIER.STAGING && dials) {
-    refuse('staging_dials', `${tier} cannot use ${renderingName}`);
+    const name = typeof renderingName === 'string' ? renderingName : show(renderingName);
+    refuse('staging_dials', `${tier} cannot use ${name}`);
   }
 }
 

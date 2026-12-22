@@ -65,6 +65,9 @@ test('a stage the agent did not declare is refused by name', () => {
 test('a gate the runtime cannot read is refused, not treated as no gate', () => {
   assert.throws(() => assertStageAllowed({ name: 'x', gate: 'nope' }, 'request/during'), code('bad_manifest'));
   assert.throws(() => assertStageAllowed({ name: 'x', gate: { stages: 'request/during' } }, 'request/during'), code('bad_manifest'));
+  assert.throws(() => assertStageAllowed({ name: 'x', gate: { stages: [Symbol('stage')] } }, 'request/during'), code('stage_refused'));
+  assert.throws(() => assertStageAllowed({ name: Symbol('agent'), gate: { stages: ['ci/before'] } }, 'ci/after'), code('stage_refused'));
+  assert.throws(() => assertStageAllowed({ name: 'x', gate: { stages: ['ci/before'] } }, Symbol('stage')), code('stage_refused'));
   assert.throws(() => assertProvider({ name: 'x', gate: 'nope' }, githubRest), code('bad_manifest'));
   assert.throws(() => assertProvider({ name: 'x', gate: { provider: 7 } }, githubRest), code('bad_manifest'));
   assert.equal(assertStageAllowed({ name: 'x', gate: { provider: 'github-rest' } }, 'request/during'), true, 'no stages is a choice');
