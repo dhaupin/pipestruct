@@ -55,6 +55,7 @@ This is a capability boundary, not a memory sandbox: the child runs as the same 
 | `ready` with another worker version | `worker_protocol` |
 | nothing before the timeout | `worker_timeout` |
 | a non-zero exit with no output | `worker_failed` |
+| a fault in `appliesTo`, not a refusal | `worker_failed`, naming the pack and the predicate |
 | `refused` | re-raises that code, if the file carries it |
 
 An unregistered code from a child becomes `unregistered_code` like any other invention, so a child cannot mint vocabulary.
