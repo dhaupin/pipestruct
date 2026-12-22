@@ -70,6 +70,13 @@ test('squashing folds a group into one operation and names what it absorbed', ()
   assert.deepEqual(merged[0].squashedFrom, ['e1', 'e2']);
 });
 
+test('a squash names a non-string key without throwing', () => {
+  const { merged } = squash([
+    { id: 'e1', key: Symbol('tree'), class: OP_CLASS.SQUASHABLE, payload: [] },
+  ]);
+  assert.equal(merged[0].id, 'squash:Symbol(tree)');
+});
+
 test('squashing a serial operation is a refusal, never a merge', () => {
   assert.throws(
     () => squash([{ id: 'c1', key: 'pr', class: OP_CLASS.SERIAL }]),

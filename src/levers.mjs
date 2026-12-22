@@ -167,8 +167,9 @@ export function squash(events, options = {}) {
   if (events.length === 0) return { merged, absorbed };
 
   const last = events[events.length - 1];
+  const name = last.key ?? last.id;
   merged.push({
-    id: id ?? `squash:${last.key ?? last.id}`,
+    id: id ?? `squash:${typeof name === 'string' ? name : show(name)}`,
     key: last.key ?? null,
     class: OP_CLASS.SQUASHABLE,
     op: last.op,
