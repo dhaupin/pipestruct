@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (sixty-third hardening pass promoted at #190, `dffbda9`: 771 tests, version 1.0.0, doctor PASS, sixty-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (sixty-fourth hardening pass staged after the sixty-third was promoted at #190 and recorded at #191, `d1f4248`: 772 tests, version 1.0.0, doctor PASS, sixty-three changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -740,6 +740,13 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/pack-module.test.mjs` loads a pack whose hook getter throws on its second read.
 - [x] `docs/reference/writing-a-pack.md` and `docs/reference/pipe-contract.md` record the rule.
 - [x] `changelog.d/hardening-pack-hook-read.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the sixty-fourth hardening pass (2026-12-21)
+- [x] `packHooks` returns the validated hook copy, and a mash copies each member's `id`, `decide`, `appliesTo` and hooks once; a throwing field is `bad_mash`.
+- [x] The marshalling of inherited fields is unchanged: an inherited `appliesTo` is still ignored.
+- [x] `test/mash.test.mjs` covers a stateful hook getter and throwing member fields.
+- [x] `docs/reference/hooks.md` and `docs/reference/pipe-contract.md` record the rule.
+- [x] `changelog.d/hardening-mash-member-read.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

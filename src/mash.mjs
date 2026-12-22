@@ -1,6 +1,6 @@
 import { ACTION, assertDecision, decision } from './contract.mjs';
 import { callHook, packHooks } from './hooks.mjs';
-import { refuse } from './refusals.mjs';
+import { errorText, refuse } from './refusals.mjs';
 
 // Mashing is composition, and composition is where a policy silently loosens.
 // So a mash takes the strictest decision its members reached, never the last
@@ -24,17 +24,34 @@ export function mash(packs, options = {}) {
     refuse('bad_mash', 'a mash id is a non-empty string');
   }
 
-  for (const pack of packs) {
-    if (!pack || !Object.hasOwn(pack, 'decide') || typeof pack.decide !== 'function') refuse('bad_mash', 'a member has no decide()');
-    if (!Object.hasOwn(pack, 'id') || typeof pack.id !== 'string' || pack.id.length === 0) refuse('bad_mash', 'a member has no id');
+  const members = Object.freeze([...packs]);
+  const declared = new Map();
+  for (const pack of members) {
+    let memberId;
+    let memberDecide;
+    let memberApplies;
+    try {
+      memberId = pack && Object.hasOwn(pack, 'id') ? pack.id : undefined;
+      memberDecide = pack && Object.hasOwn(pack, 'decide') ? pack.decide : undefined;
+      memberApplies = pack && Object.hasOwn(pack, 'appliesTo') ? pack.appliesTo : undefined;
+    } catch (error) {
+      refuse('bad_mash', `a member could not be read: ${errorText(error)}`);
+    }
+    if (typeof memberDecide !== 'function') refuse('bad_mash', 'a member has no decide()');
+    if (typeof memberId !== 'string' || memberId.length === 0) refuse('bad_mash', 'a member has no id');
     // A member's hook table crosses the same door a pack's does at load, so a
-    // mash cannot accept a hook the loader would have refused. Without this the
-    // builder below silently skipped a member's non-function hook.
-    packHooks(pack);
+    // mash cannot accept a hook the loader would have refused. The returned
+    // copy is the table every later pass uses, never `pack.hooks` again.
+    const memberHooks = packHooks(pack, memberId);
+    declared.set(pack, Object.freeze({
+      id: memberId,
+      decide: memberDecide,
+      appliesTo: typeof memberApplies === 'function' ? memberApplies : null,
+      hooks: memberHooks,
+    }));
   }
 
-  const members = Object.freeze([...packs]);
-  const name = id ?? `mash(${members.map((pack) => pack.id).join('+')})`;
+  const name = id ?? `mash(${members.map((pack) => declared.get(pack).id).join('+')})`;
 
   return {
     id: name,
@@ -45,7 +62,10 @@ export function mash(packs, options = {}) {
     members,
 
     appliesTo(event) {
-      return members.some((pack) => (Object.hasOwn(pack, 'appliesTo') && typeof pack.appliesTo === 'function' ? pack.appliesTo(event) : true));
+      return members.some((pack) => {
+        const member = declared.get(pack);
+        return member.appliesTo ? member.appliesTo(event) : true;
+      });
     },
 
     decide(context) {
@@ -57,14 +77,15 @@ export function mash(packs, options = {}) {
       let winner = null;
 
       for (const pack of members) {
-        if (Object.hasOwn(pack, 'appliesTo') && typeof pack.appliesTo === 'function' && !pack.appliesTo(event)) continue;
+        const member = declared.get(pack);
+        if (member.appliesTo && !member.appliesTo(event)) continue;
         // A member is a pack, so its decision crosses the same door. Without
         // this, an action the contract refuses is merely not the most
-        // restrictive, and a missing reason is laundered into `${pack.id}: `.
-        const decided = assertDecision(pack.decide(context));
-        considered.push({ pack: pack.id, action: decided.action });
+        // restrictive, and a missing reason is laundered into `${member.id}: `.
+        const decided = assertDecision(member.decide(context));
+        considered.push({ pack: member.id, action: decided.action });
         if (!winner || RESTRICTIVENESS[decided.action] > RESTRICTIVENESS[winner.decided.action]) {
-          winner = { pack, decided };
+          winner = { id: member.id, decided };
         }
       }
 
@@ -80,9 +101,9 @@ export function mash(packs, options = {}) {
 
       return decision({
         ...winner.decided,
-        reason: `${winner.pack.id}: ${winner.decided.reason}`.trim(),
+        reason: `${winner.id}: ${winner.decided.reason}`.trim(),
         key: winner.decided.key ?? event.key ?? null,
-        extra: { ...(winner.decided.extra ?? {}), mash: { decidedBy: winner.pack.id, considered } },
+        extra: { ...(winner.decided.extra ?? {}), mash: { decidedBy: winner.id, considered } },
       });
     },
 
@@ -100,10 +121,14 @@ export function mash(packs, options = {}) {
         ['beforeDecide', 'afterDecide', 'afterForward', 'onRefusal']
           .map((point) => {
             const fns = members
-              .filter((pack) => Object.hasOwn(pack, 'hooks')
-                && Object.hasOwn(pack.hooks ?? {}, point)
-                && typeof pack.hooks[point] === 'function')
-              .map((pack) => ({ id: pack.id, fn: pack.hooks[point] }));
+              .filter((pack) => {
+                const member = declared.get(pack);
+                return Object.hasOwn(member.hooks, point) && typeof member.hooks[point] === 'function';
+              })
+              .map((pack) => {
+                const member = declared.get(pack);
+                return { id: member.id, fn: member.hooks[point] };
+              });
             return [point, fns.length === 0 ? undefined : (context) => {
               for (const { id, fn } of fns) callHook(fn, `${id} at ${point}`, context);
             }];
