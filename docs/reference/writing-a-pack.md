@@ -124,6 +124,8 @@ const firewall = mash([myOwnPack, shippedSecretScan, shippedHeaderPolicy]);
 Four things follow:
 
 - a member whose `appliesTo` is false is not consulted, and if no member applies the mash forwards with `no member applies`,
+- a member whose `appliesTo` throws is `bad_mash`, and a member's own refusal passes through with its code,
+
 - a refusal in any member stops the mash, and the refusal is the member's own, with its own code,
 - the receipt names the member that decided, so a mash stays auditable,
 - a member's hooks run through the mash in member order.

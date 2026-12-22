@@ -277,6 +277,22 @@ test('a mash decider called without an event is bad_event', () => {
   }
 });
 
+test('a member appliesTo that throws is a bad_mash refusal, not a stack', () => {
+  const broken = {
+    ...pack('broken', ACTION.FORWARD),
+    appliesTo() { throw new Error('no answer'); },
+  };
+  const combined = mash([broken]);
+  assert.throws(() => combined.appliesTo(event()), code('bad_mash'));
+  assert.throws(() => combined.decide({ event: event() }), code('bad_mash'));
+
+  const refusing = {
+    ...pack('refusing', ACTION.FORWARD),
+    appliesTo() { refuse('secret_in_payload', 'the predicate saw a token'); },
+  };
+  assert.throws(() => mash([refusing]).appliesTo(event()), code('secret_in_payload'), 'a member refusal keeps its own code');
+});
+
 test('a member appliesTo is read from its own fields', () => {
   const member = Object.assign(
     Object.create({ appliesTo: () => false }),
