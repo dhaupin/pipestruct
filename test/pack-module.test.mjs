@@ -40,6 +40,18 @@ test('a .js entry in a CommonJS tree is refused with the .mjs fix', async (t) =>
   refuses(() => runWorker({ packDir: dir, events: [] }), 'bad_manifest');
 });
 
+test('a pack whose id is not a string is bad_pack, not a TypeError', async (t) => {
+  const dir = tree(t, { entry: 'index.mjs' });
+  writeFileSync(
+    join(dir, 'index.mjs'),
+    "export default { id: Symbol('other'), decide() { return { verdict: 'HELD', action: 'forward', reason: 'ok' }; } };\n",
+  );
+  await assert.rejects(
+    loadPack(dir),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_pack' && /Symbol\(other\)/.test(error.detail),
+  );
+});
+
 test('a .mjs entry loads whatever the project says', async (t) => {
   const dir = tree(t, { entry: 'index.mjs' });
   const pack = await loadPack(dir);

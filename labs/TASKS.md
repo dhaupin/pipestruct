@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (thirty-sixth hardening pass promoted at #136, `779c3da`: 748 tests, version 1.0.0, doctor PASS, thirty-five changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (thirty-seventh hardening pass staged after the thirty-sixth was promoted at #136 and recorded at #137, `752c8e5`: 749 tests, version 1.0.0, doctor PASS, thirty-six changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -597,6 +597,11 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `watchTraveler` refuses a clock return that is not a finite number.
 - [x] `test/traveler.test.mjs` holds the hostile document and clock cases.
 - [x] `changelog.d/hardening-traveler-names.md` carries the note; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the thirty-seventh hardening pass (2026-12-21)
+- [x] `loadPack` names a non-string module id through `show` in `bad_pack`.
+- [x] `test/pack-module.test.mjs` loads a `Symbol` id.
+- [x] `changelog.d/hardening-pack-id.md` carries the note; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
