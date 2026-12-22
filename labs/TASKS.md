@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (forty-fourth hardening pass promoted at #152, `5c57a34`: 755 tests, version 1.0.0, doctor PASS, forty-three changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (forty-fifth hardening pass staged after the forty-fourth was promoted at #152 and recorded at #153, `e41bca9`: 755 tests, version 1.0.0, doctor PASS, forty-four changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -638,6 +638,11 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] A classifier rule with a non-string class is refused through `show`.
 - [x] `test/classify-core.test.mjs` refuses a rule whose class is a `Symbol`.
 - [x] `changelog.d/hardening-classifier-class-name.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the forty-fifth hardening pass (2026-12-21)
+- [x] Agent tool, stage and permission-mode refusals name the value through `show`.
+- [x] `test/agent-schema.test.mjs` refuses a `Symbol` in each vocabulary.
+- [x] `changelog.d/hardening-agent-vocabulary-name.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

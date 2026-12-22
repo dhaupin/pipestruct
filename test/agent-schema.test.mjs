@@ -55,6 +55,10 @@ test('a tool outside the vocabulary is refused by name', () => {
     () => assertAgent({ name: 'a', description: 'b', tools: ['terminal', 'telepathy'] }),
     (error) => code('bad_manifest')(error) && /telepathy/.test(error.detail),
   );
+  assert.throws(
+    () => assertAgent({ name: 'a', description: 'b', tools: ['terminal', Symbol('telepathy')] }),
+    (error) => code('bad_manifest')(error) && /Symbol\(telepathy\)/.test(error.detail),
+  );
   assert.throws(() => assertAgent({ name: 'a', description: 'b', tools: ['terminal', 'terminal'] }), code('bad_manifest'));
   assert.throws(() => assertAgent({ name: 'a', description: 'b', tools: [] }), code('bad_manifest'));
 });
@@ -84,8 +88,16 @@ test('the gate names a provider, a subject from the vocabulary, and stages from 
     code('bad_manifest'),
   );
   assert.throws(
+    () => assertAgent({ name: 'a', description: 'b', tools: ['terminal'], permission_mode: Symbol('confirm_risky') }),
+    (error) => code('bad_manifest')(error) && /Symbol\(confirm_risky\)/.test(error.detail),
+  );
+  assert.throws(
     () => assertAgent({ name: 'a', description: 'b', tools: ['terminal'], gate: { provider: 'x', subject: 'token', stages: ['request/later'] } }),
     (error) => code('bad_manifest')(error) && /request\/later/.test(error.detail),
+  );
+  assert.throws(
+    () => assertAgent({ name: 'a', description: 'b', tools: ['terminal'], gate: { provider: 'x', subject: 'token', stages: [Symbol('request/later')] } }),
+    (error) => code('bad_manifest')(error) && /Symbol\(request\/later\)/.test(error.detail),
   );
   assert.throws(
     () => assertAgent({ name: 'a', description: 'b', tools: ['terminal'], gate: { provider: 'x', subject: 'token', stages: ['ci/after'], budget: { limit: 0, window: '1h' } } }),
