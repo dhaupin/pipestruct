@@ -73,6 +73,16 @@ test('an in-flight cap without a subject is refused, because a cap with no owner
   );
 });
 
+test('the in-flight table is capped rather than growing with every subject', () => {
+  assert.throws(() => createInFlight({ limit: 1, maxSubjects: 0 }), code('bad_event'));
+  const gate = createInFlight({ limit: 2, maxSubjects: 1 });
+  assert.equal(gate.acquire(token('ghp_1')), true);
+  assert.throws(() => gate.acquire(token('ghp_2')), code('budget_exhausted'));
+  gate.release(token('ghp_1'));
+  assert.equal(gate.acquire(token('ghp_2')), true);
+  assert.equal(gate.inFlightFor(token('ghp_2')), 1);
+});
+
 test('the in-flight deferral is jittered by the call id and replays identically', async () => {
   const run = async () => {
     const gate = createInFlight({ limit: 1, waitMs: 1000 });

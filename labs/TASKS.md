@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (sixtieth hardening pass promoted at #184, `0576763`: 768 tests, version 1.0.0, doctor PASS, fifty-nine changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (sixty-first hardening pass staged after the sixtieth was promoted at #184 and recorded at #185, `d430d66`: 769 tests, version 1.0.0, doctor PASS, sixty changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -721,6 +721,12 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/doors.test.mjs` covers a FIFO in a child with a timeout and a regular round-trip.
 - [x] `docs/reference/pipe-contract.md` records the output-path rule.
 - [x] `changelog.d/hardening-output-fifo.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the sixty-first hardening pass (2026-12-21)
+- [x] `createInFlight` caps its subject table with `maxSubjects` and refuses a new row as `budget_exhausted` instead of growing without bound.
+- [x] The handle is frozen, and `test/in-flight.test.mjs` proves the cap and the release.
+- [x] `docs/reference/classifiers.md` records the fifth tooth.
+- [x] `changelog.d/hardening-in-flight-cap.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
