@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (thirteenth hardening pass staged after the twelfth was promoted at #86, `190ec6e`: 714 tests, version 1.0.0, doctor PASS, twelve changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (thirteenth hardening pass promoted at #88, `a37531b`: 714 tests, version 1.0.0, doctor PASS, twelve changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -485,7 +485,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] A nested value that cannot be read during the freeze is a refusal. A getter on a nested payload property escaped as its own error, so the read is guarded and refuses `bad_event` with a printable detail. `test/harness.test.mjs` holds the throwing getter.
 - [x] `changelog.d/hardening-deep-freeze.md` carries the notes; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the thirteenth hardening pass (2026-12-21)
+## 1.0.1 - the thirteenth hardening pass (2026-12-21, promoted at #88)
 - [x] A JSON file read accepts a regular file only. A FIFO blocked the read forever and `/dev/zero` streamed without end, because the size check only ran when the path was a file. `readJsonFile` refuses any other path with the verb's own code, and `test/refusals.test.mjs` holds the device case.
 - [x] `changelog.d/hardening-regular-file-read.md` carries the notes; no 1.0.x tag is created in this pass.
 
