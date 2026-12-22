@@ -170,3 +170,4 @@ Not an identity provider. A traveler id is a label, not an authenticated princip
 Not a sandbox. Same as the layers: this stops accidents, lazy privilege grabs and a community contribution that wants a socket it never needed. It does not stop a determined attacker with code execution in the same process.
 
 Not persistent. A registry is built in memory by whoever starts the process. Persisting it, signing it and shipping it between machines is the traveler question, and it is open.
+A document is loaded whole or not at all. If a later object, group or schema is refused, every declaration the same document already applied is rolled back before the refusal leaves, so a caller that catches the refusal does not hold a fabric nobody approved.

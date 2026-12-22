@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (fifty-sixth hardening pass promoted at #176, `e2fc726`: 763 tests, version 1.0.0, doctor PASS, fifty-five changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (fifty-seventh hardening pass staged after the fifty-sixth was promoted at #176 and recorded at #177, `e55ae3a`: 764 tests, version 1.0.0, doctor PASS, fifty-six changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -699,6 +699,11 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] A declared key no longer resets a serial rule's weight to 1; the price and `weighed` survive.
 - [x] `test/weight.test.mjs` covers a serial rule with `weight: 5` and a declared key.
 - [x] `changelog.d/hardening-declared-weight.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the fifty-seventh hardening pass (2026-12-21)
+- [x] `fabric.load` is atomic: a refused document restores the objects, groups and schemas it had before the call.
+- [x] `test/fabric.test.mjs` proves a good group before a refused one is rolled back.
+- [x] `changelog.d/hardening-fabric-atomic.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

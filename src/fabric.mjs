@@ -80,13 +80,13 @@ const assertShape = (value, where) => {
 };
 
 export function createFabric() {
-  const objects = new Map();
-  const groups = new Map();
+  const objects_ = new Map();
+  const groups_ = new Map();
   const travelers = new Map();
-  const schemas = new Map();
+  const schemas_ = new Map();
 
   const assertObject = (objectKey) => {
-    if (!objects.has(objectKey)) refuse('unknown_object', objectKey);
+    if (!objects_.has(objectKey)) refuse('unknown_object', objectKey);
     return objectKey;
   };
 
@@ -95,10 +95,10 @@ export function createFabric() {
   // because resolve() recurses, and a stack overflow is a bad way to find out
   // that the data model changed.
   const resolve = (groupId, seen = []) => {
-    if (!groups.has(groupId)) refuse('unknown_group', groupId);
+    if (!groups_.has(groupId)) refuse('unknown_group', groupId);
     if (seen.includes(groupId)) refuse('group_cycle', [...seen, groupId].join(' -> '));
 
-    const group = groups.get(groupId);
+    const group = groups_.get(groupId);
     const permissions = new Set(group.permissions);
     const reach = new Set(group.objects);
     for (const included of group.includes) {
@@ -115,15 +115,15 @@ export function createFabric() {
       if (!OBJECT_KINDS.includes(kind)) refuse('unknown_object', `kind ${show(kind)}`);
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_object', `kind ${show(kind)} needs an id`);
       const objectKey = key(kind, id);
-      if (objects.has(objectKey)) refuse('duplicate_object', objectKey);
-      objects.set(objectKey, Object.freeze({ kind, id }));
+      if (objects_.has(objectKey)) refuse('duplicate_object', objectKey);
+      objects_.set(objectKey, Object.freeze({ kind, id }));
       return objectKey;
     },
 
     group(declaration) {
       const { id, permissions = [], objects: reach = [], includes = [] } = { ...assertShape(declaration, 'a group') };
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_group', 'a group needs an id');
-      if (groups.has(id)) refuse('duplicate_group', id);
+      if (groups_.has(id)) refuse('duplicate_group', id);
       assertList(permissions, `${id}.permissions`);
       assertList(reach, `${id}.objects`);
       assertList(includes, `${id}.includes`);
@@ -137,10 +137,10 @@ export function createFabric() {
         assertObject(objectKey);
       }
       for (const included of includes) {
-        if (!groups.has(included)) refuse('unknown_group', `${id} includes ${show(included)}`);
+        if (!groups_.has(included)) refuse('unknown_group', `${id} includes ${show(included)}`);
       }
 
-      groups.set(id, Object.freeze({
+      groups_.set(id, Object.freeze({
         id,
         permissions: Object.freeze([...new Set(permissions)]),
         objects: Object.freeze([...new Set(reach)]),
@@ -219,7 +219,7 @@ export function createFabric() {
         refuse('unknown_schema', `${id}: a schema version is a positive whole number, got ${show(version)}`);
       }
       const name = `${id}/${version}`;
-      if (schemas.has(name)) refuse('duplicate_schema', name);
+      if (schemas_.has(name)) refuse('duplicate_schema', name);
       assertList(required, `${name}.required`);
       assertShape(fields, `${name}.fields`);
 
@@ -235,7 +235,7 @@ export function createFabric() {
         }
       }
 
-      schemas.set(name, Object.freeze({
+      schemas_.set(name, Object.freeze({
         name,
         required: Object.freeze([...required]),
         fields: Object.freeze({ ...fields }),
@@ -246,7 +246,7 @@ export function createFabric() {
     validate(declaration) {
       const { schema, value } = { ...assertShape(declaration, 'a validation') };
       const name = typeof schema === 'string' ? schema : show(schema);
-      const shape = schemas.get(name);
+      const shape = schemas_.get(name);
       if (!shape) refuse('unknown_schema', name);
       if (value === null || typeof value !== 'object' || Array.isArray(value)) {
         refuse('schema_violation', `${name}: value is not an object`);
@@ -274,9 +274,29 @@ export function createFabric() {
       const schemas = optionalList(ownDocument.schemas, 'the registry schemas');
       const objects = optionalList(ownDocument.objects, 'the registry objects');
       const groups = optionalList(ownDocument.groups, 'the registry groups');
-      for (const shape of schemas) fabric.schema(shape);
-      for (const object of objects) fabric.object(object);
-      for (const group of groups) fabric.group(group);
+      // A document is loaded whole or not at all. Applying it one declaration
+      // at a time left every earlier object, group and schema in place when a
+      // later one was refused, so a caller that caught the refusal held a
+      // fabric nobody approved. The snapshot is restored on the way out.
+      const before = {
+        schemas: new Map(schemas_),
+        objects: new Map(objects_),
+        groups: new Map(groups_),
+      };
+      const restore = (map, saved) => {
+        map.clear();
+        for (const [name, value] of saved) map.set(name, value);
+      };
+      try {
+        for (const shape of schemas) fabric.schema(shape);
+        for (const object of objects) fabric.object(object);
+        for (const group of groups) fabric.group(group);
+      } catch (error) {
+        restore(schemas_, before.schemas);
+        restore(objects_, before.objects);
+        restore(groups_, before.groups);
+        throw error;
+      }
       return fabric;
     },
 
@@ -289,8 +309,8 @@ export function createFabric() {
 
     inspect() {
       return {
-        objects: [...objects.keys()].sort(),
-        groups: [...groups.values()]
+        objects: [...objects_.keys()].sort(),
+        groups: [...groups_.values()]
           .map((group) => ({
             id: group.id,
             permissions: [...group.permissions].sort(),
@@ -298,7 +318,7 @@ export function createFabric() {
             includes: [...group.includes].sort(),
           }))
           .sort((a, b) => a.id.localeCompare(b.id)),
-        schemas: [...schemas.keys()].sort(),
+        schemas: [...schemas_.keys()].sort(),
         travelers: [...travelers.values()]
           .map((live) => ({
             id: live.traveler.id,
