@@ -95,6 +95,59 @@ test('spending without a value is refused: a budget with no owner is a number, n
   assert.throws(() => budgets.spend({ kind: 'token', value: null }), (error) => isRefusal(error) && error.code === 'bad_event');
 });
 
+test('a single subject is read once, so a getter cannot spend one plan from two rows', async () => {
+  let kindReads = 0;
+  let valueReads = 0;
+  const flip = {
+    get kind() {
+      kindReads += 1;
+      return kindReads === 1 ? SUBJECT.TOKEN : SUBJECT.ACCOUNT;
+    },
+    get value() {
+      valueReads += 1;
+      return valueReads === 1 ? 'ghp_1' : 'ghp_2';
+    },
+  };
+  const plan = planWrites([
+    { id: 'a', method: 'POST', path: '/repos/o/r/issues/1/comments', payload: 'a' },
+    { id: 'b', method: 'POST', path: '/repos/o/r/issues/1/comments', payload: 'b' },
+  ]);
+  const result = await sendPlan(plan, () => ({ status: 201 }), {
+    budgets: createSubjectBudgets({ limit: 5 }),
+    subject: flip,
+  });
+  assert.equal(result.sent.length, 2);
+  assert.equal(kindReads, 1, 'the kind was read once');
+  assert.equal(valueReads, 1, 'the value was read once');
+});
+
+test('a subject whose fields cannot be read is bad_event, not a raw error', async () => {
+  const budgets = createSubjectBudgets({ limit: 5 });
+  const plan = planWrites([{ id: 'a', method: 'POST', path: '/repos/o/r/issues/1/comments', payload: 'a' }]);
+  const hostile = { value: 'ghp_1' };
+  Object.defineProperty(hostile, 'kind', { get() { throw new Error('no kind'); } });
+  await assert.rejects(
+    sendPlan(plan, () => ({ status: 201 }), { budgets, subject: hostile }),
+    (error) => isRefusal(error) && error.code === 'bad_event',
+  );
+
+  const entrySubject = { id: 'a', subject: hostile };
+  await assert.rejects(
+    sendPlan({ calls: [entrySubject] }, () => ({ status: 201 }), { budgets, subject: token('ghp_1') }),
+    (error) => isRefusal(error) && error.code === 'bad_event',
+  );
+});
+
+test('a subject without a kind is refused, because a value with no row is not a subject', async () => {
+  await assert.rejects(
+    sendPlan(planWrites([{ id: 'a', method: 'POST', path: '/repos/o/r/issues/1/comments', payload: 'a' }]), () => ({ status: 201 }), {
+      budgets: createSubjectBudgets({ limit: 5 }),
+      subject: { value: 'ghp_1' },
+    }),
+    (error) => isRefusal(error) && error.code === 'bad_event',
+  );
+});
+
 test('the subject table is capped, and the cap refuses instead of forgetting', () => {
   const budgets = createSubjectBudgets({ limit: 1, maxSubjects: 2 });
   assert.equal(budgets.spend(token('a')), true);

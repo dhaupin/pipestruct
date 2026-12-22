@@ -1,8 +1,8 @@
 import { githubRest } from '../../classifiers/github-rest.mjs';
 import { backoffFromHeaders } from '../../src/classify.mjs';
-import { SUBJECT } from '../../src/budget.mjs';
+import { SUBJECT, SUBJECTS } from '../../src/budget.mjs';
 import { OP_CLASS, OP_CLASSES } from '../../src/contract.mjs';
-import { assertOptions, errorText, payloadJson, refuse, show, UNSENDABLE } from '../../src/refusals.mjs';
+import { assertOptions, errorText, isRefusal, payloadJson, refuse, show, UNSENDABLE } from '../../src/refusals.mjs';
 import { coalesce, deferEvent, jitter, pace, squash } from '../../src/levers.mjs';
 
 // The two halves of the gate. `planWrites` decides which logical operations
@@ -287,18 +287,76 @@ const MAX_WAIT_SECONDS = 60 * 60;
 // because one value answering for two rows is the engine guessing. The same
 // reading is used by writes and reads, so one call cannot be counted two ways.
 function subjectRow({ subject, subjects }) {
+  // The single subject is read once, before the plan is walked. A getter that
+  // answered `token` for the first call and `account` for the second used to
+  // spend one plan from two rows, which is the guess this option exists to
+  // refuse.
+  let singleKind = null;
+  let singleValue = null;
+  if (subject !== null) {
+    if (typeof subject !== 'object' || Array.isArray(subject)) {
+      refuse('bad_event', 'a subject is an object with a kind and a value');
+    }
+    let kind;
+    let value;
+    try {
+      ({ kind, value } = subject);
+    } catch (error) {
+      if (isRefusal(error)) throw error;
+      refuse('bad_event', `a subject could not be read: ${errorText(error)}`);
+    }
+    if (!SUBJECTS.includes(kind)) {
+      refuse('bad_event', `a subject kind must be one of ${SUBJECTS.join(', ')}, got ${show(kind)}`);
+    }
+    singleKind = kind;
+    singleValue = value;
+  }
+
   return (entry) => {
-    const kind = entry.subject?.kind ?? SUBJECT.TOKEN;
-    let value = null;
-    if (typeof subjects === 'function') value = subjects({ ...entry, kind });
-    else if (subjects && typeof subjects === 'object') value = subjects[kind] ?? null;
-    else if (subject) {
-      if (subject.kind && subject.kind !== kind) {
-        const wanted = typeof kind === 'string' ? kind : show(kind);
-        const given = typeof subject.kind === 'string' ? subject.kind : show(subject.kind);
-        refuse('bad_event', `this plan spends per ${wanted} and the subject is a ${given}: pass subjects so each call spends from its own row`);
+    let entrySubject;
+    try {
+      entrySubject = entry.subject;
+    } catch (error) {
+      if (isRefusal(error)) throw error;
+      refuse('bad_event', `${entry.id}: the call subject could not be read: ${errorText(error)}`);
+    }
+    let kind = SUBJECT.TOKEN;
+    if (entrySubject !== undefined && entrySubject !== null) {
+      if (typeof entrySubject !== 'object' || Array.isArray(entrySubject)) {
+        refuse('bad_event', `${entry.id}: a call subject is an object`);
       }
-      value = subject.value;
+      let ownKind;
+      try {
+        ({ kind: ownKind } = entrySubject);
+      } catch (error) {
+        if (isRefusal(error)) throw error;
+        refuse('bad_event', `${entry.id}: the call subject could not be read: ${errorText(error)}`);
+      }
+      if (ownKind !== undefined && ownKind !== null) kind = ownKind;
+    }
+    if (!SUBJECTS.includes(kind)) {
+      refuse('bad_event', `${entry.id}: a subject kind must be one of ${SUBJECTS.join(', ')}, got ${show(kind)}`);
+    }
+    let value = null;
+    if (typeof subjects === 'function') {
+      try {
+        value = subjects({ ...entry, kind });
+      } catch (error) {
+        if (isRefusal(error)) throw error;
+        refuse('bad_event', `${entry.id}: the subjects function could not be read: ${errorText(error)}`);
+      }
+    } else if (subjects && typeof subjects === 'object') {
+      try {
+        value = subjects[kind] ?? null;
+      } catch (error) {
+        if (isRefusal(error)) throw error;
+        refuse('bad_event', `${entry.id}: the subject value could not be read: ${errorText(error)}`);
+      }
+    } else if (singleKind !== null) {
+      if (singleKind !== kind) {
+        refuse('bad_event', `this plan spends per ${kind} and the subject is a ${singleKind}: pass subjects so each call spends from its own row`);
+      }
+      value = singleValue;
     }
     if (typeof value !== 'string' || value.length === 0) {
       const label = typeof kind === 'string' ? kind : show(kind);

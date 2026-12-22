@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (eighty-fourth hardening pass promoted at #229, `95020f6`: 798 tests, version 1.0.0, doctor PASS, eighty-three changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (eighty-fifth hardening pass staged after the eighty-fourth was promoted at #229 and recorded at #230, `745b8bd`: 801 tests, version 1.0.0, doctor PASS, eighty-four changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -870,6 +870,13 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/response-cache.test.mjs` covers a throwing cache field, a method that changes after the gate, and a non-string etag.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the cache read-once rule.
 - [x] `changelog.d/hardening-cache-read-once.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the eighty-fifth hardening pass (2026-12-21)
+- [x] `connectors/github-rest/gate.js` copies a single `subject` once before the plan is walked, so a getter cannot spend one plan from two rows.
+- [x] A subject must name a kind, and a call subject, `subjects` function or `subjects` table that cannot be read is `bad_event`.
+- [x] `test/subject-budget.test.mjs` covers a changing subject, a throwing subject and call subject, and a subject with no kind.
+- [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the subject rule.
+- [x] `changelog.d/hardening-subject-read-once.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
