@@ -301,3 +301,5 @@ Coalescing means the newer write wins and the older is named as superseded. For 
 `abort` is refused on any class without a loser. A `serial` write has no earlier version to stop, and a `squashable` merge has no loser at all: its parts all survive into the union. `test/abort.test.mjs` holds both refusals and the three lists (a call's `from`, `superseded`, `cancellations`) to the no-loss rule.
 
 It is no longer a proposal with a test provider. The shipped `openai-agents` provider declares `abort` on a chat completion that names its conversation, so a newer turn cancels the one still streaming; `test/agent-classifier.test.mjs` proves the plan's `cancellations` list and `test/classifier-when.test.mjs` proves the `when` predicate that lets the same route carry both classes.
+
+An etag is a header value, and the cache is the second door into `If-None-Match`: a stored etag carrying CR, LF or NUL is `bad_event`, whether it arrived on a response or from a custom cache. The connector checks the same rule on an event, so all three doors agree.

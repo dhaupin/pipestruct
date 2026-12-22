@@ -190,4 +190,6 @@ Every public function in the frame takes an options object, and each one refuses
 
 ## Output paths
 
+A header value this engine reuses is held to the same rule as one it reads from an event: the cache refuses a stored etag carrying a control character, and the read path refuses it again before the wire.
+
 A path this engine writes is held to the same rule as a path it reads: a directory, a FIFO or a device is `bad_usage`, refused before the write. The trace path is checked before the run, and every other output is checked when it is opened.

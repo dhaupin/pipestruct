@@ -1,13 +1,9 @@
-import { assertOptions, refuse, show } from '../../src/refusals.mjs';
+import { assertOptions, refuse, show, UNSENDABLE } from '../../src/refusals.mjs';
 
 // The methods a GitHub REST request may carry. Anything else - a method with a
 // space in it, a method that is really a request line - is refused rather than
 // handed to a transport that might be literal about it.
 const METHODS = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
-// A field value carrying CR, LF or NUL ends the header it is in, and what
-// follows arrives as a header nobody asked for.
-const UNSENDABLE = /[\u0000-\u001f\u007f]/;
-
 export default {
   id: 'github-rest',
   title: 'GitHub REST request shape',

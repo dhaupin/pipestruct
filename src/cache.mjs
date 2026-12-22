@@ -1,5 +1,5 @@
 import { subjectKey } from './budget.mjs';
-import { assertOptions, refuse, show } from './refusals.mjs';
+import { assertOptions, refuse, show, UNSENDABLE } from './refusals.mjs';
 
 // A conditional request answered 304 costs nothing at the forge, so the body a
 // reader already has is worth keeping. The cache stores an entry only when the
@@ -64,6 +64,9 @@ export function createResponseCache(options = {}) {
       if (typeof etag !== 'string' || etag.length === 0) {
         entries.delete(key);
         return null;
+      }
+      if (UNSENDABLE.test(etag)) {
+        refuse('bad_event', 'a cache etag carrying a control character cannot be sent as If-None-Match');
       }
       if (!Number.isInteger(status) || status < 100 || status > 599) {
         refuse('bad_event', `a cached response status is a whole number from 100 to 599, got ${show(status)}`);
