@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (forty-ninth hardening pass staged after the forty-eighth was promoted at #160 and recorded at #161, `4db440d`: 756 tests, version 1.0.0, doctor PASS, forty-eight changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (forty-ninth hardening pass promoted at #162, `17fe6ed`: 756 tests, version 1.0.0, doctor PASS, forty-eight changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -659,7 +659,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/doors.test.mjs` refuses a missing deadline and a `Symbol` deadline.
 - [x] `changelog.d/hardening-expire-deadline.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the forty-ninth hardening pass (2026-12-21)
+## 1.1.0 - the forty-ninth hardening pass (2026-12-21, promoted at #162)
 - [x] A foreign pack with a non-object or nameless `pack.json` is `bad_manifest`, not a `TypeError`.
 - [x] `test/worker-wire.test.mjs` covers both shapes and asserts the refusal is not an engine error.
 - [x] `changelog.d/hardening-foreign-manifest.md` carries the note; no tag is created in this pass.
