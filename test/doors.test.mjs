@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import thisRecord from '../adapters/this-record/index.js';
 import githubRest from '../connectors/github-rest/index.js';
@@ -14,7 +18,7 @@ import { forbiddenIn, assertService } from '../src/layers.mjs';
 import { createLedgerBudget } from '../src/ledger.mjs';
 import { coalesce, createInFlight, deferEvent, expire, jitter, orderPerKey, pace, squash } from '../src/levers.mjs';
 import { loadPack } from '../src/packs.mjs';
-import { PipeRefusal, payloadJson, readJsonFile, writeJsonFile } from '../src/refusals.mjs';
+import { PipeRefusal, payloadJson, readJsonFile, writeBytesFile, writeJsonFile } from '../src/refusals.mjs';
 import { assertRecord, fanoutFor, originFor, receiptFor, recipeFor, recordsFor } from '../src/records.mjs';
 import { createRegistry } from '../src/registry.mjs';
 import { createRenderings, resolveRendering } from '../src/renderings.mjs';
@@ -206,6 +210,26 @@ test('a serving frame refuses a port it cannot bind', () => {
   assert.throws(() => httpSrv.bind({ registry, port: -1 }), code('bad_usage'));
   assert.throws(() => httpSrv.bind({ registry, port: 70000 }), code('bad_usage'));
   assert.throws(() => httpSrv.bind({ registry, host: '' }), code('bad_usage'));
+});
+
+test('an output path that is not a regular file is refused, not opened', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-write-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const fifo = join(dir, 'out.fifo');
+  const made = spawnSync('mkfifo', [fifo]);
+  if (made.status !== 0) {
+    t.skip('mkfifo is not available');
+    return;
+  }
+  const program = `import { writeBytesFile } from ${JSON.stringify(new URL('../src/refusals.mjs', import.meta.url).href)};
+try { writeBytesFile(${JSON.stringify(fifo)}, 'x'); } catch (error) { process.exit(error.code === 'bad_usage' ? 0 : 3); }
+process.exit(4);`;
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval', program], { timeout: 3000, encoding: 'utf8' });
+  assert.equal(result.status, 0, `${result.status} ${result.stderr}`);
+
+  const regular = join(dir, 'out.json');
+  writeBytesFile(regular, 'ok');
+  assert.equal(readFileSync(regular, 'utf8'), 'ok');
 });
 
 test('a file door refuses a path that is not a non-empty string', () => {
