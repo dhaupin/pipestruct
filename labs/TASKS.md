@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (fifty-third hardening pass staged after the fifty-second was promoted at #168 and recorded at #169, `dd8f2ba`: 759 tests, version 1.0.0, doctor PASS, fifty-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (fifty-third hardening pass promoted at #170, `c360e52`: 759 tests, version 1.0.0, doctor PASS, fifty-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -679,7 +679,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/gate-conformance.test.mjs` proves `call:a` and `call:b` with their own `from` lists.
 - [x] `changelog.d/hardening-keyless-coalesce.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the fifty-third hardening pass (2026-12-21)
+## 1.1.0 - the fifty-third hardening pass (2026-12-21, promoted at #170)
 - [x] `replay` validates a foreign `pack.json` through the same `manifestName` helper as `run`, so `null` is `bad_manifest` rather than a `TypeError`.
 - [x] `test/worker-wire.test.mjs` replays `null` and `{}` manifests and asserts no stack.
 - [x] `changelog.d/hardening-replay-manifest.md` carries the note; no tag is created in this pass.
