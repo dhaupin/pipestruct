@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (thirty-first hardening pass promoted at #126, `5f42d86`: 741 tests, version 1.0.0, doctor PASS, thirty changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (thirty-second hardening pass staged after the thirty-first was promoted at #126 and recorded at #127, `de2d27f`: 742 tests, version 1.0.0, doctor PASS, thirty-one changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -571,6 +571,11 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] Python and PHP render a refusal detail through `show` instead of interpolating it.
 - [x] A non-hashable Python refusal code is `unregistered_code`, the same as PHP.
 - [x] `changelog.d/hardening-port-refusals.md` carries the note; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the thirty-second hardening pass (2026-12-21)
+- [x] `PipeRefusal` renders an unregistered code through `show` instead of interpolating it.
+- [x] `test/refusals.test.mjs` holds a `Symbol` and a `BigInt` code.
+- [x] `changelog.d/hardening-refusal-code.md` carries the note; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

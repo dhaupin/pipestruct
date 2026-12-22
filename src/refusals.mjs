@@ -18,10 +18,11 @@ export class PipeRefusal extends Error {
       : (typeof detail === 'string' ? detail : show(detail));
     const registered = REGISTERED.has(code);
     const finalCode = registered ? code : 'unregistered_code';
+    const label = typeof code === 'string' ? code : show(code);
     super(
       registered
         ? `${PREFIX}${code}${text ? `: ${text}` : ''}`
-        : `${PREFIX}unregistered_code: ${code}${text ? `: ${text}` : ''}`,
+        : `${PREFIX}unregistered_code: ${label}${text ? `: ${text}` : ''}`,
     );
     this.name = 'PipeRefusal';
     this.code = finalCode;
