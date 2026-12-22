@@ -228,3 +228,11 @@ test('a cache key refuses a method, path or cap it cannot name', () => {
   assert.throws(() => cache.key({ subject, method: 'GET', path: Object.create(null) }), code('bad_event'));
   assert.throws(() => createResponseCache({ maxEntries: Symbol('cap') }), code('bad_event'));
 });
+
+test('a cache key refuses a subject with no value, because null is every tenant at once', () => {
+  const cache = createResponseCache();
+  assert.throws(
+    () => cache.key({ subject: { kind: SUBJECT.TOKEN, value: null }, method: 'GET', path: '/a' }),
+    code('bad_event'),
+  );
+});

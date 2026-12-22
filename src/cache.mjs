@@ -28,8 +28,15 @@ export function createResponseCache(options = {}) {
     if (path !== undefined && path !== null && typeof path !== 'string') {
       refuse('bad_event', `a cache path is a string, got ${show(path)}`);
     }
+    // A null subject is not one row with no name, it is every tenant at once:
+    // the key would match the next caller that also omitted a value. The gate
+    // already refuses that at its own door; this is the door the cache opens.
+    const subjectPart = subjectKey(subject);
+    if (subjectPart === null) {
+      refuse('bad_event', 'a cache key needs the subject value: pass the credential or channel the read belongs to');
+    }
     return JSON.stringify([
-      subjectKey(subject),
+      subjectPart,
       String(method ?? '').toUpperCase(),
       String(path ?? ''),
     ]);

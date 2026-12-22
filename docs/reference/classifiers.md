@@ -195,7 +195,7 @@ const { sent, deferred } = await sendReads(plan, transport, {
 
 `planWrites` already separates `reads` from `calls`; `sendReads` is the door that sends them.
 
-- **The key is the subject, the method and the path.** A private body is not another tenant's, so the subject is in the key. The method is folded to upper case, because `get` and `GET` are one request.
+- **The key is the subject, the method and the path.** A private body is not another tenant's, so the subject is in the key. A subject with no value is refused rather than keyed as `null`, because a null in the key is every tenant at once. The method is folded to upper case, because `get` and `GET` are one request.
 - **Two identical reads in flight are one call.** `cache.run(key, loader)` shares the promise, the shape the installation mint in `src/tenants.mjs` uses.
 - **A 304 reuses the cached body and does not spend.** The budget is spent after the response, because only a non-304 was a request the forge charged. A conditional read is allowed through a full row for the same reason; a plain read that would spend is deferred (`reason: 'budget'`).
 - **An entry without an etag is not stored.** An entry that cannot be revalidated is a guess, so a `200` without an `etag` leaves the cache empty and the next read is a full call.
