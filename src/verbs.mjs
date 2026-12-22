@@ -21,6 +21,22 @@ import { AGENT_TOOLS, PERMISSION_MODES, agentFromFile } from './agent.mjs';
 
 export const VERSION = '1.0.0';
 
+// A foreign pack is named by its manifest, and both the live path and the
+// replay path read that name. The check lives here so a second door cannot
+// read `.name` off whatever `pack.json` parsed to and turn a bad file into a
+// TypeError out of the verb.
+const manifestName = (packDir) => {
+  const manifestPath = join(packDir, 'pack.json');
+  const manifest = readJsonFile(manifestPath, 'bad_manifest').value;
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    refuse('bad_manifest', `${manifestPath} is not a manifest object`);
+  }
+  if (typeof manifest.name !== 'string' || manifest.name.length === 0) {
+    refuse('bad_manifest', `${manifestPath} needs a name`);
+  }
+  return manifest.name;
+};
+
 // One door. The CLI projects this table, and MCP and headless come later and
 // project the same table rather than growing a second one.
 const verbs = {
@@ -214,17 +230,7 @@ const verbs = {
     // to skip that door and read `.name` off whatever pack.json parsed to, so a
     // document that was `null` was a TypeError out of `run` rather than a
     // refusal naming the manifest.
-    let foreignName = null;
-    if (foreign) {
-      const manifest = readJsonFile(manifestPath, 'bad_manifest').value;
-      if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
-        refuse('bad_manifest', `${packDir}/pack.json is not a manifest object`);
-      }
-      if (typeof manifest.name !== 'string' || manifest.name.length === 0) {
-        refuse('bad_manifest', `${packDir}/pack.json needs a name`);
-      }
-      foreignName = manifest.name;
-    }
+    const foreignName = foreign ? manifestName(packDir) : null;
     const pack = foreign ? null : await loadPack(packDir);
     const events = readJsonFile(eventsPath, 'bad_event').value;
     // A file that parses but is not a list of events is the same mistake as one
@@ -309,6 +315,7 @@ const verbs = {
     // the recorded events and this engine settles them, so the determinism
     // claim covers the wire rather than only the in-process path.
     const foreign = existsSync(join(packDir, 'worker.json')) ? readWorkerSpec(packDir) : null;
+    const foreignName = foreign ? manifestName(packDir) : null;
     const pack = foreign ? null : await loadPack(packDir);
     const renderings = createRenderings();
     const events = trace.entries
@@ -324,7 +331,7 @@ const verbs = {
     const budget = createBudget(trace.budget ?? 100);
     const result = foreign
       ? runForeignWorker({
-        id: readJsonFile(join(packDir, 'pack.json'), 'bad_manifest').value.name,
+        id: foreignName,
         command: foreign.command,
         label: foreign.label,
         events,
