@@ -11,7 +11,7 @@ import coalescePack from '../packs/public/pipe-write-coalesce/index.js';
 import squashPack from '../packs/public/pipe-tree-squash/index.js';
 import pacePack from '../packs/public/pipe-mutative-pace/index.js';
 
-// The five properties are the contract. Each test states the property, then
+// The property tests below are the contract. Each test states the property, then
 // states the failure it forbids, so a green run means the failure is refused
 // rather than merely absent.
 

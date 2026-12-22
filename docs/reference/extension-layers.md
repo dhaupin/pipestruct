@@ -73,7 +73,7 @@ A pack is the extension surface, so its input is hostile by assumption. The rule
 
 ## The services layer
 
-The four levers are pure. They have no clock and no memory, which is what makes them testable and what makes the five properties checkable. A refilling bucket needs both, so it cannot be a lever. Until this layer existed, the choice was to smuggle a clock into a pack or to give up on refilling, and both are worse than a layer that says plainly: this runs, it stays alive, and it is not a lever.
+The four levers are pure. They have no clock and no memory, which is what makes them testable and what makes the six properties checkable. A refilling bucket needs both, so it cannot be a lever. Until this layer existed, the choice was to smuggle a clock into a pack or to give up on refilling, and both are worse than a layer that says plainly: this runs, it stays alive, and it is not a lever.
 
 A service declares a `tier` and exports `start` and `stop`. The frame refuses a service that cannot stop, because a service with a timer and no stop outlives the pipe that started it, and that leak is the exact failure this layer exists to prevent.
 

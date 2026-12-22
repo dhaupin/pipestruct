@@ -36,7 +36,7 @@ The layer a module lives in decides what it may import. The check reads the sour
 node bin/cli.mjs audit --trace labs/trace.json
 ```
 
-`audit` reads the write-ahead trace offline and checks the five properties. `replay` re-runs the same decisions against the virtual rendering, which is how a suspected rate-limit bug gets reproduced without spending a call.
+`audit` reads the write-ahead trace offline and checks the six properties. `replay` re-runs the same decisions against the virtual rendering, which is how a suspected rate-limit bug gets reproduced without spending a call.
 
 ## 5. Ship through the stage
 

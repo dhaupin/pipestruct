@@ -34,7 +34,7 @@ Nothing runs under the global registry without a traveler. A traveler holds a pe
 
 ## The trace
 
-The write-ahead trace records the decision before the action. `audit` reads a recorded trace offline and checks the five properties. `replay` re-runs the recorded decisions against the virtual rendering, so a run is reproducible without spending a call.
+The write-ahead trace records the decision before the action. `audit` reads a recorded trace offline and checks the six properties. `replay` re-runs the recorded decisions against the virtual rendering, so a run is reproducible without spending a call.
 
 ## The four tiers
 
