@@ -170,6 +170,23 @@ test('a pack directory that names a foreign decider runs through the CLI', () =>
   assert.deepEqual(JSON.parse(result.stdout).receipts, here);
 });
 
+test('a foreign pack whose pack.json is not an object refuses instead of a TypeError', () => {
+  for (const manifest of ['null', '{}']) {
+    const dir = mkdtempSync(join(tmpdir(), 'pipestruct-foreign-'));
+    writeFileSync(join(dir, 'pack.json'), manifest);
+    writeFileSync(join(dir, 'worker.json'), JSON.stringify({ command: ['pipestruct-no-such-binary-xyz'] }));
+    const eventsPath = join(dir, 'events.json');
+    writeFileSync(eventsPath, JSON.stringify([events[0]]));
+
+    const result = spawnSync(process.execPath, [join(root, 'bin', 'cli.mjs'), 'run', '--pack', dir, '--events', eventsPath], {
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 2, `${manifest}: ${result.stdout}\n${result.stderr}`);
+    assert.match(result.stderr, /bad_manifest/, `${manifest}: the refusal names the manifest`);
+    assert.doesNotMatch(result.stderr, /engine error|TypeError/, `${manifest}: no stack out of the run`);
+  }
+});
+
 test('a worker.json that names a missing executable refuses rather than skipping the pack', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pipestruct-foreign-'));
   writeFileSync(join(dir, 'pack.json'), JSON.stringify({ name: 'wire-demo' }));
