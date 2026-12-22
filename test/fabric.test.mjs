@@ -301,6 +301,24 @@ test('a registry is a document, and loading one goes through the same checks', (
   );
 });
 
+test('a registry load that refuses leaves no partial authority behind', () => {
+  const fabric = createFabric();
+  assert.throws(
+    () => fabric.load({
+      document: {
+        objects: [{ kind: 'pipe', id: 'demo' }],
+        groups: [
+          { id: 'good', permissions: ['observe'], objects: ['pipe:demo'] },
+          { id: 'bad', permissions: ['*'], objects: ['pipe:demo'] },
+        ],
+      },
+    }),
+    code('wildcard_grant'),
+  );
+  assert.deepEqual(fabric.inspect().objects, [], 'the object before the bad group was rolled back');
+  assert.deepEqual(fabric.inspect().groups, [], 'the good group before the bad one was rolled back');
+});
+
 test('the shipped manifests satisfy the schema the gate loads', () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const fabric = createFabric();
