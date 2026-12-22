@@ -58,8 +58,15 @@ export function assertDecision(decided) {
   // A decision is the fields the decider wrote, not the fields its prototype
   // answers. Copying owns the verdict, the action, the reason, the key and the
   // merge mode before any of them is read, so a prototype cannot supply a
-  // decision the object does not carry.
-  const own = { ...decided };
+  // decision the object does not carry. The copy is extension code's own read:
+  // a throwing getter or an ownKeys trap is a refusal by name, not a stack out
+  // of the door that exists to make the decision readable.
+  let own;
+  try {
+    own = { ...decided };
+  } catch (error) {
+    refuse('bad_decision', `a decision could not be read: ${errorText(error)}`);
+  }
   if (!isVerdict(own.verdict)) refuse('unknown_verdict', show(own.verdict));
   if (!isAction(own.action)) refuse('unknown_action', show(own.action));
   if (typeof own.reason !== 'string' || own.reason.length === 0) {
@@ -70,7 +77,11 @@ export function assertDecision(decided) {
   }
   let extra = own.extra;
   if (extra && typeof extra === 'object' && !Array.isArray(extra)) {
-    extra = { ...extra };
+    try {
+      extra = { ...extra };
+    } catch (error) {
+      refuse('bad_decision', `a decision extra could not be read: ${errorText(error)}`);
+    }
     own.extra = extra;
   }
   const mode = extra && typeof extra === 'object' && !Array.isArray(extra) ? extra.mergeMode : undefined;

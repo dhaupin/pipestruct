@@ -62,7 +62,7 @@ export default {
 };
 ```
 
-`decide` returns one of four verdicts and one of five actions. It is pure: no socket, no clock, no file, and the state it gets is the map the harness passes in.
+`decide` returns one of four verdicts and one of five actions. It is pure: no socket, no clock, no file, and the state it gets is the map the harness passes in. A returned decision must be readable: a getter or proxy trap that throws is `bad_decision`, not a stack, because the harness copies the fields first.
 
 ## What a pack may import
 

@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (seventy-third hardening pass promoted at #209, `635b1bb`: 781 tests, version 1.0.0, doctor PASS, seventy-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (seventy-fourth hardening pass staged after the seventy-third was promoted at #209 and recorded at #210, `d2e1018`: 782 tests, version 1.0.0, doctor PASS, seventy-three changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -801,6 +801,12 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/replay.test.mjs` replays an unchanged trace, then changes only the reason and asserts the disagreement.
 - [x] `docs/reference/pipe-contract.md` and `docs/reference/runtime.md` record the comparison.
 - [x] `changelog.d/hardening-replay-decision.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the seventy-fourth hardening pass (2026-12-21)
+- [x] `assertDecision` guards its field copy and its extra copy, so a throwing getter or proxy trap is `bad_decision` instead of an engine error.
+- [x] `test/contract.test.mjs` refuses an `ownKeys` trap, a throwing reason getter and an extra whose copy throws.
+- [x] `docs/reference/pipe-contract.md` and `docs/reference/writing-a-pack.md` record the readable-decision rule.
+- [x] `changelog.d/hardening-decision-read.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
