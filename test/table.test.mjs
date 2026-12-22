@@ -62,6 +62,18 @@ test('a refusal rule refuses with its own code', () => {
   );
 });
 
+test('a refusing table names a non-string event id without throwing', () => {
+  const pack = packFromTable({
+    id: 'table-refuses',
+    fallback: FALLBACK,
+    rules: [{ when: { class: 'serial' }, refuse: 'secret_in_payload', reason: 'serial is refused' }],
+  });
+  assert.throws(
+    () => pack.decide({ event: { id: Symbol('leak'), class: 'serial' } }),
+    (error) => error instanceof PipeRefusal && error.code === 'secret_in_payload' && /Symbol\(leak\)/.test(error.detail),
+  );
+});
+
 test('a table that cannot be read unambiguously refuses at build time', () => {
   assert.throws(() => packFromTable({ id: 'x', rules: 'nope' }), code('bad_manifest'));
   assert.throws(() => packFromTable(Object.create({ id: 'x', rules: [], fallback: { verdict: 'HELD', action: 'forward', reason: 'r' } })), code('bad_manifest'));
