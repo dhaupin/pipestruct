@@ -7,7 +7,7 @@ import { assertDecision } from './contract.mjs';
 import { PERMISSION } from './fabric.mjs';
 import { runPipe } from './harness.mjs';
 import { LAYER } from './layers.mjs';
-import { payloadJson, readJsonFile, assertOptions, refuse, errorText } from './refusals.mjs';
+import { payloadJson, readJsonFile, assertOptions, refuse, errorText, show } from './refusals.mjs';
 import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
 
 const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
@@ -157,12 +157,13 @@ function exchange({ command, init, events, name, timeoutMs, maxBuffer }) {
   // The contract marker is a version, not a decoration: a child that speaks a
   // different wire is refused rather than guessed at.
   if (ready.worker !== 1) {
-    refuse('worker_protocol', `${name} speaks worker ${ready.worker ?? 'nothing'}, not 1`);
+    refuse('worker_protocol', `${name} speaks worker ${show(ready.worker ?? 'nothing')}, not 1`);
   }
   // The manifest names the pipe and the registry granted that name, so a worker
   // that claims to be something else is not the pack that was allowed.
   if (ready.id && ready.id !== name) {
-    refuse('worker_mismatch', `${name} announced itself as ${ready.id}`);
+    const announced = typeof ready.id === 'string' ? ready.id : show(ready.id);
+    refuse('worker_mismatch', `${name} announced itself as ${announced}`);
   }
 
   const decisions = messages.filter((message) => message.kind === 'decided');

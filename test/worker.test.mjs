@@ -117,6 +117,34 @@ export default {
   );
 });
 
+test('a ready id that cannot be printed is worker_mismatch, not a TypeError', () => {
+  const packDir = makePack('pipe-hostile-id', `
+export default {
+  id: { toString: 'x' },
+  decide() { return { verdict: 'HELD', action: 'forward', reason: 'ok' }; },
+};
+`);
+
+  assert.throws(
+    () => runWorker({ packDir, events: [event()], rendering: rendering(), budget: createBudget(10) }),
+    (error) => error instanceof PipeRefusal && error.code === 'worker_mismatch' && /"toString"/.test(error.detail),
+  );
+});
+
+test('a sandbox fault names a non-string pack id without throwing in the child', () => {
+  const packDir = makePack('pipe-symbol-id', `
+export default {
+  id: Symbol('hostile'),
+  decide() { throw new Error('boom'); },
+};
+`);
+
+  assert.throws(
+    () => runWorker({ packDir, events: [event()], rendering: rendering(), budget: createBudget(10) }),
+    (error) => error instanceof PipeRefusal && error.code === 'worker_failed' && /Symbol\(hostile\)/.test(error.detail),
+  );
+});
+
 test('a sandboxed decision with no named reason is refused too, not just a bad verdict', () => {
   const packDir = makePack('pipe-mute', `
 export default {

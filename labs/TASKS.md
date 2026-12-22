@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (thirty-eighth hardening pass promoted at #140, `fafdd55`: 749 tests, version 1.0.0, doctor PASS, thirty-seven changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (thirty-ninth hardening pass staged after the thirty-eighth was promoted at #140 and recorded at #141, `0e0c32c`: 751 tests, version 1.0.0, doctor PASS, thirty-eight changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -607,6 +607,12 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `resolveRendering` checks a rendering name before using it as a property key.
 - [x] `test/tiers-renderings.test.mjs` holds a hostile name object.
 - [x] `changelog.d/hardening-rendering-name.md` carries the note; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the thirty-ninth hardening pass (2026-12-21)
+- [x] `runWorker` names a hostile `ready.id` and `ready.worker` through `show`.
+- [x] `worker-child` names a non-string pack id in its fault detail.
+- [x] `test/worker.test.mjs` holds the hostile ready id and the `Symbol` fault.
+- [x] `changelog.d/hardening-worker-names.md` carries the note; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
