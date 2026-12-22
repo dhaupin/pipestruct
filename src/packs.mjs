@@ -87,9 +87,14 @@ export async function loadPack(dir) {
   } catch (error) {
     refuse('hook_capability', `${manifest.name}: hooks could not be read: ${errorText(error)}`);
   }
+  const hooks = {};
   for (const [point, fn] of hookEntries) {
     if (!isHook(point)) refuse('unknown_hook', `${manifest.name}: ${point}`);
     if (typeof fn !== 'function') refuse('hook_capability', `${manifest.name}.${point} is not a function`);
+    // The validated read is the copy that returns. Spreading `entry.hooks`
+    // again at the end read a stateful getter a second time, so a table that
+    // answered once could throw or change after the gate had passed it.
+    hooks[point] = fn;
   }
 
   const bound = {};
@@ -110,7 +115,7 @@ export async function loadPack(dir) {
     ...entry,
     id: entry.id ?? manifest.name,
     manifest,
-    hooks: { ...(entry.hooks ?? {}), ...bound },
+    hooks: { ...hooks, ...bound },
   };
 }
 
