@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (forty-seventh hardening pass staged after the forty-sixth was promoted at #156 and recorded at #157, `c8298f2`: 755 tests, version 1.0.0, doctor PASS, forty-six changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (forty-seventh hardening pass promoted at #158, `a13cbb5`: 755 tests, version 1.0.0, doctor PASS, forty-six changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -649,7 +649,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/doors.test.mjs` runs a rendering whose name is a `Symbol`.
 - [x] `changelog.d/hardening-rendering-name-refusal.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the forty-seventh hardening pass (2026-12-21)
+## 1.1.0 - the forty-seventh hardening pass (2026-12-21, promoted at #158)
 - [x] `traveler.assert` names a non-string permission or object through `show`.
 - [x] `test/fabric.test.mjs` refuses a `Symbol` permission and object name.
 - [x] `changelog.d/hardening-traveler-assert-name.md` carries the note; no tag is created in this pass.
