@@ -172,3 +172,13 @@ test('a table reads its answers and the event from own fields', () => {
   const event = Object.create({ class: 'serial' });
   assert.equal(pack.decide({ event }).reason, FALLBACK.reason);
 });
+
+test('a rule reason is a non-empty string when a refusal carries one', () => {
+  const base = { when: { class: 'serial' }, refuse: 'bad_event' };
+  for (const reason of ['', Object.create(null), 7]) {
+    assert.throws(
+      () => packFromTable({ id: 'table-reason', fallback: FALLBACK, rules: [{ ...base, reason }] }),
+      code('bad_manifest'),
+    );
+  }
+});

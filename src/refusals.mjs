@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
 
 const spec = JSON.parse(
   readFileSync(new URL('../spec/refusals.json', import.meta.url), 'utf8'),
@@ -78,14 +78,25 @@ export function assertOptions(options, label) {
 // never a stack trace out of node:fs, which would leave the CLI exiting 1 and
 // a caller reading "a finding" where nothing was decided. The bytes ride along
 // because a receipt hashes the file it read.
-export function readJsonFile(path, code) {
+export const MAX_JSON_BYTES = 64 * 1024 * 1024;
+
+export function readJsonFile(path, code, options = {}) {
   if (typeof path !== 'string' || path.length === 0) {
     refuse('bad_usage', 'a file path must be a non-empty string');
   }
+  const { maxBytes = MAX_JSON_BYTES } = assertOptions(options, 'readJsonFile');
+  if (!Number.isInteger(maxBytes) || maxBytes < 1) {
+    refuse('bad_usage', `a file read limit is a positive whole number of bytes, got ${show(maxBytes)}`);
+  }
   let bytes;
   try {
+    const info = statSync(path);
+    if (info.isFile() && info.size > maxBytes) {
+      refuse(code, `${path}: ${info.size} bytes is larger than ${maxBytes}`);
+    }
     bytes = readFileSync(path);
   } catch (error) {
+    if (error instanceof PipeRefusal) throw error;
     const why = error?.code === 'ENOENT'
       ? 'no such file'
       : error?.code === 'EISDIR'

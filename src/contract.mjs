@@ -124,6 +124,12 @@ export function deepFreeze(value, depth = FREEZE_DEPTH, seen = new WeakSet()) {
   if (value === null || typeof value !== 'object' || depth === 0) return value;
   if (seen.has(value)) return value;
   seen.add(value);
+  // Object.freeze throws on a typed array with elements, so an event payload
+  // that is one used to escape normalize as a TypeError. A payload is JSON and
+  // JSON has no typed array, so the refusal is the honest answer.
+  if (ArrayBuffer.isView(value)) {
+    refuse('bad_event', 'a typed array cannot be frozen, and a payload is a JSON value');
+  }
   for (const key of Object.keys(value)) deepFreeze(value[key], depth - 1, seen);
   return Object.freeze(value);
 }

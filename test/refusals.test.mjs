@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { CODES, PREFIX, PipeRefusal, refuse } from '../src/refusals.mjs';
+import { CODES, PREFIX, PipeRefusal, readJsonFile, refuse } from '../src/refusals.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 const spec = JSON.parse(readFileSync(join(root, 'spec', 'refusals.json'), 'utf8'));
@@ -67,4 +67,20 @@ test('a detail that is not printable is still a refusal, not a TypeError', () =>
 
   const bigint = new PipeRefusal('bad_event', 10n);
   assert.equal(bigint.detail, '10n');
+});
+
+test('a JSON file read is bounded and refuses a limit it cannot use', () => {
+  const file = join(root, 'spec', 'refusals.json');
+  assert.throws(
+    () => readJsonFile(file, 'bad_usage', { maxBytes: 1 }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_usage' && /larger than 1/.test(error.detail),
+  );
+  assert.throws(
+    () => readJsonFile(file, 'bad_usage', { maxBytes: 0 }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_usage',
+  );
+  assert.throws(
+    () => readJsonFile(file, 'bad_usage', { maxBytes: Symbol('limit') }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_usage',
+  );
 });
