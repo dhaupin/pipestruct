@@ -52,6 +52,30 @@ test('a pack whose id is not a string is bad_pack, not a TypeError', async (t) =
   );
 });
 
+test('a pack entry that does not parse is bad_pack, not an engine error', async (t) => {
+  const dir = tree(t, { entry: 'index.mjs' });
+  writeFileSync(join(dir, 'index.mjs'), 'export default {\n');
+  await assert.rejects(
+    loadPack(dir),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_pack' && /could not be imported/.test(error.detail),
+  );
+});
+
+test('a pack entry whose fields cannot be read is bad_pack, not a stack', async (t) => {
+  for (const field of ['id', 'hooks']) {
+    const dir = tree(t, { entry: 'index.mjs' });
+    writeFileSync(
+      join(dir, 'index.mjs'),
+      `export default { id: 'pipe-tmp', get ${field}() { throw new Error('boom'); }, decide() { return { verdict: 'HELD', action: 'forward', reason: 'ok' }; } };\n`,
+    );
+    await assert.rejects(
+      loadPack(dir),
+      (error) => error instanceof PipeRefusal && error.code === 'bad_pack' && /boom/.test(error.detail),
+      field,
+    );
+  }
+});
+
 test('a .mjs entry loads whatever the project says', async (t) => {
   const dir = tree(t, { entry: 'index.mjs' });
   const pack = await loadPack(dir);

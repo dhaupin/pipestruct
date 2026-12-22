@@ -38,45 +38,79 @@ export async function loadPack(dir) {
   // authority is refused while it is still text.
   assertSurface(entryPath, { name: manifest.name });
 
-  const module = await import(pathToFileURL(entryPath).href);
-  const pack = module.default;
-  if (!pack || typeof pack.decide !== 'function') {
+  let module;
+  try {
+    module = await import(pathToFileURL(entryPath).href);
+  } catch (error) {
+    // A syntax error, a top-level throw or a missing dependency is the pack's
+    // file, not the engine's bug. The loader promised a refusal by name.
+    refuse('bad_pack', `${manifest.name}: entry could not be imported: ${errorText(error)}`);
+  }
+  let pack;
+  try {
+    pack = module.default;
+  } catch (error) {
+    refuse('bad_pack', `${manifest.name}: entry default could not be read: ${errorText(error)}`);
+  }
+  // The entry is extension code, so its own fields are read once, behind a
+  // guard. A getter that throws used to escape as an engine error, and a
+  // spread at the end read every field again. The copy is the pack the loader
+  // checks and returns; a field that cannot be read is a refusal by name.
+  let entry;
+  try {
+    entry = pack && typeof pack === 'object' && !Array.isArray(pack) ? { ...pack } : pack;
+  } catch (error) {
+    refuse('bad_pack', `${manifest.name}: entry could not be read: ${errorText(error)}`);
+  }
+  if (!entry || typeof entry.decide !== 'function') {
     refuse('bad_manifest', `${manifest.name}: entry has no decide()`);
   }
   // The manifest names the pipe and the registry grants that name, so a module
   // that answers to a different one is not the pack that was allowed. The
   // sandboxed runner holds the same rule (src/worker.mjs); this is the
   // in-process half, and a port owes both.
-  if (!Object.hasOwn(pack, 'id') || pack.id !== manifest.name) {
-    const called = typeof pack.id === 'string' ? pack.id : show(pack.id ?? 'nothing');
+  if (!Object.hasOwn(entry, 'id') || entry.id !== manifest.name) {
+    const called = typeof entry.id === 'string' ? entry.id : show(entry.id ?? 'nothing');
     refuse('bad_pack', `${manifest.name}: entry calls itself ${called}`);
   }
 
   // A manifest may declare hooks by export name, so a pack's hooks are visible
   // in the manifest and wired from the module rather than hidden in code. A
   // declared hook that the module does not export is a refusal, not a silence.
-  const moduleHooks = Object.hasOwn(pack, 'hooks') ? pack.hooks : {};
+  const moduleHooks = Object.hasOwn(entry, 'hooks') ? entry.hooks : {};
   if (!moduleHooks || typeof moduleHooks !== 'object' || Array.isArray(moduleHooks)) {
     refuse('hook_capability', `${manifest.name}: hooks must be an object`);
   }
-  for (const [point, fn] of Object.entries(moduleHooks)) {
+  let hookEntries;
+  try {
+    hookEntries = Object.entries(moduleHooks);
+  } catch (error) {
+    refuse('hook_capability', `${manifest.name}: hooks could not be read: ${errorText(error)}`);
+  }
+  for (const [point, fn] of hookEntries) {
     if (!isHook(point)) refuse('unknown_hook', `${manifest.name}: ${point}`);
     if (typeof fn !== 'function') refuse('hook_capability', `${manifest.name}.${point} is not a function`);
   }
 
   const bound = {};
   for (const [point, exportName] of Object.entries(declaredHooks)) {
-    if (!Object.hasOwn(module, exportName) || typeof module[exportName] !== 'function') {
+    let exported;
+    try {
+      exported = Object.hasOwn(module, exportName) ? module[exportName] : undefined;
+    } catch (error) {
+      refuse('hook_capability', `${manifest.name}.${point}: ${exportName} could not be read: ${errorText(error)}`);
+    }
+    if (typeof exported !== 'function') {
       refuse('hook_capability', `${manifest.name}.${point}: ${exportName} is not exported`);
     }
-    bound[point] = module[exportName];
+    bound[point] = exported;
   }
 
   return {
-    ...pack,
-    id: pack.id ?? manifest.name,
+    ...entry,
+    id: entry.id ?? manifest.name,
     manifest,
-    hooks: { ...(pack.hooks ?? {}), ...bound },
+    hooks: { ...(entry.hooks ?? {}), ...bound },
   };
 }
 
