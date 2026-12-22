@@ -145,27 +145,43 @@ export function runHook(hooks, point, context) {
 // on its own pipe is not an escalation. A hook that reached another pipe's
 // events would be, which is why the harness binds these per run rather than
 // registering them in the global registry.
-export function packHooks(pack) {
+export function packHooks(pack, label = null) {
+  // The label is the caller's already-read id when it has one. A pack's `id`
+  // is extension code too, and a getter that throws while the engine is
+  // building a refusal message is still an engine error.
+  let who = label;
+  if (typeof who !== 'string' || who.length === 0) {
+    try {
+      who = typeof pack?.id === 'string' && pack.id.length > 0 ? pack.id : 'a pack';
+    } catch {
+      who = 'a pack';
+    }
+  }
   let declared;
   try {
     declared = pack && Object.hasOwn(pack, 'hooks') ? pack.hooks : {};
   } catch (error) {
-    refuse('hook_capability', `${pack?.id ?? 'a pack'}: hooks could not be read: ${errorText(error)}`);
+    refuse('hook_capability', `${who}: hooks could not be read: ${errorText(error)}`);
   }
   if (!declared || typeof declared !== 'object' || Array.isArray(declared)) {
-    refuse('hook_capability', `${pack?.id ?? 'a pack'}: hooks must be an object`);
+    refuse('hook_capability', `${who}: hooks must be an object`);
   }
   let entries;
   try {
     entries = Object.entries(declared);
   } catch (error) {
-    refuse('hook_capability', `${pack?.id ?? 'a pack'}: hooks could not be read: ${errorText(error)}`);
+    refuse('hook_capability', `${who}: hooks could not be read: ${errorText(error)}`);
   }
+  const validated = {};
   for (const [point, fn] of entries) {
-    if (!isHook(point)) refuse('unknown_hook', `${pack.id}: ${point}`);
-    if (typeof fn !== 'function') refuse('hook_capability', `${pack.id}.${point} is not a function`);
+    if (!isHook(point)) refuse('unknown_hook', `${who}: ${point}`);
+    if (typeof fn !== 'function') refuse('hook_capability', `${who}.${point} is not a function`);
+    // The validated read is the copy a caller gets. The mash used to read the
+    // table a second time, so a stateful getter could pass this gate and then
+    // throw or return a different hook.
+    validated[point] = fn;
   }
-  return declared;
+  return Object.freeze(validated);
 }
 
 export function runPackHooks(pack, point, context) {

@@ -145,6 +145,30 @@ test('a member with an action outside the vocabulary stops the mash', () => {
 // the same rule a pack's does — a return value is how a rewrite starts, so any
 // value is refused — and the refusal names the member, because "the mash
 // returned a value" sends the reader to the wrong file.
+test('a member is read once, so a stateful field cannot change after the gate', () => {
+  let reads = 0;
+  const hooks = {};
+  Object.defineProperty(hooks, 'afterDecide', {
+    enumerable: true,
+    get() {
+      reads += 1;
+      if (reads > 1) throw new Error('second read');
+      return () => {};
+    },
+  });
+  const composed = mash([{ ...pack('a', ACTION.FORWARD), hooks }]);
+  assert.equal(typeof composed.hooks.afterDecide, 'function');
+
+  assert.throws(
+    () => mash([{ get id() { throw new Error('id boom'); }, decide: () => ({}) }]),
+    code('bad_mash'),
+  );
+  assert.throws(
+    () => mash([{ id: 'a', get decide() { throw new Error('decide boom'); } }]),
+    code('bad_mash'),
+  );
+});
+
 test('a member hook table inherited from a prototype is not run by a mash', () => {
   const proto = { hooks: { afterDecide: () => { throw new Error('inherited member hook ran'); } } };
   const member = Object.assign(Object.create(proto), pack('a', ACTION.FORWARD));
