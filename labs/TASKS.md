@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (eighty-second hardening pass staged after the eighty-first was promoted at #223 and recorded at #224, `a998e2b`: 791 tests, version 1.0.0, doctor PASS, eighty-one changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (eighty-second hardening pass promoted at #225, `0fb7d03`: 791 tests, version 1.0.0, doctor PASS, eighty-one changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -851,7 +851,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `spec/worker.md` and `docs/reference/runtime.md` record the fault row.
 - [x] `changelog.d/hardening-worker-applies.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the eighty-second hardening pass (2026-12-21)
+## 1.1.0 - the eighty-second hardening pass (2026-12-21, promoted at #225)
 - [x] `sendPlan` and `sendReads` check the in-flight cap shape: `acquire`, `release`, positive finite `waitSeconds`.
 - [x] `test/in-flight.test.mjs` refuses a missing method and a `NaN` wait at both gates.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the cap shape.
