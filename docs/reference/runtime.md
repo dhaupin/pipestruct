@@ -128,7 +128,7 @@ The receipt is the proof. `test/worker-wire.test.mjs` runs a Python decider thro
 
 One limit worth naming: the pack gate requires `entry` to name an existing file, so a *shipped* pack still needs a JavaScript entry. The wire is for operator packs until that question is settled with packstruct.
 
-`replay` reads the same file, so a trace recorded from a foreign pack replays through the same child and the determinism claim covers the wire.
+`replay` reads the same file, so a trace recorded from a foreign pack replays through the same child and the determinism claim covers the wire. The comparison is the whole decision, not only the action, because a changed reason or key is the disagreement a replay exists to catch.
 
 ## The honest limit
 

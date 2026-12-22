@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (seventy-second hardening pass promoted at #207, `233e331`, together with the seventy-first promotion record: 780 tests, version 1.0.0, doctor PASS, seventy-one changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (seventy-third hardening pass staged after the seventy-second was promoted at #207 and recorded at #208, `9869785`: 781 tests, version 1.0.0, doctor PASS, seventy-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -795,6 +795,12 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/trace.test.mjs` refuses a plan with no event, an empty event, no class and an unknown class, and a settle with no event; fanout and record fixtures name events and classes.
 - [x] `spec/trace.md` and `docs/reference/pipe-contract.md` record the closed entry shape.
 - [x] `changelog.d/hardening-trace-event-class.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the seventy-third hardening pass (2026-12-21)
+- [x] `replay` compares the whole decision (action, verdict, reason and key), not only the action, so a changed reason cannot report as deterministic.
+- [x] `test/replay.test.mjs` replays an unchanged trace, then changes only the reason and asserts the disagreement.
+- [x] `docs/reference/pipe-contract.md` and `docs/reference/runtime.md` record the comparison.
+- [x] `changelog.d/hardening-replay-decision.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

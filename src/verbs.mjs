@@ -351,8 +351,18 @@ const verbs = {
       });
     const replayed = result.trace.entries.filter((entry) => entry.phase === 'plan');
     const original = trace.entries.filter((entry) => entry.phase === 'plan');
+    // A replay compares the decision, not only its action. Two runs can both
+    // forward and still disagree about the verdict, the reason or the merge
+    // key, and reporting those as deterministic is the claim this verb exists
+    // to test.
     const same = replayed.length === original.length &&
-      replayed.every((entry, index) => entry.action === original[index].action);
+      replayed.every((entry, index) => {
+        const before = original[index];
+        return entry.action === before.action
+          && entry.verdict === before.verdict
+          && entry.reason === before.reason
+          && entry.key === before.key;
+      });
     return { ok: same, verb: 'replay', decisions: replayed.length, deterministic: same };
   },
 
