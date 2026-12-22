@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { planWrites, sendPlan } from '../connectors/github-rest/gate.js';
+import { planWrites, sendPlan, sendReads } from '../connectors/github-rest/gate.js';
 import { SUBJECT } from '../src/budget.mjs';
 import { createInFlight } from '../src/levers.mjs';
 import { isRefusal } from '../src/refusals.mjs';
@@ -71,6 +71,27 @@ test('an in-flight cap without a subject is refused, because a cap with no owner
     sendPlan(plan(1), () => ({ status: 201 }), { inFlight: createInFlight({ limit: 1 }) }),
     code('bad_event'),
   );
+});
+
+test('a custom in-flight cap is checked for every method the gates call', async () => {
+  const writes = plan(1);
+  const reads = planWrites([{ id: 'r', method: 'GET', path: '/repos/o/r/issues/7' }]);
+  for (const inFlight of [
+    { release: () => {}, waitSeconds: 1 },
+    { acquire: () => true, waitSeconds: 1 },
+    { acquire: () => false, release: () => {}, waitSeconds: Number.NaN },
+  ]) {
+    await assert.rejects(
+      sendPlan(writes, () => ({ status: 201 }), { inFlight, subject: token('ghp_1') }),
+      code('bad_event'),
+      'sendPlan refuses a cap missing acquire, missing release, or carrying a bad wait',
+    );
+    await assert.rejects(
+      sendReads(reads, () => ({ status: 200 }), { inFlight, subject: token('ghp_1') }),
+      code('bad_event'),
+      'sendReads refuses the same shape',
+    );
+  }
 });
 
 test('the in-flight table is capped rather than growing with every subject', () => {

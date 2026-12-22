@@ -205,6 +205,27 @@ function assertBudgetShape(budgets) {
   }
 }
 
+// An in-flight cap is the object createInFlight returns: acquire(), release()
+// and a positive waitSeconds. A custom cap that omits one of them used to pass
+// the door and fail with a TypeError at the first call, so the shape is checked
+// before the plan is walked.
+function assertInFlightShape(inFlight) {
+  if (inFlight === null) return;
+  let acquire;
+  let release;
+  let waitSeconds;
+  try {
+    ({ acquire, release, waitSeconds } = inFlight);
+  } catch (error) {
+    refuse('bad_event', `an in-flight cap could not be read: ${errorText(error)}`);
+  }
+  if (typeof inFlight !== 'object' || Array.isArray(inFlight)
+    || typeof acquire !== 'function' || typeof release !== 'function'
+    || typeof waitSeconds !== 'number' || !Number.isFinite(waitSeconds) || waitSeconds <= 0) {
+    refuse('bad_event', 'an in-flight cap is the object createInFlight returns');
+  }
+}
+
 // One call spends from one row. A merge whose members disagree about the row is
 // a merge of two different budgets, which is not a merge at all. A member that
 // names no subject spends from the default row, so it agrees with `token`.
@@ -267,6 +288,7 @@ export async function sendPlan(plan, transport, options = {}) {
   if (!plan || !Array.isArray(plan.calls)) refuse('bad_event', 'sendPlan needs a plan with calls');
   if (typeof transport !== 'function') refuse('bad_event', 'sendPlan needs a transport');
   assertBudgetShape(budgets);
+  assertInFlightShape(inFlight);
   // A budget without a subject is a number with no owner. The classifier names
   // the kind; the caller supplies the credential, because only the caller holds
   // it and a gate that derived a token from a payload would be logging secrets.
@@ -357,6 +379,7 @@ export async function sendReads(plan, transport, options = {}) {
   if (!plan || !Array.isArray(plan.reads)) refuse('bad_event', 'sendReads needs a plan with reads');
   if (typeof transport !== 'function') refuse('bad_event', 'sendReads needs a transport');
   assertBudgetShape(budgets);
+  assertInFlightShape(inFlight);
   if (cache !== null && (
     typeof cache !== 'object'
     || typeof cache.run !== 'function'
