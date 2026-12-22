@@ -24,7 +24,7 @@ A traveler handle that carries `permissions` in any shape but a list of non-empt
 
 `init` is first and is a gate, not a formality. A child that does not understand the role, or that needs a permission it was not granted, must answer `refused` with `worker_role` and exit non-zero. The parent kills the process on timeout, so a child that never answers cannot hold a run open.
 
-`ready` carries the pipe id the child believes it is serving. The parent compares it with the manifest name and refuses `worker_mismatch` on disagreement, because the registry granted a name and a worker that answers to another name is not the pack that was allowed.
+`ready` carries the pipe id the child believes it is serving. The parent compares it with the manifest name and refuses `worker_mismatch` on disagreement, because the registry granted a name and a worker that answers to another name is not the pack that was allowed. An id or a worker version that cannot be printed is named through `show`, so a hostile value is `worker_mismatch` or `worker_protocol` rather than a `TypeError` in the parent, and a child's own fault detail names its id the same way.
 
 `worker: 1` is the contract marker, in both directions: the parent sends it in `init`, the child echoes it in `ready`. A child that speaks a different version is refused as `worker_protocol` rather than being guessed at. Additive fields inside a version are fine; a changed shape is a bump.
 

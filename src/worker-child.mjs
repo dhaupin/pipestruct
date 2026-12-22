@@ -5,7 +5,7 @@
 // what it decided, never about what was recorded or what was sent.
 import { pathToFileURL } from 'node:url';
 
-import { errorText } from './refusals.mjs';
+import { errorText, show } from './refusals.mjs';
 
 const LAYER = 'packs';
 const NEEDED = ['decide'];
@@ -101,7 +101,8 @@ const main = async () => {
         emit({ kind: 'refused', code: error.code, detail: error.detail ?? errorText(error) });
         continue;
       }
-      emit({ kind: 'refused', code: 'worker_failed', detail: `${pack.id}: ${errorText(error)}` });
+      const name = typeof pack.id === 'string' ? pack.id : show(pack.id ?? 'nothing');
+      emit({ kind: 'refused', code: 'worker_failed', detail: `${name}: ${errorText(error)}` });
       continue;
     }
 
