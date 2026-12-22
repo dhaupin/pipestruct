@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (twelfth hardening pass staged after the eleventh was promoted at #84, `e0bc803`: 713 tests, version 1.0.0, doctor PASS, eleven changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (twelfth hardening pass promoted at #86, `190ec6e`: 713 tests, version 1.0.0, doctor PASS, eleven changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -480,7 +480,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] A JSON file read is bounded. `readJsonFile` refuses a file over 64 MiB by default with the verb's own code and accepts a positive whole `maxBytes` for another bound. `test/refusals.test.mjs` holds the limit, the zero and the Symbol.
 - [x] `changelog.d/hardening-json-payload-doors.md` carries the notes; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the twelfth hardening pass (2026-12-21)
+## 1.0.1 - the twelfth hardening pass (2026-12-21, promoted at #86)
 - [x] An event payload is frozen all the way down. The recursive walk stopped at a fixed depth, so a value nested deeper than sixteen stayed writable after the record named it. The walk is iterative, has no depth cut, and `test/harness.test.mjs` proves a value forty levels down is frozen.
 - [x] A nested value that cannot be read during the freeze is a refusal. A getter on a nested payload property escaped as its own error, so the read is guarded and refuses `bad_event` with a printable detail. `test/harness.test.mjs` holds the throwing getter.
 - [x] `changelog.d/hardening-deep-freeze.md` carries the notes; no 1.0.x tag is created in this pass.
