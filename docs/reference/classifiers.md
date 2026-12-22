@@ -69,6 +69,8 @@ stays `serial` and only the retry safety changes.
 
 ## What the answer is used for
 
+A rule class that is not one of the four is refused by name through `show`, so a `Symbol` is `bad_manifest` rather than a `TypeError` out of the sentence that names it.
+
 `connectors/github-rest/gate.js` is one consumer. `planWrites()` squashes what
 can be squashed, merges per key what is last-write-wins, paces what is serial,
 and sets reads aside so they never spend the content budget. A repeated named

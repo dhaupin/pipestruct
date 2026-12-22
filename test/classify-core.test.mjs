@@ -37,6 +37,7 @@ test('a provider is data, and the engine refuses data that could lose a write', 
   refuses({ id: 'x', rules: [rule({ methods: ['GET'] })] }, 'bad_manifest');
   refuses({ id: 'x', rules: [rule({ pattern: /things/g })] }, 'bad_manifest');
   refuses({ id: 'x', rules: [rule({ class: 'eventually' })] }, 'bad_manifest');
+  refuses({ id: 'x', rules: [rule({ class: Symbol('eventually') })] }, 'bad_manifest');
   refuses({ id: 'x', rules: [rule({ why: '' })] }, 'bad_manifest');
   refuses({ id: 'x', rules: [], reads: 'GET' }, 'bad_manifest');
   refuses({ id: 'x', rules: [], reads: [null] }, 'bad_manifest');
