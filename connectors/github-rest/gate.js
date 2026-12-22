@@ -395,9 +395,14 @@ export async function sendReads(plan, transport, options = {}) {
         continue;
       }
       // A 304 is the only free answer. Anything else was a request the forge
-      // answered, so it spends; the count is the truth, and a read that raced
-      // another past the check is the overshoot the in-flight cap bounds.
-      if (budgets) budgets.spend(row, entry.weight ?? 1);
+      // answered, so it is recorded even if that takes a full row past its
+      // limit: `spend` would refuse the fact, and a count that refuses a call
+      // the forge already answered undercounts the next window.
+      if (budgets) {
+        const price = entry.weight ?? 1;
+        if (typeof budgets.record === 'function') budgets.record(row, price);
+        else budgets.spend(row, price);
+      }
       if (cacheKey && response && Number.isInteger(response.status) && response.status >= 200 && response.status < 300) {
         cache.set(cacheKey, { etag: response.headers?.etag, body: response.body ?? null, status: response.status });
       }

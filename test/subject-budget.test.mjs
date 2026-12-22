@@ -79,6 +79,17 @@ test('one budget per subject: a loud token cannot spend a quiet one\'s limit', (
   assert.equal(budgets.size, 2);
 });
 
+test('a call the forge answered is recorded even past the cap', () => {
+  const budgets = createSubjectBudgets({ limit: 1 });
+  assert.equal(budgets.spend(token('ghp_1')), true);
+  assert.equal(budgets.record(token('ghp_1')), 2);
+  assert.deepEqual(
+    { ...budgets.peek(token('ghp_1')) },
+    { key: 'token:ghp_1', spent: 2, remaining: -1, exhausted: true },
+  );
+  assert.throws(() => budgets.record(token('ghp_1'), 0), (error) => isRefusal(error) && error.code === 'bad_spend');
+});
+
 test('spending without a value is refused: a budget with no owner is a number, not a limit', () => {
   const budgets = createSubjectBudgets({ limit: 5 });
   assert.throws(() => budgets.spend({ kind: 'token', value: null }), (error) => isRefusal(error) && error.code === 'bad_event');

@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (seventy-seventh hardening pass promoted at #217, `887504f`: 785 tests, version 1.0.0, doctor PASS, seventy-six changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (seventy-eighth hardening pass staged after the seventy-seventh was promoted at #217 and recorded at #218, `adaa45c`: 787 tests, version 1.0.0, doctor PASS, seventy-seven changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -825,6 +825,13 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/response-cache.test.mjs` covers an unreadable key, subject, entry and clock.
 - [x] `docs/reference/classifiers.md` records the readable-cache rule.
 - [x] `changelog.d/hardening-cache-read.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the seventy-eighth hardening pass (2026-12-21)
+- [x] `createSubjectBudgets.record` accounts a call the forge already answered, even past the cap.
+- [x] `sendReads` uses `record` for a non-304, so a conditional 200 is no longer dropped from the count.
+- [x] `test/subject-budget.test.mjs` and `test/response-cache.test.mjs` prove the overshoot is recorded.
+- [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the pre-flight and after-the-fact doors.
+- [x] `changelog.d/hardening-record-overshoot.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

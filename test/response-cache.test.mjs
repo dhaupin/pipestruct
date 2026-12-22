@@ -199,6 +199,23 @@ test('a read plan and a read entry are checked before use', async () => {
   );
 });
 
+test('a conditional read answered 200 past a full row is recorded, not forgotten', async () => {
+  const cache = createResponseCache();
+  const budget = createSubjectBudgets({ limit: 1, windowMs: 60_000 });
+  const plan = readPlan('/repos/o/r/issues/7');
+  const transport = (request) => (request.headers?.['if-none-match']
+    ? { status: 200, headers: { etag: 'W/"v2"' }, body: { title: 'changed' } }
+    : { status: 200, headers: { etag: 'W/"v1"' }, body: { title: 'first' } });
+
+  await sendReads(plan, transport, { cache, budgets: budget, subject: token('ghp_1') });
+  assert.equal(budget.peek(token('ghp_1')).spent, 1);
+
+  const second = await sendReads(plan, transport, { cache, budgets: budget, subject: token('ghp_1') });
+  assert.equal(second.sent.length, 1, 'the conditional read was sent');
+  assert.equal(second.sent[0].revalidated, undefined, 'a 200 is not a revalidation');
+  assert.equal(budget.peek(token('ghp_1')).spent, 2, 'the answered call is counted even past the cap');
+});
+
 test('a cached etag carrying a control character is refused at both doors', async () => {
   const cache = createResponseCache();
   const key = cache.key({ subject: token('ghp_1'), method: 'GET', path: '/repos/o/r/issues/7' });

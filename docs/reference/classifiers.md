@@ -151,15 +151,17 @@ The spending side is `createSubjectBudgets`:
 ```js
 const budgets = createSubjectBudgets({ limit: 5000, windowMs: 3_600_000, maxSubjects: 64 });
 budgets.spend({ kind: 'token', value: 'ghp_...' });   // false means the row is full
+budgets.record({ kind: 'token', value: 'ghp_...' });  // a call already made, may pass the limit
 budgets.peek({ kind: 'token', value: 'ghp_...' });    // { spent, remaining, exhausted }
 budgets.reset({ kind: 'token', value: null });        // a new window for every row
 ```
 
-Three teeth, and each one is a defect it prevents:
+Four teeth, and each one is a defect it prevents:
 
 - **A full row defers, it never drops.** `sendPlan(plan, transport, { budgets, subject })` turns a full budget into a deferral that waits exactly one window. `sent + deferred` always equals the calls in the plan.
 - **The table is capped.** A subject is a caller-supplied string, and an uncapped map keyed by caller-supplied strings is a memory leak with a rate-limit costume. Past the cap the gate refuses (`budget_exhausted`) rather than evicting a row, because forgetting a subject's spend is how a limit stops being a limit.
 - **A row needs a value to exist.** Spending against `{ kind: 'token', value: null }` is refused: a budget with no owner is a number, not a limit.
+- **A call already answered is recorded, even past the cap.** `record` is the after-the-fact door: `sendReads` uses it for a conditional read the forge answered `200`, so the call is counted rather than silently dropped. `spend` stays the pre-flight door, and its `false` still means defer.
 
 `test/subject-budget.test.mjs` is the proof: a loud token cannot spend a quiet one's limit, two tokens through the same plan each spend from their own row, a full budget defers rather than drops, and the cap refuses instead of forgetting. `scripts/soak.mjs` runs three tokens through a week of five-hour windows and asserts every row resets at its boundary and never overspends.
 
@@ -204,7 +206,7 @@ const { sent, deferred } = await sendReads(plan, transport, {
 
 - **The key is the subject, the method and the path.** A private body is not another tenant's, so the subject is in the key. A subject with no value is refused rather than keyed as `null`, because a null in the key is every tenant at once. The method is folded to upper case, because `get` and `GET` are one request.
 - **Two identical reads in flight are one call.** `cache.run(key, loader)` shares the promise, the shape the installation mint in `src/tenants.mjs` uses.
-- **A 304 reuses the cached body and does not spend.** The budget is spent after the response, because only a non-304 was a request the forge charged. A conditional read is allowed through a full row for the same reason; a plain read that would spend is deferred (`reason: 'budget'`).
+- **A 304 reuses the cached body and does not spend.** The budget is recorded after the response, because only a non-304 was a request the forge charged. A conditional read is allowed through a full row for the same reason, and a `200` is recorded even if that takes the row past its limit; a plain read that would spend is deferred (`reason: 'budget'`).
 - **A key or entry whose fields cannot be read is `bad_event`.** The cache copies a declaration and an entry before it reads either, and a clock that throws is the same refusal, so a proxy or a getter cannot turn the cache door into a stack.
 - **An entry without an etag is not stored.** An entry that cannot be revalidated is a guess, so a `200` without an `etag` leaves the cache empty and the next read is a full call. A stored status is a whole number from 100 to 599 and the clock is a finite number, so a malformed entry is `bad_event` rather than a `Symbol` in the next 304.
 - **A cache is checked for every method the read path calls.** A custom cache with `key` and `run` but no `get` or `set` was accepted and then failed with a `TypeError` at the first lookup; the door requires all four, so the refusal names the shape instead of the stack.

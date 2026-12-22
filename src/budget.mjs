@@ -97,6 +97,18 @@ export function createSubjectBudgets(options = {}) {
       entry.spent += n;
       return true;
     },
+    /**
+     * Record a call that already happened. Unlike spend, a record may take a
+     * row past its limit: the forge answered, so the call is a fact and a count
+     * that refuses the fact is a count that lies. This is for after-the-fact
+     * accounting, never for a pre-flight decision.
+     */
+    record(subject, n = 1) {
+      if (!Number.isInteger(n) || n < 1) refuse('bad_spend', `a record is a positive whole number of calls, got ${show(n)}`);
+      const entry = row(subject);
+      entry.spent += n;
+      return entry.spent;
+    },
     /** What a subject has spent, without creating a row for it. */
     peek(subject) {
       const key = subjectKey(subject);
