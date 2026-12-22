@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (thirty-third hardening pass staged after the thirty-second was promoted at #128 and recorded at #129, `703399a`: 743 tests, version 1.0.0, doctor PASS, thirty-two changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (thirty-third hardening pass promoted at #130, `80feaab`: 743 tests, version 1.0.0, doctor PASS, thirty-two changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -577,7 +577,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/refusals.test.mjs` holds a `Symbol` and a `BigInt` code.
 - [x] `changelog.d/hardening-refusal-code.md` carries the note; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the thirty-third hardening pass (2026-12-21)
+## 1.0.1 - the thirty-third hardening pass (2026-12-21, promoted at #130)
 - [x] `budgetsFor` and `assertProvider` render an agent or classifier name through `show`.
 - [x] `test/agent-runtime.test.mjs` holds an unprintable agent name and classifier id.
 - [x] `changelog.d/hardening-agent-names.md` carries the note; no 1.0.x tag is created in this pass.
