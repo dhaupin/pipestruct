@@ -107,6 +107,26 @@ test('a raw decision crosses the same door as decision()', () => {
   }
 });
 
+test('a decision whose fields cannot be read is a refusal, not a stack', () => {
+  const hiddenKeys = new Proxy({}, { ownKeys() { throw new Error('no keys'); } });
+  const hidingExtra = {
+    verdict: VERDICT.HELD,
+    action: ACTION.FORWARD,
+    reason: 'x',
+    extra: new Proxy({}, { ownKeys() { throw new Error('no extra keys'); } }),
+  };
+  for (const decided of [
+    hiddenKeys,
+    { verdict: VERDICT.HELD, action: ACTION.FORWARD, get reason() { throw new Error('no reason'); } },
+    hidingExtra,
+  ]) {
+    assert.throws(
+      () => assertDecision(decided),
+      (error) => error instanceof PipeRefusal && error.code === 'bad_decision' && /could not be read/.test(error.detail),
+    );
+  }
+});
+
 test('a decision and its extra read own fields, not a prototype', () => {
   const inherited = Object.create({ verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'from a prototype' });
   assert.throws(() => assertDecision(inherited), (error) => error instanceof PipeRefusal && error.code === 'unknown_verdict');
