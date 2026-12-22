@@ -286,7 +286,8 @@ export function budgetsFor(agent, options = {}) {
   }
   const budget = agent?.gate?.budget ?? null;
   if (budget === null) {
-    refuse('bad_manifest', `${agent?.name ?? 'the agent'} declares no gate budget, so there is no table to spend from`);
+    const who = typeof agent?.name === 'string' ? agent.name : show(agent?.name ?? 'the agent');
+    refuse('bad_manifest', `${who} declares no gate budget, so there is no table to spend from`);
   }
   return createSubjectBudgets({ limit: budget.limit, windowMs: windowMs(budget.window), maxSubjects });
 }
@@ -330,7 +331,9 @@ export function assertProvider(agent, classifier) {
   if (provider === null) return true;
   if (!isString(provider)) refuse('bad_manifest', 'an agent gate provider must be a non-empty string or null');
   if (!classifier || classifier.id !== provider) {
-    refuse('bad_manifest', `${agent.name} is bound to ${provider}, and this classifier is ${classifier?.id ?? 'none'}`);
+    const who = typeof agent?.name === 'string' ? agent.name : show(agent?.name);
+    const found = typeof classifier?.id === 'string' ? classifier.id : show(classifier?.id ?? 'none');
+    refuse('bad_manifest', `${who} is bound to ${provider}, and this classifier is ${found}`);
   }
   return true;
 }

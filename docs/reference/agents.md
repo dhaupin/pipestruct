@@ -66,7 +66,7 @@ The gate is the part pipestruct adds, and every field in it is read by something
 | `stages` | `createStage` and `runPipe`: where the agent's calls may happen | not one of the nine |
 | `budget.limit` / `budget.window` | the subject's row: a positive integer over `30s`, `5m`, `1h`, `1d` | not a positive integer, or not a duration |
 
-A stage name in a definition is checked against the same nine the runtime enforces, so an agent cannot declare `request/later` and be believed. An agent with no `gate` is an agent with no budget, which is a legitimate (if trusting) way to run.
+A stage name in a definition is checked against the same nine the runtime enforces, so an agent cannot declare `request/later` and be believed. An agent with no `gate` is an agent with no budget, which is a legitimate (if trusting) way to run. The gate refusals name an agent and a classifier through `show`, so a `Symbol` in either is `bad_manifest` rather than a `TypeError` out of the sentence that explains it.
 
 ## What the JSON Schema is for
 
