@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (ninth hardening pass on own-field events, decisions and packs plus the error path and three performance fixes: 705 tests, version 1.0.0, doctor PASS, eight changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (ninth hardening pass promoted at #80, `be65223`: 705 tests, version 1.0.0, doctor PASS, eight changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -458,7 +458,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] The publish lane refuses a 0.x tag. `release.refuseZero` is true in `site.config.js` and the lane is rendered from it, because this tree is past 0.x and a v0 tag would cut a GitHub release for a version the registry never saw. Note for the next session: coreforge 1.10.3 `publish declare` hardcodes `refuseZero: false`; the lane here was rendered through `applyPublishers(..., true)`, so re-running `publish declare` would regress it until coreforge fixes that argument.
 - [x] `changelog.d/hardening-own-fields-and-gates.md` carries the notes; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the ninth hardening pass (2026-12-21)
+## 1.0.1 - the ninth hardening pass (2026-12-21, promoted at #80)
 - [x] An event, a decision and a pack are read from their own fields. `normalize` copies the event before it checks the id, class, key and payload; `assertDecision` copies the verdict, action, reason, key and merge mode before it validates and returns the checked copy; `loadPack` requires an own id, own hooks table and own exported hook; `runPackHooks` and a mash read an own hook table; a classifier copies the operation, each rule and the subject spec; and a subject budget copies the subject before it stores the kind. `test/harness.test.mjs`, `test/contract.test.mjs`, `test/hooks.test.mjs`, `test/mash.test.mjs`, `test/classify-core.test.mjs` and `test/subject-budget.test.mjs` hold the cases.
 - [x] A refusal does not throw while naming what it refused. `show()` formats a BigInt, a Symbol, a cycle or a throwing getter, `PipeRefusal` stores a string detail, and the tenant, agent, record, classifier, fabric, budget, lever, table and payload doors use it. `test/refusals.test.mjs`, `test/tenants.test.mjs`, `test/agent-runtime.test.mjs`, `test/records.test.mjs` and `test/levers.test.mjs` hold the non-printable values.
 - [x] An extension return value is inspected inside the guard. A throwing `then` getter on a hook, rendering or stage step is a named refusal, not a stack; a stage step's promise is disowned and refused as `stage_rewrite`. `test/hooks.test.mjs`, `test/harness.test.mjs` and `test/stages.test.mjs` hold the getters.
