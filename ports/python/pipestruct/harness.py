@@ -59,10 +59,15 @@ def run_pipe(pack, events, rendering, budget=None, tier="private", at=0, trace=N
         # A hook may record a refusal, and may not replace one. A failure inside
         # the hook is swallowed here so the original refusal is what a caller
         # sees.
-        try:
-            run_hook(hooks, HOOK["ON_REFUSAL"], {"pipe": pack["id"], "error": refusal, "tier": tier})
-        except Exception:  # noqa: BLE001 - the original refusal outranks the observer
-            pass
+        seen = {"pipe": pack["id"], "error": refusal, "tier": tier}
+        for observe in (
+            lambda: run_pack_hooks(pack, HOOK["ON_REFUSAL"], seen),
+            lambda: run_hook(hooks, HOOK["ON_REFUSAL"], seen),
+        ):
+            try:
+                observe()
+            except Exception:  # noqa: BLE001 - the original refusal outranks the observer
+                pass
         raise
 
 

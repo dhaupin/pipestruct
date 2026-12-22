@@ -281,12 +281,19 @@ export function runPipe(options = {}) {
   } catch (error) {
     // A hook may record a refusal, and may not replace one. A failure inside
     // the hook is swallowed here so the original refusal is what a caller sees.
-    if (hooks) {
+    // A pack's own onRefusal is scoped to its run and gets the same point: the
+    // four points are the pack's too, and a pack that watched only its own
+    // decisions would never see the refusal that stopped them.
+    const seen = { pipe: pack.id, error: deepFreeze(error), tier };
+    for (const observe of [
+      () => runPackHooks(pack, HOOK.ON_REFUSAL, seen),
+      () => runHook(hooks, HOOK.ON_REFUSAL, seen),
+    ]) {
       try {
         // The refusal is the frame's answer, so an observer reads it and does
         // not edit it: a hook that renamed the code would be renaming the
         // reason the caller sees.
-        runHook(hooks, HOOK.ON_REFUSAL, { pipe: pack.id, error: deepFreeze(error), tier });
+        observe();
       } catch {
         // deliberately empty: the original refusal outranks the observer
       }
