@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (forty-second hardening pass promoted at #148, `d5a28fe`: 754 tests, version 1.0.0, doctor PASS, forty-one changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (forty-third hardening pass staged after the forty-second was promoted at #148 and recorded at #149, `f736a60`: 755 tests, version 1.0.0, doctor PASS, forty-two changelog fragments open, v1.0.0 tagged)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -628,6 +628,11 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] A squash names a non-string key through `show` instead of interpolating it.
 - [x] `test/levers.test.mjs` squashes an event whose key is a `Symbol`.
 - [x] `changelog.d/hardening-squash-key-name.md` carries the note; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the forty-third hardening pass (2026-12-21)
+- [x] `explain()` names a non-string classifier key through `show`.
+- [x] `test/classify-core.test.mjs` explains a rule whose key is a `Symbol`.
+- [x] `changelog.d/hardening-explain-key-name.md` carries the note; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

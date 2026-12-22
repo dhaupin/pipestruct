@@ -381,7 +381,8 @@ export function createClassifier(manifest = {}) {
   function explain(operation = {}) {
     const { method = 'GET', path = '/' } = operationOf(operation, 'explain');
     const result = classify(operation);
-    const where = result.key === null ? 'no key' : `key ${result.key}`;
+    const keyName = typeof result.key === 'string' ? result.key : show(result.key);
+    const where = result.key === null ? 'no key' : `key ${keyName}`;
     const repeat = result.retrySafe ? 'a repeat is safe' : 'a repeat is a second write';
     return `${String(method).toUpperCase()} ${String(path)} -> ${result.class} (${where}, ${repeat}): ${result.why}`;
   }
