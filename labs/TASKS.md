@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (thirty-fifth hardening pass staged after the thirty-fourth was promoted at #132 and recorded at #133, `ab0e359`: 746 tests, version 1.0.0, doctor PASS, thirty-four changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (thirty-fifth hardening pass promoted at #134, `abf87be`: 746 tests, version 1.0.0, doctor PASS, thirty-four changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -587,7 +587,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/verbs.test.mjs` drives every verb with four bad argument shapes.
 - [x] `changelog.d/hardening-verb-options.md` carries the note; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the thirty-fifth hardening pass (2026-12-21)
+## 1.0.1 - the thirty-fifth hardening pass (2026-12-21, promoted at #134)
 - [x] `createHooks().register` renders a capability through `show`.
 - [x] `test/hooks.test.mjs` holds a `Symbol` capability.
 - [x] `changelog.d/hardening-hook-capability.md` carries the note; no 1.0.x tag is created in this pass.
