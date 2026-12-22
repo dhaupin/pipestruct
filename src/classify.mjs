@@ -311,11 +311,13 @@ export function createClassifier(manifest = {}) {
     // newer one", so the class stays serial and only retry safety changes.
     const named = declaredKey ? declaredKey(operation) : null;
     const namedKey = typeof named === 'string' && named.length > 0 ? `idem:${named}` : null;
-    const namedVerdict = (why) => verdict({
+    const namedVerdict = (why, weight = 1, weighed = false) => verdict({
       opClass: OP_CLASS.SERIAL,
       why: `${why}, and the client named this write, so a repeat is the same write`,
       key: namedKey,
       identity: IDENTITY.DECLARED,
+      weight,
+      weighed,
     });
 
     const selected = select(verb, route, query, operation);
@@ -326,7 +328,10 @@ export function createClassifier(manifest = {}) {
         immutableKey: immutableOf(rule, match, query, operation),
       };
       if (rule.class === OP_CLASS.SERIAL && namedKey !== null) {
-        return { ...namedVerdict(rule.why), ...facts };
+        // A named write is still the same operation, so it keeps the weight
+        // its rule declared. The declared key changes repeat safety, not what
+        // the call costs.
+        return { ...namedVerdict(rule.why, weightOf(rule, match, query, operation), rule.weighed), ...facts };
       }
       return verdict({
         opClass: rule.class,

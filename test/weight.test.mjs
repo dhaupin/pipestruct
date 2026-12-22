@@ -103,6 +103,19 @@ test('two calls that fit are sent and the third is deferred, in order', async ()
   assert.equal(result.deferred[0].id, 'c2');
 });
 
+test('a serial rule keeps its weight when the client names the write', () => {
+  const classifier = createClassifier({
+    id: 'weighted',
+    declaredKey: () => 'named-by-client',
+    rules: [{ methods: ['POST'], pattern: /^\/x$/, class: OP_CLASS.SERIAL, weight: 5, why: 'five units of work' }],
+  });
+  const verdict = classifier.classify({ method: 'POST', path: '/x' });
+  assert.equal(verdict.class, OP_CLASS.SERIAL);
+  assert.equal(verdict.key, 'idem:named-by-client');
+  assert.equal(verdict.weight, 5, 'the declared key changes repeat safety, not the price');
+  assert.equal(verdict.weighed, true);
+});
+
 test('a weight that is not a positive integer is refused at construction or at the call', () => {
   assert.throws(
     () => createClassifier({ id: 'bad', rules: [{ methods: ['POST'], pattern: /^\/x$/, class: OP_CLASS.SERIAL, weight: 0, why: 'x' }] }),
