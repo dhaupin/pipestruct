@@ -131,6 +131,8 @@ A throttle reader is a reader, not a place a response can throw: a status, a hea
 
 `sendPlan(plan, transport, { budgets, subjects })` then takes a value per kind - `{ token, account, address }` - or a function that is handed the call. A single `subject` is still allowed, but only when every call in the plan shares that kind; one value answering for two rows is the engine guessing, so it refuses and says which two kinds it saw.
 
+A declared key makes an artifact repeatable, not cheaper: a serial rule keeps its `weight` when the client names the write, because the name changes repeat safety and not what the call costs.
+
 A provider may also read a *value* off the route when the route carries it:
 
 ```js
