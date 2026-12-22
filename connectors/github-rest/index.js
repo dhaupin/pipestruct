@@ -23,9 +23,15 @@ export default {
     } catch {
       refuse('bad_usage', `${String(base)} is not a base URL`);
     }
+    if (baseUrl.protocol !== 'http:' && baseUrl.protocol !== 'https:') {
+      refuse('bad_usage', `${String(base)} is not an HTTP base URL`);
+    }
     const path = event.payload?.path ?? '/';
     if (typeof path !== 'string') {
       refuse('bad_event', `${event.id}: path must be a string`);
+    }
+    if (UNSENDABLE.test(path)) {
+      refuse('bad_event', `${event.id}: path carries a control character and cannot be sent as a request line`);
     }
     // The token travels with this request, so the request may not name a host.
     // An absolute URL or a protocol-relative one resolves off the base and the
@@ -81,6 +87,9 @@ export default {
   send({ request, transport } = {}) {
     if (typeof transport !== 'function') {
       refuse('unimplemented_transport', 'github-rest needs an injected transport');
+    }
+    if (!request || typeof request !== 'object' || Array.isArray(request)) {
+      refuse('bad_event', 'github-rest needs a request to send');
     }
     return transport({ rendering: 'forge', request });
   },

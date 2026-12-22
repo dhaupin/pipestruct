@@ -57,8 +57,8 @@ def assert_decision(decided):
     if not isinstance(reason, str) or not reason:
         refuse("bad_decision", "a decision needs a named reason, and a reason is a string")
     key = decided.get("key")
-    if key is not None and not isinstance(key, str):
-        refuse("bad_decision", "a decision key is a string or nothing, got %s" % type(key).__name__)
+    if key is not None and (not isinstance(key, str) or len(key) == 0):
+        refuse("bad_decision", "a decision key is a non-empty string or nothing, got %s" % (repr(key) if isinstance(key, str) else type(key).__name__))
     extra = decided.get("extra") or {}
     mode = extra.get("mergeMode") if isinstance(extra, dict) else None
     if mode is not None and mode not in MERGE_MODES:

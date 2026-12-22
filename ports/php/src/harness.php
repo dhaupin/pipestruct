@@ -72,6 +72,17 @@ final class Harness
             ));
             // The one boundary every decider crosses, in process or in a sandbox.
             $decided = Contract::assertDecision($decided);
+            // A merge is a promise about the event, not only about the decision:
+            // the flush would refuse it after earlier events had already settled.
+            if ($decided['action'] === 'merge') {
+                $extra = isset($decided['extra']) && is_array($decided['extra']) ? $decided['extra'] : array();
+                $mode = isset($extra['mergeMode']) ? $extra['mergeMode'] : 'coalesce';
+                $wanted = $mode === 'squash' ? 'squashable' : 'coalescible';
+                if ($event['class'] !== $wanted) {
+                    Refusals::refuse('bad_decision', $event['id'] . ' is ' . $event['class']
+                        . ', and a ' . $mode . ' merge needs a ' . $wanted . ' event');
+                }
+            }
 
             $t->plan(array(
                 'event' => $event['id'],
@@ -172,6 +183,9 @@ final class Harness
         }
 
         $outcome = call_user_func($rendering['send'], $event);
+        if (!is_array($outcome)) {
+            Refusals::refuse('bad_event', 'a rendering returned no outcome for ' . $event['id']);
+        }
         $t->settle($event['id'], $outcome);
         $receipts[] = Contract::receipt($pack['id'], $event, $decided, $outcome['rendering'], $at, self::attributeFor($traveler, $pack, $budget));
         return array('deferred' => false);

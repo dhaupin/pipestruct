@@ -151,3 +151,11 @@ test('jitter spreads by seed, is bounded by the ratio and replays identically', 
   }
   assert.throws(() => jitter(0), code('bad_event'));
 });
+
+
+test('a coalesce needs a merge key, not an empty group', () => {
+  assert.throws(
+    () => coalesce([{ id: 'e1', key: '', class: OP_CLASS.COALESCIBLE }]),
+    (error) => error.code === 'bad_event',
+  );
+});

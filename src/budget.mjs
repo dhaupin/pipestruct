@@ -30,8 +30,8 @@ export const SUBJECTS = Object.freeze(Object.values(SUBJECT));
  * @returns {string|null}
  */
 export function subjectKey(subject) {
-  if (!subject || typeof subject !== 'object') refuse('bad_event', 'a subject is an object');
-  const { kind, value = null } = subject;
+  if (!subject || typeof subject !== 'object' || Array.isArray(subject)) refuse('bad_event', 'a subject is an object');
+  const { kind, value = null } = { ...subject };
   if (!SUBJECTS.includes(kind)) {
     refuse('bad_event', `subject kind must be one of ${SUBJECTS.join(', ')}, got ${String(kind)}`);
   }

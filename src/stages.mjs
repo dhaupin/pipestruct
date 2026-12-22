@@ -63,11 +63,24 @@ export function createStage(options = {}) {
     require: required = [],
   } = assertOptions(options, 'createStage');
   const name = assertStage(lifecycle, phase);
+  if (!Array.isArray(travelers)) refuse('bad_usage', `stage ${name} takes a list of travelers`);
+  if (!Array.isArray(required) || required.some((id) => typeof id !== 'string' || id.length === 0)) {
+    refuse('bad_usage', `stage ${name} takes a list of required step names`);
+  }
+  const assertCastMember = (member) => {
+    if (!member || typeof member !== 'object'
+      || typeof member.id !== 'string' || typeof member.layer !== 'string'
+      || !Array.isArray(member.groups) || !Array.isArray(member.permissions) || !Array.isArray(member.objects)
+      || typeof member.assert !== 'function' || typeof member.may !== 'function') {
+      refuse('unknown_traveler', `stage ${name} needs traveler handles`);
+    }
+  };
   const allowed = STAGES[name];
   // An after stage is a witness, so it needs no authority to decide. A before
   // or a during stage is a gate, so it must hold the authority to stop.
   const gate = phase !== PHASE.AFTER;
   const cast = traveler ? [traveler, ...travelers] : [...travelers];
+  for (const member of cast) assertCastMember(member);
 
   // No single layer holds both decide and dial, so a stage that both decides
   // and dials is run by a cast, one traveller per layer, exactly like a

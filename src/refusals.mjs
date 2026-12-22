@@ -39,7 +39,10 @@ export function assertOptions(options, label) {
   if (options === null || typeof options !== 'object' || Array.isArray(options)) {
     refuse('bad_usage', `${label} takes an options object`);
   }
-  return options;
+  // A copy of the own fields, so a default read from a prototype is not a
+  // default the caller wrote. Every door in the frame reads its options through
+  // here, so this is the one place the rule can be stated once.
+  return { ...options };
 }
 
 // A file the caller named is input, not a bug. A missing path, a directory
@@ -96,8 +99,11 @@ export function writeBytesFile(path, bytes, code = 'bad_usage') {
 export function writeJsonFile(path, value, code = 'bad_usage') {
   let body;
   try {
-    body = `${JSON.stringify(value, null, 2)}\n`;
+    const json = JSON.stringify(value, null, 2);
+    if (json === undefined) refuse(code, `the value cannot be serialized: ${String(value)} is not JSON`);
+    body = `${json}\n`;
   } catch (error) {
+    if (error instanceof PipeRefusal) throw error;
     refuse(code, `the value cannot be serialized: ${error?.message ?? error}`);
   }
   return writeBytesFile(path, body, code);

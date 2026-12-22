@@ -1,7 +1,7 @@
 import { ACTION, OP_CLASS, VERDICT, assertDecision, decision, deepFreeze, receipt } from './contract.mjs';
 import { coalesce, createBudget, deferEvent, squash } from './levers.mjs';
-import { refuse } from './refusals.mjs';
-import { createTrace } from './trace.mjs';
+import { assertOptions, refuse } from './refusals.mjs';
+import { assertTraceMode, createTrace } from './trace.mjs';
 import { HOOK, packHooks, runHook, runPackHooks } from './hooks.mjs';
 import { PERMISSION } from './fabric.mjs';
 import { LIFECYCLE, PHASE } from './stages.mjs';
@@ -57,9 +57,6 @@ function packBudget(budget) {
 }
 
 export function runPipe(options = {}) {
-  if (!options || typeof options !== 'object' || Array.isArray(options)) {
-    refuse('bad_usage', 'runPipe takes an options object');
-  }
   let {
     pack,
     events,
@@ -77,7 +74,7 @@ export function runPipe(options = {}) {
     guard = null,
     stage = null,
     agent = null,
-  } = options;
+  } = assertOptions(options, 'runPipe');
   // A run's inputs are a declaration, and a declaration read before it is
   // checked is a stack waiting for a missing argument. `pack.decide` is not
   // required when a `decider` is supplied, because that is the one step a
@@ -92,6 +89,7 @@ export function runPipe(options = {}) {
     refuse('bad_usage', 'runPipe needs a budget with a limit and spend()');
   }
   assertTier(tier);
+  assertTraceMode(mode);
   if (!Number.isInteger(at)) refuse('bad_usage', 'runPipe needs a whole-number start clock');
   if (!rendering || typeof rendering !== 'object' || typeof rendering.send !== 'function' || typeof rendering.dials !== 'boolean') {
     refuse('bad_usage', 'runPipe needs a rendering with send() and dials');
@@ -185,6 +183,16 @@ export function runPipe(options = {}) {
     // so the whole shape is checked here too. This is the one boundary every
     // decider crosses: in process, in a mash, or in a sandbox.
     assertDecision(decided);
+    // A merge is a promise about the event, not only about the decision. The
+    // flush would refuse a serial event two phases later, after earlier events
+    // had already settled; the decision is refused where it is made instead.
+    if (decided.action === ACTION.MERGE) {
+      const mode = decided.extra?.mergeMode ?? 'coalesce';
+      const wanted = mode === 'squash' ? OP_CLASS.SQUASHABLE : OP_CLASS.COALESCIBLE;
+      if (event.class !== wanted) {
+        refuse('bad_decision', `${event.id} is ${event.class}, and a ${mode} merge needs a ${wanted} event`);
+      }
+    }
     runPackHooks(pack, HOOK.AFTER_DECIDE, { pipe: pack.id, event, decided, tier });
     runHook(hooks, HOOK.AFTER_DECIDE, { pipe: pack.id, event, decided, tier });
 
@@ -310,7 +318,17 @@ function settleForward({ pack, event, decided, rendering, budget, t, receipts, p
   // and the receipt names. Frozen before a hook sees it, for the same reason
   // the event is: an observer that can rewrite it can report a call that did
   // not happen, or a status the wire never returned.
-  const outcome = deepFreeze(rendering.send(event));
+  const sent = rendering.send(event);
+  if (!sent || typeof sent !== 'object' || Array.isArray(sent)) {
+    refuse('bad_event', `${rendering.name ?? 'the rendering'} returned no outcome for ${event.id}`);
+  }
+  // A rendering is synchronous for the same reason a hook is: the frame has no
+  // place to await one, and a promise would settle after the run that called it.
+  if (typeof sent.then === 'function') {
+    Promise.resolve(sent).catch(() => {});
+    refuse('bad_event', `${rendering.name ?? 'the rendering'} returned a promise, and a rendering is synchronous`);
+  }
+  const outcome = deepFreeze(sent);
   runPackHooks(pack, HOOK.AFTER_FORWARD, { pipe, event, decided, outcome, tier });
   runHook(hooks, HOOK.AFTER_FORWARD, { pipe, event, decided, outcome, tier });
   t.settle(event.id, outcome);

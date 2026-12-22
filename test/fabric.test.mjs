@@ -345,3 +345,19 @@ test('a registry document with a null list is malformed, not empty', () => {
     );
   }
 });
+
+test('a grant inherited from a prototype is not a grant', () => {
+  const fabric = createFabric();
+  const pipe = fabric.object({ kind: 'pipe', id: 'p' });
+  const inheritedGroup = Object.assign(
+    Object.create({ permissions: ['decide'], objects: [pipe], includes: [] }),
+    { id: 'inherited' },
+  );
+  fabric.group(inheritedGroup);
+  const traveler = fabric.init({ id: 't', layer: 'packs', groups: ['inherited'] });
+  assert.deepEqual([...traveler.permissions], [], 'an inherited permission list grants nothing');
+  assert.throws(() => fabric.object(Object.create({ kind: 'pipe', id: 'q' })), code('unknown_object'));
+
+  const inheritedTraveler = Object.assign(Object.create({ groups: ['inherited'] }), { id: 'u', layer: 'packs' });
+  assert.deepEqual([...fabric.init(inheritedTraveler).groups], [], 'an inherited membership is not a membership');
+});

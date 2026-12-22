@@ -17,6 +17,8 @@ test('a path that names a host is refused, because the token would follow it', (
     refuses({ path }, 'off_origin_request');
   }
   refuses({ path: 42 }, 'bad_event');
+  refuses({ path: '/repos\r\nHost: evil' }, 'bad_event');
+  refuses({ path: '/repos/acme' }, 'bad_usage', 'file:///etc/passwd');
 });
 
 test('a path that climbs out of the base prefix is refused', () => {
@@ -67,5 +69,9 @@ test('a transport is required to send, and is refused rather than defaulted', ()
   assert.throws(
     () => github.send({ request: {}, transport: null }),
     (error) => error instanceof PipeRefusal && error.code === 'unimplemented_transport',
+  );
+  assert.throws(
+    () => github.send({ request: null, transport: () => null }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_event',
   );
 });

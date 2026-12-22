@@ -48,7 +48,7 @@ export default {
 
 ## 3. The decision vocabulary
 
-A decision is `{ verdict, action, reason, key?, extra? }`.
+A decision is `{ verdict, action, reason, key?, extra? }`. The key is a non-empty string or absent. A key that is an empty string, a number, an object or a boolean is `bad_decision`, because the key is the merge group and a group nobody can name is not a group. A `merge` decision is also checked against the event class: `coalesce` needs `coalescible`, `squash` needs `squashable`, and the mismatch is `bad_decision` where the decision is made.
 
 | verdict | meaning |
 |---|---|

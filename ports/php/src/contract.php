@@ -37,8 +37,8 @@ final class Contract
             Refusals::refuse('bad_decision', 'a decision needs a named reason, and a reason is a string');
         }
         $key = isset($decided['key']) ? $decided['key'] : null;
-        if ($key !== null && !is_string($key)) {
-            Refusals::refuse('bad_decision', 'a decision key is a string or nothing, got ' . gettype($key));
+        if ($key !== null && (!is_string($key) || $key === '')) {
+            Refusals::refuse('bad_decision', 'a decision key is a non-empty string or nothing, got ' . (is_string($key) ? var_export($key, true) : gettype($key)));
         }
         $extra = isset($decided['extra']) ? $decided['extra'] : null;
         $mode = is_array($extra) && array_key_exists('mergeMode', $extra) ? $extra['mergeMode'] : null;

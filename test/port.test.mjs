@@ -67,6 +67,15 @@ test('the Python port refuses a table decision with no event', () => {
   assert.match(result.stderr, /bad_event/);
 });
 
+test('the port refuses an empty decision key, the same rule the engine enforces', () => {
+  const result = spawnSync('python3', ['-c', [
+    'from pipestruct.contract import decision',
+    "decision('HELD', 'forward', 'r', key='')",
+  ].join('\n')], { cwd: portDir, encoding: 'utf8' });
+  assert.notEqual(result.status, 0, 'the port accepted an empty merge key');
+  assert.match(result.stderr, /bad_decision/);
+});
+
 test('the port and this engine produce the same receipts, field for field', () => {
   const spec = {
     id: 'parity-demo',

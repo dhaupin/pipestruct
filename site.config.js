@@ -44,12 +44,13 @@ export default {
   docsOnly: false,
   // Which registries this tree publishes to: npm is the default, and the
   // publish lane is rendered from the set.
-  // refuseZero: the 0.x publish refusal, opt-in. Off, because most projects
-  // start at 0.x and the refusal was a family policy, not a safety property.
+  // refuseZero: the 0.x publish refusal, opt-in. On, because this tree is past
+  // 0.x and a v0 tag would cut a GitHub release for a version the registry
+  // never saw.
   // binProbe: false - the CLI answers `--version` with the version verb's JSON
   // object (test/cli-exit.test.mjs pins that), not a bare version, so the
   // lane's bare-version probe is declared off rather than failing at the cut.
-  release: { publishers: ['npm'], refuseZero: false, tagTrigger: true, binProbe: false },
+  release: { publishers: ['npm'], refuseZero: true, tagTrigger: true, binProbe: false },
   repo: 'https://github.com/dhaupin/pipestruct',
   npm: npmUrl,
   author: 'dhaupin',

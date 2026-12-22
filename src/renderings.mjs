@@ -32,6 +32,9 @@ export function createRenderings(options = {}) {
       send(event) {
         if (!event || typeof event !== 'object') refuse('bad_event', 'the file rendering needs an event');
         const key = event.key ?? event.id;
+        if (typeof key !== 'string' || key.length === 0) {
+          refuse('bad_event', 'the file rendering names its write with a key or an event id');
+        }
         files.set(key, event.payload);
         return { ok: true, rendering: 'file', key };
       },
@@ -57,8 +60,11 @@ export function createRenderings(options = {}) {
 export function resolveRendering(renderings, name, options = {}) {
   const { tier = 'private', armedKey = null } = assertOptions(options, 'resolveRendering');
   if (!renderings || typeof renderings !== 'object') refuse('unknown_rendering', String(name));
+  if (!Object.prototype.hasOwnProperty.call(renderings, name)) refuse('unknown_rendering', String(name));
   const rendering = renderings[name];
-  if (!rendering) refuse('unknown_rendering', name);
+  if (!rendering || typeof rendering !== 'object' || typeof rendering.send !== 'function') {
+    refuse('unknown_rendering', String(name));
+  }
   assertRendering(tier, name, { dials: rendering.dials });
   if (rendering.dials && !armedKey) refuse('unarmed_rendering', name);
   return rendering;

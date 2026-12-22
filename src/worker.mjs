@@ -225,8 +225,11 @@ export function runForeignWorker(options = {}) {
     mode = 'live',
   } = assertOptions(options, 'runForeignWorker');
   if (typeof id !== 'string' || id.length === 0) refuse('bad_usage', 'a foreign worker needs an id');
-  if (!Array.isArray(command) || command.length === 0 || command.some((part) => typeof part !== 'string' || !part)) {
-    refuse('bad_usage', 'a foreign worker needs a command as a non-empty list of strings');
+  if (!Array.isArray(command) || command.length === 0 || command.some((part) => typeof part !== 'string' || !part || part.includes('\0'))) {
+    refuse('bad_usage', 'a foreign worker needs a command as a non-empty list of strings without a NUL');
+  }
+  if (label !== null && (typeof label !== 'string' || !label || label.includes('\0'))) {
+    refuse('bad_usage', 'a foreign worker label is a non-empty string without a NUL');
   }
   if (!Array.isArray(events)) refuse('bad_event', 'a foreign worker needs a list of events');
   assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler });
@@ -293,8 +296,8 @@ export function readWorkerSpec(dir) {
     refuse('bad_manifest', `${path}: worker.json is an object`);
   }
   const { command } = spec;
-  if (!Array.isArray(command) || command.length === 0 || command.some((part) => typeof part !== 'string' || !part)) {
-    refuse('bad_manifest', `${path}: command must be a non-empty array of strings`);
+  if (!Array.isArray(command) || command.length === 0 || command.some((part) => typeof part !== 'string' || !part || part.includes('\0'))) {
+    refuse('bad_manifest', `${path}: command must be a non-empty array of strings without a NUL`);
   }
   if (spec.label !== undefined && (typeof spec.label !== 'string' || !spec.label || spec.label.includes('\0'))) {
     refuse('bad_manifest', `${path}: label must be a non-empty string without a NUL`);

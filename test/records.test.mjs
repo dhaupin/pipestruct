@@ -47,6 +47,8 @@ test('the record shape is closed: an extra key is refused, a missing one is refu
   const { meta, ...withoutMeta } = record;
   assert.throws(() => assertRecord(withoutMeta), code('schema_violation'));
   assert.throws(() => assertRecord({ ...record, id: 'receipt-1' }), code('schema_violation'));
+  assert.throws(() => assertRecord({ ...record, id: 7 }), code('schema_violation'));
+  assert.throws(() => assertRecord({ ...record, at: {} }), code('schema_violation'));
   assert.throws(() => assertRecord({ ...record, meta: { ...meta, moved: '' } }), code('schema_violation'));
   const inherited = Object.assign(Object.create({ location: 'private/elsewhere' }), { sha256: record.payload.sha256 });
   assert.throws(() => assertRecord({ ...record, payload: inherited }), code('schema_violation'));

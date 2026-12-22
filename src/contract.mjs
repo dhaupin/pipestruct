@@ -60,8 +60,8 @@ export function assertDecision(decided) {
   if (typeof decided.reason !== 'string' || decided.reason.length === 0) {
     refuse('bad_decision', 'a decision needs a named reason, and a reason is a string');
   }
-  if (decided.key != null && typeof decided.key !== 'string') {
-    refuse('bad_decision', `a decision key is a string or nothing, got ${typeof decided.key}`);
+  if (decided.key != null && (typeof decided.key !== 'string' || decided.key.length === 0)) {
+    refuse('bad_decision', `a decision key is a non-empty string or nothing, got ${typeof decided.key === 'string' ? JSON.stringify(decided.key) : typeof decided.key}`);
   }
   const mode = decided.extra?.mergeMode;
   if (mode !== undefined && !MERGE_MODES.includes(mode)) {

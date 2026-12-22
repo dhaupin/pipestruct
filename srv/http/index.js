@@ -22,8 +22,8 @@ export default {
 
   bind(options = {}) {
     const { registry, port = 0, host = '127.0.0.1' } = assertOptions(options, 'srv/http bind');
-    if (!registry || typeof registry.has !== 'function') {
-      refuse('bad_usage', 'srv/http needs a registry with has()');
+    if (!registry || typeof registry.has !== 'function' || typeof registry.list !== 'function') {
+      refuse('bad_usage', 'srv/http needs a registry with has() and list()');
     }
     if (!Number.isInteger(port) || port < 0 || port > 65535) {
       refuse('bad_usage', `a port is 0 through 65535, got ${port}`);
@@ -43,7 +43,15 @@ export default {
         res.end(text);
       };
 
-      const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+      // The Host header is caller input, and a malformed one made the URL
+      // constructor throw inside the request handler. A refusal is a 400, not
+      // an uncaught stack in the serving frame.
+      let url;
+      try {
+        url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`);
+      } catch {
+        return send(400, { ok: false, reason: 'a request needs a usable host and path' });
+      }
       if (url.pathname === '/healthz') {
         return send(200, { ok: true, pipes: registry.list().length });
       }

@@ -197,6 +197,20 @@ test('a worker.json label is a path inside the pack, and the spec is an object',
   assert.equal(readWorkerSpec(dir).label, join(dir, 'rules.json'));
 });
 
+test('a worker command and label are argv, not an injection point', () => {
+  const badUsage = (error) => error instanceof PipeRefusal && error.code === 'bad_usage';
+  const badManifest = (error) => error instanceof PipeRefusal && error.code === 'bad_manifest';
+  const base = { id: 'argv-demo', events: [], rendering: rendering(), budget: createBudget(1) };
+
+  assert.throws(() => runForeignWorker({ ...base, command: ['node', '\0'] }), badUsage);
+  assert.throws(() => runForeignWorker({ ...base, command: ['node'], label: '' }), badUsage);
+  assert.throws(() => runForeignWorker({ ...base, command: ['node'], label: 'a\0b' }), badUsage);
+
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-worker-argv-'));
+  writeFileSync(join(dir, 'worker.json'), JSON.stringify({ command: ['python3', 'worker.py', '\0'] }));
+  assert.throws(() => readWorkerSpec(dir), badManifest);
+});
+
 test('a foreign pack replays a trace with the same decisions', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pipestruct-foreign-'));
   writeFileSync(join(dir, 'pack.json'), JSON.stringify({ name: 'wire-demo' }));

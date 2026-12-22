@@ -41,12 +41,13 @@ function checkRow(id, row, mint) {
   if (!row || typeof row !== 'object' || Array.isArray(row)) {
     refuse('bad_tenant', `${id}: a tenant is a map`);
   }
-  const hasToken = row.token !== undefined && row.token !== null;
-  const hasInstallation = row.installation !== undefined && row.installation !== null;
+  const own = (key) => Object.prototype.hasOwnProperty.call(row, key);
+  const hasToken = own('token') && row.token !== undefined && row.token !== null;
+  const hasInstallation = own('installation') && row.installation !== undefined && row.installation !== null;
   if (hasToken === hasInstallation) {
     refuse('bad_tenant', `${id}: a tenant is a token or an installation, not both and not neither`);
   }
-  const limit = row.limit ?? null;
+  const limit = own('limit') ? row.limit ?? null : null;
   if (limit !== null && (!Number.isInteger(limit) || limit < 0)) {
     refuse('bad_tenant', `${id}: a tenant limit must be a non-negative integer, got ${JSON.stringify(limit)}`);
   }
@@ -72,6 +73,7 @@ function checkRow(id, row, mint) {
  */
 export function createTenants(options = {}) {
   const { tenants = {}, mint = null, budget = { limit: 100 }, now = () => Date.now() } = assertOptions(options, 'createTenants');
+  if (typeof now !== 'function') refuse('bad_tenant', 'a tenant table clock is a function');
   if (!tenants || typeof tenants !== 'object' || Array.isArray(tenants)) {
     refuse('bad_tenant', 'the tenant table is an object keyed by tenant id');
   }

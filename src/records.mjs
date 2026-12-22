@@ -84,12 +84,14 @@ export function assertRecord(record) {
   if (!Object.hasOwn(META_KEYS, record.kind)) {
     refuse('schema_violation', `a ${record.kind} record has no shape here; the kinds are ${Object.keys(META_KEYS).join(', ')}`);
   }
-  if (!new RegExp(`^sha256:[a-f0-9]+:${record.kind}$`).test(record.id)) {
-    refuse('schema_violation', `a ${record.kind} id is sha256:<hash>:${record.kind}, got ${record.id}`);
+  if (typeof record.id !== 'string' || !new RegExp(`^sha256:[a-f0-9]+:${record.kind}$`).test(record.id)) {
+    refuse('schema_violation', `a ${record.kind} id is sha256:<hash>:${record.kind}, got ${String(record.id)}`);
   }
   if (typeof record.subject !== 'string' || record.subject.length === 0) refuse('schema_violation', 'a record names its subject');
   if (typeof record.producer !== 'string' || record.producer.length === 0) refuse('schema_violation', 'a record names its producer');
-  if (Number.isNaN(Date.parse(record.at))) refuse('schema_violation', `a record is dated, got ${record.at}`);
+  if (typeof record.at !== 'string' || Number.isNaN(Date.parse(record.at))) {
+    refuse('schema_violation', `a record is dated, got ${String(record.at)}`);
+  }
   assertKeys(record.payload, PAYLOAD_KEYS, 'the payload');
   if (record.payload.mediaType !== undefined && typeof record.payload.mediaType !== 'string') {
     refuse('schema_violation', 'a payload mediaType is a string');

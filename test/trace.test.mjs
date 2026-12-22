@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { TRACE_SCHEMA, audit, fromJSON } from '../src/trace.mjs';
+import { TRACE_SCHEMA, audit, createTrace, fromJSON } from '../src/trace.mjs';
 import { PipeRefusal } from '../src/refusals.mjs';
 
 // A trace file is input a caller names, and the marker is not the shape. A
@@ -57,4 +57,16 @@ test('the guard does not refuse a trace that can be audited', () => {
   };
   assert.equal(fromJSON(trace), trace);
   assert.equal(audit(trace).verdict, 'HELD');
+});
+
+
+test('a trace names a real tier and carries a whole-number budget', () => {
+  assert.throws(() => createTrace({ pipe: 'p', tier: 'nope' }), (error) => error instanceof PipeRefusal && error.code === 'unknown_tier');
+  assert.throws(() => createTrace({ pipe: 'p', budget: '10' }), (error) => error instanceof PipeRefusal && error.code === 'bad_usage');
+  const trace = createTrace({ pipe: 'p', budget: 10 }).toJSON();
+  assert.throws(() => fromJSON({ ...trace, budget: '10' }), (error) => error instanceof PipeRefusal && error.code === 'trace_missing');
+  assert.throws(() => fromJSON({ ...trace, tier: 'nope' }), (error) => error instanceof PipeRefusal && error.code === 'unknown_tier');
+  assert.equal(fromJSON(trace).budget, 10);
+  assert.throws(() => createTrace({ pipe: 'p', mode: 'audit-please' }), (error) => error instanceof PipeRefusal && error.code === 'bad_usage');
+  assert.throws(() => fromJSON({ ...trace, mode: 'audit-please' }), (error) => error instanceof PipeRefusal && error.code === 'bad_usage');
 });

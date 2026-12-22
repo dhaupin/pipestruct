@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (seventh hardening pass on manifests, agent front matter, records, traveler guards, the cache and the levers: 669 tests, version 1.0.0, doctor PASS, six changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (eighth hardening pass on own-field options, pack entry confinement, decision keys, merge classes, re-export scans and the publish lane: 687 tests, version 1.0.0, doctor PASS, seven changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -444,6 +444,19 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `travelerDocument`, `initTraveler` and `watchTraveler` name their shapes instead of destructuring them. `test/traveler.test.mjs` holds the five calls.
 - [x] The response cache checks its key, entry and loader, and `coalesce`, `squash`, `pace`, `expire`, `deferEvent` and `orderPerKey` check the lists and clocks they are handed. `test/response-cache.test.mjs` and `test/doors.test.mjs` hold the cases.
 - [x] `changelog.d/hardening-manifest-agent-records.md` carries the notes; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the eighth hardening pass (2026-12-21)
+- [x] A pack entry that is a symlink out of its directory is `bad_manifest` at load. The lint resolved the real path and the loader imported the link, so a pack could point at a module beside it and the surface scan read the clean link. `confineEntry` compares real paths for the entry and for every import, and `test/surface.test.mjs` holds the escape.
+- [x] A pack cannot reach the host process through a bracket. The surface scan refused `process.env` and missed `process["env"]`; any mention of `process` is now a finding, and `test/surface.test.mjs` pins the bracket form.
+- [x] A layer scan reads a re-export as an import. `export { readFileSync } from 'node:fs'` and `export * from 'node:child_process'` were invisible to `specifiersIn`, so the layer gate reported a clean tree while the module reached a forbidden host. `test/layers.test.mjs` pins both.
+- [x] Options are the fields the caller wrote. `assertOptions` copies own fields, so an inherited `lifecycle`, hook registration, mash id or fabric declaration is not a grant; `runPipe` reads through the same door, `runPackHooks` reads own fields, and `test/doors.test.mjs`, `test/hooks.test.mjs` and `test/fabric.test.mjs` hold the cases.
+- [x] A decision key is a non-empty string in the engine and both ports, and a merge must fit its event. A `coalesce` on a `serial` event and a `squash` on a `coalescible` one are `bad_decision` where the decision is made, not during the flush after earlier events settled. `test/harness.test.mjs`, `test/contract.test.mjs` and `test/port.test.mjs` hold it.
+- [x] A coalesce falls back to the event id when a write names no key, so the lever and the harness agree on two keyless writes. `test/levers.test.mjs` holds the empty-key refusal and the fallback.
+- [x] A classifier reads only `GET` and `HEAD`, and an operation that is a list, a number or a string is `bad_event` instead of a defaulted `GET`; a GitHub path that names a host, a method that is a request line and an etag that splits the request are refused, the base path survives for an Enterprise `/api/v3` base, and the HTTP frame refuses a host header that is not a name or a registry that cannot list. `test/classify-core.test.mjs`, `test/github-connector.test.mjs` and `test/layers.test.mjs` hold the cases.
+- [x] A rendering answers synchronously. A promise outcome settled after the run, and a non-object outcome crashed on the receipt; both are `bad_event` in the engine and both ports, and `test/harness.test.mjs` holds the promise case.
+- [x] A traveler save validates its path and document, writes through a temporary file and renames; a failed write is a refusal. `test/traveler.test.mjs` holds it.
+- [x] The publish lane refuses a 0.x tag. `release.refuseZero` is true in `site.config.js` and the lane is rendered from it, because this tree is past 0.x and a v0 tag would cut a GitHub release for a version the registry never saw. Note for the next session: coreforge 1.10.3 `publish declare` hardcodes `refuseZero: false`; the lane here was rendered through `applyPublishers(..., true)`, so re-running `publish declare` would regress it until coreforge fixes that argument.
+- [x] `changelog.d/hardening-own-fields-and-gates.md` carries the notes; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

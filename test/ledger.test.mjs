@@ -271,6 +271,20 @@ test('a ledger path whose parent is a file refuses instead of throwing', () => {
   assert.throws(() => createFileLedger(join(blocked, 'budget.json')), code('ledger_unwritable'));
 });
 
+test('a ledger count, transaction and wait are checked before they write', () => {
+  const path = scratch();
+  const ledger = createFileLedger(path);
+  assert.throws(() => ledger.write(-1), code('bad_usage'));
+  assert.throws(() => ledger.write(1.5), code('bad_usage'));
+  assert.throws(() => ledger.transaction(null), code('bad_usage'));
+  assert.throws(() => createFileLedger(path, { waitMs: -1 }), code('bad_usage'));
+  assert.throws(() => createFileLedger(path, { staleMs: 0 }), code('bad_usage'));
+  assert.throws(
+    () => createLedgerBudget({ limit: 1, ledger: { read: () => -1, write: () => {} } }),
+    code('ledger_corrupt'),
+  );
+});
+
 test('a ledger path that is not a string refuses with bad_usage', () => {
   assert.throws(() => createFileLedger(), code('bad_usage'));
   assert.throws(() => createFileLedger(''), code('bad_usage'));

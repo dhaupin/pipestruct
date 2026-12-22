@@ -69,11 +69,15 @@ const normalize = (specifier) => specifier.replace(/^node:/, '');
 // enough here because a false negative is not silent: the runtime import
 // still fails, and the gate runs on every contribution.
 export function specifiersIn(source) {
+  if (typeof source !== 'string') refuse('bad_usage', 'a layer scan reads source text');
   const found = new Set();
   const patterns = [
     /(?:^|[^.\w])import\s+(?:[^'"]*?\sfrom\s*)?['"]([^'"]+)['"]/g,
     /(?:^|[^.\w])import\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
     /(?:^|[^.\w])require\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
+    // A re-export is an import with another name: `export { x } from 'node:fs'`
+    // reached the host while the scan reported no import at all.
+    /(?:^|[^.\w])export\s+(?:[^'"]*?\sfrom\s*)?['"]([^'"]+)['"]/g,
   ];
   for (const pattern of patterns) {
     for (const match of source.matchAll(pattern)) found.add(normalize(match[1]));
@@ -134,6 +138,7 @@ function collect(dir, prefix = '') {
 // Read the tree without running it. Community code is inspected as text,
 // never imported, so a hostile module cannot execute during the gate.
 export function lintLayers(root) {
+  if (typeof root !== 'string' || root.length === 0) refuse('bad_usage', 'a layer scan names its root');
   const layers = {};
   const findings = [];
 
@@ -178,7 +183,9 @@ export function assertLayers(root) {
 // a pack is a runtime that cannot be released without the pack, which is how
 // a frame stops being an engine.
 export function lintCore(root) {
+  if (typeof root !== 'string' || root.length === 0) refuse('bad_usage', 'a core scan names its root');
   const coreDir = join(root, 'src');
+  if (!existsSync(coreDir)) refuse('bad_usage', `${root} has no src directory`);
   const findings = [];
 
   for (const file of readdirSync(coreDir).filter((name) => name.endsWith('.mjs'))) {

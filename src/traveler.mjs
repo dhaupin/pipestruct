@@ -1,7 +1,8 @@
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, statSync, unlinkSync } from 'node:fs';
 
 import { createFabric } from './fabric.mjs';
-import { assertOptions, refuse, writeBytesFile } from './refusals.mjs';
+import { PipeRefusal, assertOptions, refuse, writeBytesFile } from './refusals.mjs';
 
 // A traveler is the label a receipt names. In memory it dies with the process,
 // so a receipt could say "somebody" but never "tenant-a" across a restart. A
@@ -48,13 +49,17 @@ export function saveTraveler(path, document) {
   }
   let body;
   try {
-    body = `${JSON.stringify(document, null, 2)}\n`;
+    const json = JSON.stringify(document, null, 2);
+    if (json === undefined) refuse('schema_violation', 'a traveler document cannot be serialized');
+    body = `${json}\n`;
   } catch (error) {
+    if (error instanceof PipeRefusal) throw error;
     refuse('schema_violation', `a traveler document cannot be serialized: ${error?.message ?? error}`);
   }
   // Write then rename, so a crash mid-write leaves the previous document rather
-  // than a truncated one that would read as corrupt on the next start.
-  const temp = `${path}.tmp`;
+  // than a truncated one that would read as corrupt on the next start. A temp
+  // path per writer, because two processes can save the same traveler.
+  const temp = `${path}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
   writeBytesFile(temp, body);
   try {
     renameSync(temp, path);
@@ -70,6 +75,7 @@ export function saveTraveler(path, document) {
 }
 
 export function loadTravelerDocument(path) {
+  if (typeof path !== 'string' || path.length === 0) refuse('bad_usage', 'a traveler document names its file path');
   if (!existsSync(path)) refuse('traveler_missing', path);
   let parsed;
   try {
@@ -105,17 +111,18 @@ export function initTraveler(document) {
   if (!document || typeof document !== 'object' || Array.isArray(document)) {
     refuse('schema_violation', 'a traveler document is an object');
   }
-  if (!document.registry || typeof document.registry !== 'object' || Array.isArray(document.registry)) {
+  const ownDocument = { ...document };
+  if (!ownDocument.registry || typeof ownDocument.registry !== 'object' || Array.isArray(ownDocument.registry)) {
     refuse('schema_violation', 'a traveler document carries a registry object');
   }
-  const fabric = createFabric().load({ document: document.registry });
+  const fabric = createFabric().load({ document: ownDocument.registry });
   // A document that omits its groups holds none; a document that writes
   // `"groups": null` is malformed, and the fabric refuses it by name rather
   // than reading a broken field as an empty one.
   const traveler = fabric.init({
-    id: document.id,
-    layer: document.layer,
-    groups: document.groups === undefined ? [] : document.groups,
+    id: ownDocument.id,
+    layer: ownDocument.layer,
+    groups: ownDocument.groups === undefined ? [] : ownDocument.groups,
   });
   return { fabric, traveler };
 }

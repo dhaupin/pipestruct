@@ -79,7 +79,7 @@ export function createHooks() {
       if (registration === null || typeof registration !== 'object' || Array.isArray(registration)) {
         refuse('hook_capability', 'a hook registration is an object carrying a point, an id and a function');
       }
-      const { point, id, fn, may = [CAPABILITY.OBSERVE] } = registration;
+      const { point, id, fn, may = [CAPABILITY.OBSERVE] } = { ...registration };
       assertHook(point);
       if (typeof id !== 'string' || id.length === 0) refuse('hook_capability', 'a hook needs an id');
       if (typeof fn !== 'function') refuse('hook_capability', `${id} is not a function`);
@@ -154,7 +154,9 @@ export function packHooks(pack) {
 export function runPackHooks(pack, point, context) {
   const declared = pack?.hooks;
   if (!declared) return true;
-  const fn = declared[point];
+  // A hook table is read from the fields the pack wrote, not from a prototype
+  // that happens to answer to the same name.
+  const fn = Object.hasOwn(declared, point) ? declared[point] : undefined;
   if (!fn) return true;
   return callHook(fn, `${pack.id} at ${point}`, context);
 }

@@ -19,7 +19,7 @@ export function mash(packs, options = {}) {
   if (options === null || typeof options !== 'object' || Array.isArray(options)) {
     refuse('bad_mash', 'a mash takes an options object');
   }
-  const { id } = options;
+  const { id } = { ...options };
   if (id !== undefined && (typeof id !== 'string' || id.length === 0)) {
     refuse('bad_mash', 'a mash id is a non-empty string');
   }

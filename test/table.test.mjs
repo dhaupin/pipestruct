@@ -64,6 +64,7 @@ test('a refusal rule refuses with its own code', () => {
 
 test('a table that cannot be read unambiguously refuses at build time', () => {
   assert.throws(() => packFromTable({ id: 'x', rules: 'nope' }), code('bad_manifest'));
+  assert.throws(() => packFromTable(Object.create({ id: 'x', rules: [], fallback: { verdict: 'HELD', action: 'forward', reason: 'r' } })), code('bad_manifest'));
   assert.throws(() => packFromTable({ id: 'x', rules: [{ when: {} }] }), code('bad_manifest'));
   assert.throws(
     () => packFromTable({ id: 'x', rules: [{ when: {}, then: { verdict: 'HELD', action: 'merge', reason: 'r' }, refuse: 'bad_event' }] }),

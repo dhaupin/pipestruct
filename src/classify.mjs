@@ -215,9 +215,18 @@ function verdict({ opClass, why, key = null, identity = null, weight = 1, weighe
  *
  * @param {{id: string, rules: Array<object>, reads?: string[], declaredKey?: Function}} manifest
  */
+function operationOf(operation, verb) {
+  if (operation === null || operation === undefined) return {};
+  if (typeof operation !== 'object' || Array.isArray(operation)) {
+    refuse('bad_event', `${verb} needs an operation object`);
+  }
+  return operation;
+}
+
 export function createClassifier(manifest = {}) {
-  if (!manifest || typeof manifest !== 'object') refuse('bad_manifest', 'a classifier is an object');
-  const { id, rules, reads = ['GET', 'HEAD'], declaredKey = null } = manifest;
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) refuse('bad_manifest', 'a classifier is an object');
+  const provider = { ...manifest };
+  const { id, rules, reads = ['GET', 'HEAD'], declaredKey = null } = provider;
   if (typeof id !== 'string' || id.length === 0) refuse('bad_manifest', 'a classifier needs an id');
   if (!Array.isArray(rules)) refuse('bad_manifest', `${id} needs a rules array`);
   // `reads` is a list of methods, and a string is iterable: `reads: 'GET'`
@@ -228,11 +237,14 @@ export function createClassifier(manifest = {}) {
     if (typeof method !== 'string' || method.length === 0) {
       refuse('bad_manifest', `${id} reads names ${String(method)}, and a read is a method name`);
     }
+    if (WRITE_METHODS.includes(method.toUpperCase())) {
+      refuse('bad_manifest', `${id} reads names ${method}, and a write is not free`);
+    }
   }
   if (declaredKey !== null && typeof declaredKey !== 'function') {
     refuse('bad_manifest', `${id} declares a declaredKey that is not a function`);
   }
-  if (typeof manifest.backoff !== 'undefined' && typeof manifest.backoff !== 'function') {
+  if (typeof provider.backoff !== 'undefined' && typeof provider.backoff !== 'function') {
     refuse('bad_manifest', `${id} has a backoff that is not a function`);
   }
   // A subject is what the service counts: the credential, the channel, the
@@ -242,7 +254,7 @@ export function createClassifier(manifest = {}) {
   // A subject may be declared once for the provider or per rule, because a
   // provider can be several services at once: npm counts per token, PyPI per
   // account and a container registry per address, and all three publish.
-  const subjectSpec = assertSubjectSpec(manifest.subject ?? null, id, 'declares');
+  const subjectSpec = assertSubjectSpec(provider.subject ?? null, id, 'declares');
   const ruleSubject = (rule, index) => assertSubjectSpec(rule.subject ?? null, id, `rule ${index + 1} declares`);
 
   const compiled = rules.map((rule, index) => {
@@ -256,7 +268,7 @@ export function createClassifier(manifest = {}) {
     return { ...base, subject: ruleSubject(rule, index), immutableKey: rule.immutableKey ?? null };
   });
   const readSet = new Set(reads.map((method) => String(method).toUpperCase()));
-  const backoff = manifest.backoff ?? backoffFromHeaders;
+  const backoff = provider.backoff ?? backoffFromHeaders;
 
   // The rule that answers an operation is chosen by method, route and `when`.
   // `classify` and `subject` both read this one selector: the subject a call
@@ -276,7 +288,7 @@ export function createClassifier(manifest = {}) {
   };
 
   function classify(operation = {}) {
-    const { method = 'GET', path = '/' } = operation ?? {};
+    const { method = 'GET', path = '/' } = operationOf(operation, 'classify');
     if (typeof method !== 'string' || typeof path !== 'string') {
       refuse('bad_event', 'classify needs a string method and path');
     }
@@ -332,7 +344,7 @@ export function createClassifier(manifest = {}) {
   // caller. That is the common case, and the wrong default (no budget at all)
   // is the one that lets a fleet exhaust a shared quota.
   function subject(operation = {}) {
-    const { method = 'GET', path = '/' } = operation ?? {};
+    const { method = 'GET', path = '/' } = operationOf(operation, 'subject');
     if (typeof method !== 'string' || typeof path !== 'string') {
       refuse('bad_event', 'subject needs a string method and path');
     }
@@ -362,7 +374,7 @@ export function createClassifier(manifest = {}) {
   }
 
   function explain(operation = {}) {
-    const { method = 'GET', path = '/' } = operation ?? {};
+    const { method = 'GET', path = '/' } = operationOf(operation, 'explain');
     const result = classify(operation);
     const where = result.key === null ? 'no key' : `key ${result.key}`;
     const repeat = result.retrySafe ? 'a repeat is safe' : 'a repeat is a second write';

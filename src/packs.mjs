@@ -54,6 +54,15 @@ export async function loadPack(dir) {
   // A manifest may declare hooks by export name, so a pack's hooks are visible
   // in the manifest and wired from the module rather than hidden in code. A
   // declared hook that the module does not export is a refusal, not a silence.
+  const moduleHooks = pack.hooks ?? {};
+  if (!moduleHooks || typeof moduleHooks !== 'object' || Array.isArray(moduleHooks)) {
+    refuse('hook_capability', `${manifest.name}: hooks must be an object`);
+  }
+  for (const [point, fn] of Object.entries(moduleHooks)) {
+    if (!isHook(point)) refuse('unknown_hook', `${manifest.name}: ${point}`);
+    if (typeof fn !== 'function') refuse('hook_capability', `${manifest.name}.${point} is not a function`);
+  }
+
   const bound = {};
   for (const [point, exportName] of Object.entries(declaredHooks)) {
     if (typeof module[exportName] !== 'function') {

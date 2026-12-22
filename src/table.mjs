@@ -68,7 +68,7 @@ export function packFromTable(declaration) {
   if (!declaration || typeof declaration !== 'object' || Array.isArray(declaration)) {
     refuse('bad_manifest', 'a table pack is an object carrying an id, rules and a fallback');
   }
-  const { id, title = null, properties = [], rules, fallback } = declaration;
+  const { id, title = null, properties = [], rules, fallback } = { ...declaration };
   if (typeof id !== 'string' || id.length === 0) refuse('bad_manifest', 'a table pack needs an id');
   if (!Array.isArray(rules)) refuse('bad_manifest', `${id}: rules must be an array`);
   if (!fallback || typeof fallback !== 'object') {

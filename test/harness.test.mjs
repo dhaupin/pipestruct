@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { OP_CLASS } from '../src/contract.mjs';
+import { ACTION, OP_CLASS, VERDICT } from '../src/contract.mjs';
 import { createBudget } from '../src/levers.mjs';
 import { createRenderings, resolveRendering } from '../src/renderings.mjs';
 import { runPipe } from '../src/harness.mjs';
@@ -196,4 +196,40 @@ test('two writes that name no key are two writes, not one merge group', () => {
   const forwards = result.receipts.filter((row) => row.outcome === 'virtual');
   assert.equal(forwards.length, 2, 'a null key must not fold two writes together');
   assert.deepEqual(forwards.map((row) => row.event), ['e1', 'e2']);
+});
+
+
+test('a merge is refused where it is decided when the event is not mergeable', () => {
+  const pack = {
+    id: 'serial-merge',
+    decide: () => ({ verdict: VERDICT.SHAPED, action: ACTION.MERGE, reason: 'wrong shape' }),
+  };
+  assert.throws(
+    () => runPipe({
+      pack,
+      events: [{ id: 's1', class: OP_CLASS.SERIAL, seq: 0, payload: { n: 1 } }],
+      rendering: resolveRendering(createRenderings(), 'virtual', { tier: 'private' }),
+      budget: createBudget(10),
+      tier: 'private',
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_decision' && /serial/.test(error.detail),
+  );
+});
+
+
+test('an async rendering is refused before a promise can settle after the run', () => {
+  const pack = {
+    id: 'forwarding',
+    decide: () => ({ verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'forward' }),
+  };
+  assert.throws(
+    () => runPipe({
+      pack,
+      events: [{ id: 'e1', class: OP_CLASS.READ, seq: 0, payload: { n: 1 } }],
+      rendering: { dials: false, send: async () => ({ rendering: 'late' }) },
+      budget: createBudget(10),
+      tier: 'private',
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_event' && /promise/.test(error.detail),
+  );
 });

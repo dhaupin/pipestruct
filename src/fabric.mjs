@@ -111,7 +111,7 @@ export function createFabric() {
 
   const fabric = {
     object(declaration) {
-      const { kind, id } = assertShape(declaration, 'an object declaration');
+      const { kind, id } = { ...assertShape(declaration, 'an object declaration') };
       if (!OBJECT_KINDS.includes(kind)) refuse('unknown_object', `kind ${kind}`);
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_object', `kind ${kind} needs an id`);
       const objectKey = key(kind, id);
@@ -121,7 +121,7 @@ export function createFabric() {
     },
 
     group(declaration) {
-      const { id, permissions = [], objects: reach = [], includes = [] } = assertShape(declaration, 'a group');
+      const { id, permissions = [], objects: reach = [], includes = [] } = { ...assertShape(declaration, 'a group') };
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_group', 'a group needs an id');
       if (groups.has(id)) refuse('duplicate_group', id);
       assertList(permissions, `${id}.permissions`);
@@ -160,7 +160,7 @@ export function createFabric() {
     // trimming would leave the group author believing in a permission that
     // does not exist.
     init(declaration) {
-      const { id, layer, groups: membership = [] } = assertShape(declaration, 'a traveler');
+      const { id, layer, groups: membership = [] } = { ...assertShape(declaration, 'a traveler') };
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_traveler', 'a traveler needs an id');
       if (travelers.has(id)) refuse('duplicate_traveler', id);
       if (!LAYERS.includes(layer)) refuse('unknown_layer', String(layer));
@@ -213,7 +213,7 @@ export function createFabric() {
     // decides what a valid manifest looks like rather than the manifest
     // deciding for itself.
     schema(declaration) {
-      const { id, version = 1, required = [], fields = {} } = assertShape(declaration, 'a schema');
+      const { id, version = 1, required = [], fields = {} } = { ...assertShape(declaration, 'a schema') };
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_schema', 'a schema needs an id');
       const name = `${id}/${version}`;
       if (schemas.has(name)) refuse('duplicate_schema', name);
@@ -241,7 +241,7 @@ export function createFabric() {
     },
 
     validate(declaration) {
-      const { schema, value } = assertShape(declaration, 'a validation');
+      const { schema, value } = { ...assertShape(declaration, 'a validation') };
       const name = String(schema);
       const shape = schemas.get(name);
       if (!shape) refuse('unknown_schema', name);
@@ -266,11 +266,11 @@ export function createFabric() {
     // declaring by hand, so a shipped registry cannot arrive with a grant the
     // vocabulary does not allow.
     load(request) {
-      const { document } = assertShape(request, 'a registry load');
-      assertShape(document, 'registry document');
-      const schemas = optionalList(document.schemas, 'the registry schemas');
-      const objects = optionalList(document.objects, 'the registry objects');
-      const groups = optionalList(document.groups, 'the registry groups');
+      const { document } = { ...assertShape(request, 'a registry load') };
+      const ownDocument = { ...assertShape(document, 'registry document') };
+      const schemas = optionalList(ownDocument.schemas, 'the registry schemas');
+      const objects = optionalList(ownDocument.objects, 'the registry objects');
+      const groups = optionalList(ownDocument.groups, 'the registry groups');
       for (const shape of schemas) fabric.schema(shape);
       for (const object of objects) fabric.object(object);
       for (const group of groups) fabric.group(group);

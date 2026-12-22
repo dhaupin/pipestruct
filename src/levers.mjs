@@ -134,9 +134,15 @@ export function coalesce(events) {
     if (event.class !== OP_CLASS.COALESCIBLE) {
       refuse('bad_event', `${event.id} is ${event.class}, not coalescible`);
     }
-    if (latest.has(event.key)) superseded.push(latest.get(event.key).id);
-    else order.push(event.key);
-    latest.set(event.key, event);
+    // A write that names no key is its own group, named by its id. The harness
+    // uses the same fallback, so this lever and the flush cannot disagree.
+    const key = event.key ?? event.id;
+    if (typeof key !== 'string' || key.length === 0) {
+      refuse('bad_event', `${event.id} has no merge key, so there is no group to coalesce`);
+    }
+    if (latest.has(key)) superseded.push(latest.get(key).id);
+    else order.push(key);
+    latest.set(key, event);
   }
 
   return { merged: order.map((key) => latest.get(key)), superseded };

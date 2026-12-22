@@ -74,6 +74,10 @@ test('a rendering table, a file map and an event are checked before they are use
   assert.throws(() => createRenderings(null), code('bad_usage'));
   assert.throws(() => createRenderings({ files: null }), code('bad_usage'));
   assert.throws(() => resolveRendering(null, 'http'), code('unknown_rendering'));
+  assert.throws(() => resolveRendering(createRenderings(), '__proto__'), code('unknown_rendering'));
+  assert.throws(() => resolveRendering(createRenderings(), 'constructor'), code('unknown_rendering'));
+  assert.throws(() => resolveRendering([], 'length'), code('unknown_rendering'));
+  assert.throws(() => resolveRendering(createRenderings(), 'file', { tier: 'private' }).send({ payload: { v: 1 } }), code('bad_event'));
   assert.throws(() => resolveRendering({}, 'virtual', null), code('bad_usage'));
   const renderings = createRenderings();
   assert.throws(() => renderings.virtual.send(null), code('bad_event'));
@@ -103,6 +107,10 @@ test('a classifier reads a null operation and a null response as no throttle', (
 test('a stage and a step built from nothing refuse by name', () => {
   assert.throws(() => createStage(), code('unknown_stage'));
   assert.throws(() => createStage(null), code('bad_usage'));
+  assert.throws(() => createStage(Object.create({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE })), code('unknown_stage'));
+  assert.throws(() => createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE, travelers: null }), code('bad_usage'));
+  assert.throws(() => createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE, require: 'x' }), code('bad_usage'));
+  assert.throws(() => createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE, traveler: { id: 'x' } }), code('unknown_traveler'));
   const stage = createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE });
   assert.throws(() => stage.step(), code('unknown_stage'));
   assert.throws(() => stage.step(null), code('bad_usage'));
@@ -156,7 +164,10 @@ test('a pipe checks the collaborators it is handed, not just its pack and events
   assert.throws(() => runPipe({ ...base, agent: 'nope' }), code('bad_manifest'));
   assert.throws(() => runPipe({ ...base, tier: 'nowhere' }), code('unknown_tier'));
   assert.throws(() => runPipe({ ...base, at: '0' }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, mode: 'audit-please' }), code('bad_usage'));
+  assert.throws(() => runPipe({ ...base, events: [{ id: 'e1', class: 'read' }], rendering: { dials: false, send: () => null } }), code('bad_event'));
   assert.throws(() => payloadJson({}, null), code('bad_usage'));
+  assert.throws(() => writeJsonFile('/dev/null', undefined), code('bad_usage'));
 });
 
 test('a worker needs a directory, a command and a list of events', () => {

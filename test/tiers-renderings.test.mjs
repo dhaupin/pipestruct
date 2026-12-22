@@ -92,6 +92,19 @@ test('an unknown rendering is a refusal', () => {
   );
 });
 
+test('a rendering is its own property, and the file rendering needs a named write', () => {
+  const inherited = { toString: () => 'not a rendering' };
+  assert.throws(
+    () => resolveRendering(inherited, 'toString', {}),
+    (error) => error instanceof PipeRefusal && error.code === 'unknown_rendering',
+  );
+  const renderings = createRenderings();
+  const file = resolveRendering(renderings, 'file', { tier: 'private' });
+  assert.throws(() => file.send({ id: 'e1', key: '', payload: {} }), (error) => error.code === 'bad_event');
+  assert.throws(() => file.send({ id: 'e1', key: 7, payload: {} }), (error) => error.code === 'bad_event');
+  assert.throws(() => createRenderings({ files: null }), (error) => error.code === 'bad_usage');
+});
+
 // A rendering is a door the payload crosses, and `virtual` counts the bytes it
 // would have carried with `JSON.stringify`. A cycle or a `BigInt` threw a
 // TypeError out of that count - a stack trace where the frame promises a code,

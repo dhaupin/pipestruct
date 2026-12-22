@@ -38,7 +38,7 @@ export const PACK_MAY_REQUIRE = Object.freeze(['pipestruct/contract', 'pipestruc
 // has dialled without a rendering, so no tier, no arming key, no budget and no
 // receipt applied. The rest either reach the process or reach around a module.
 const HOST_GLOBALS = Object.freeze([
-  [/\bprocess\s*\./, 'process', 'the host process is not the pack\'s to touch'],
+  [/\bprocess\b/, 'process', 'the host process is not the pack\'s to touch'],
   [/\bglobalThis\b/, 'globalThis', 'a pack may not reach the global object'],
   [/\beval\s*\(/, 'eval', 'code built at runtime cannot be audited'],
   [/\bnew\s+Function\s*\(/, 'new Function', 'code built at runtime cannot be audited'],
@@ -226,10 +226,20 @@ function classify(spec, file, packDir) {
   }
   if (spec.startsWith('.') || spec.startsWith('/')) {
     const target = resolve(dirname(file), spec);
-    const insidePack = target === packDir || target.startsWith(`${packDir}/`);
+    const insidePack = target === packDir || target.startsWith(`${packDir}${sep}`);
     if (insidePack) {
       if (!existsSync(target)) {
         return { code: 'bad_pack', detail: `imports ${spec}, which is not on disk` };
+      }
+      // A file inside the pack can be a link to one outside it. The entry is
+      // confined by `confineEntry`; an import is the same escape with another
+      // name, so the real path is what decides. The two vocabulary modules are
+      // still allowed because importing them is allowed anyway.
+      const realTarget = realpathSync(target);
+      const realPack = realpathSync(packDir);
+      if (realTarget !== realPack && !realTarget.startsWith(`${realPack}${sep}`)) {
+        if (VOCABULARY.has(realTarget)) return {};
+        return { code: 'layer_capability', detail: `imports ${spec}, which resolves outside the pack` };
       }
       return { follow: target };
     }

@@ -98,6 +98,7 @@ test('a raw decision crosses the same door as decision()', () => {
     { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: '' },
     { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: { $ne: null } },
     { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'x', key: 7 },
+    { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'x', key: '' },
     { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'x', extra: { mergeMode: 'squashh' } },
     { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'x', extra: { mergeMode: 'COALESCE' } },
   ]) {

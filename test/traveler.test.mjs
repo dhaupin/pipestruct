@@ -124,6 +124,8 @@ test('a document that cannot be read refuses instead of running unmanaged', () =
   assert.throws(() => loadTravelerDocument(scratch('{ nope').path), code('traveler_corrupt'));
   assert.throws(() => loadTravelerDocument(scratch({ traveler: 'traveler: 2' }).path), code('traveler_corrupt'));
   assert.throws(() => loadTravelerDocument(join(tmpdir(), 'not-a-traveler-anywhere.json')), code('traveler_missing'));
+  assert.throws(() => loadTravelerDocument(null), code('bad_usage'));
+  assert.throws(() => saveTraveler(join(tmpdir(), 'traveler.json'), { toJSON: () => undefined }), code('schema_violation'));
 });
 
 test('a document cannot grant more than its layer holds', () => {

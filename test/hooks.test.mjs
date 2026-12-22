@@ -416,3 +416,24 @@ test('a registration or a capability list that is the wrong shape is refused', (
     code('hook_capability'),
   );
 });
+
+
+test('a hook registration reads its own fields, not a prototype', () => {
+  const hooks = createHooks();
+  assert.throws(
+    () => hooks.register(Object.create({ point: HOOK.BEFORE_DECIDE, id: 'inherited', fn: () => {} })),
+    (error) => error.code === 'unknown_hook',
+  );
+});
+
+test('a pack hook inherited from a prototype is not run', () => {
+  const proto = { beforeDecide: () => { throw new Error('inherited hook ran'); } };
+  const pack = Object.assign(Object.create(proto), { id: 'p', decide: () => null });
+  assert.doesNotThrow(() => runPipe({
+    pack,
+    events: [],
+    rendering: resolveRendering(createRenderings(), 'virtual', { tier: 'private' }),
+    budget: createBudget(10),
+    tier: 'private',
+  }));
+});

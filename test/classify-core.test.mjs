@@ -40,6 +40,7 @@ test('a provider is data, and the engine refuses data that could lose a write', 
   refuses({ id: 'x', rules: [rule({ why: '' })] }, 'bad_manifest');
   refuses({ id: 'x', rules: [], reads: 'GET' }, 'bad_manifest');
   refuses({ id: 'x', rules: [], reads: [null] }, 'bad_manifest');
+  refuses({ id: 'x', rules: [], reads: ['POST'] }, 'bad_manifest');
 
   // A merge without a named identity is a wish, not a rule.
   refuses({ id: 'x', rules: [rule({ identity: undefined })] }, 'schema_violation');
@@ -167,4 +168,14 @@ test('a retry-after that is an HTTP-date is a wait, and a past one is one second
   assert.equal(backoffFromHeaders({ status: 503, headers: { 'Retry-After': 'Sun, 06 Nov 1994 08:49:37 GMT' } }, at), 1);
   assert.equal(backoffFromHeaders({ status: 429, headers: { 'retry-after': 'not a date' } }), null);
   assert.equal(backoffFromHeaders({ status: 429, headers: { 'retry-after': '0' } }), 1, 'delta-seconds still wins');
+});
+
+
+test('a classifier refuses a non-operation instead of reading it as a GET', () => {
+  const engine = createClassifier({ id: 'x', rules: [] });
+  for (const operation of [[], 'GET /x', 7]) {
+    assert.throws(() => engine.classify(operation), (error) => error.code === 'bad_event', String(operation));
+    assert.throws(() => engine.subject(operation), (error) => error.code === 'bad_event', String(operation));
+    assert.throws(() => engine.explain(operation), (error) => error.code === 'bad_event', String(operation));
+  }
 });
