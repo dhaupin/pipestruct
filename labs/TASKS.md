@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (nineteenth hardening pass staged after the eighteenth was promoted at #98 and recorded at #99, `a50cad1`: 725 tests, version 1.0.0, doctor PASS, eighteen changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (nineteenth hardening pass promoted at #100, `048b3df`: 725 tests, version 1.0.0, doctor PASS, eighteen changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -511,7 +511,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] A bounded text read backs an agent definition, a pack source scan and the package.json lookup that decides a module type. `readTextFile` shares the descriptor read with `readJsonFile`, the surface scan records a non-regular entry as unreadable instead of blocking, and `lintPacks` reads a manifest through the JSON door.
 - [x] `changelog.d/hardening-text-reads.md` carries the note; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the nineteenth hardening pass (2026-12-21)
+## 1.0.1 - the nineteenth hardening pass (2026-12-21, promoted at #100)
 - [x] A thrown value with no string form is named through `errorText` instead of crashing the refusal path. A stage step, hook, rendering, deep freeze, traveler save, tenant mint, worker import or lint read that throws a `Symbol`, a null-prototype object or a getter that throws is now its named refusal.
 - [x] `changelog.d/hardening-error-text.md` carries the note; no 1.0.x tag is created in this pass.
 
