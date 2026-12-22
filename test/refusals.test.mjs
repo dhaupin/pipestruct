@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { CODES, PREFIX, PipeRefusal, readJsonFile, refuse } from '../src/refusals.mjs';
 
@@ -82,5 +82,13 @@ test('a JSON file read is bounded and refuses a limit it cannot use', () => {
   assert.throws(
     () => readJsonFile(file, 'bad_usage', { maxBytes: Symbol('limit') }),
     (error) => error instanceof PipeRefusal && error.code === 'bad_usage',
+  );
+});
+
+test('a JSON file read refuses a path that is not a regular file', () => {
+  if (!existsSync('/dev/zero')) return;
+  assert.throws(
+    () => readJsonFile('/dev/zero', 'bad_usage'),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_usage' && /not a regular file/.test(error.detail),
   );
 });

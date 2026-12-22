@@ -91,7 +91,10 @@ export function readJsonFile(path, code, options = {}) {
   let bytes;
   try {
     const info = statSync(path);
-    if (info.isFile() && info.size > maxBytes) {
+    if (!info.isFile()) {
+      refuse(code, `${path}: not a regular file`);
+    }
+    if (info.size > maxBytes) {
       refuse(code, `${path}: ${info.size} bytes is larger than ${maxBytes}`);
     }
     bytes = readFileSync(path);
