@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (twenty-first hardening pass promoted at #104, `9085371`: 727 tests, version 1.0.0, doctor PASS, twenty changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (twenty-first hardening pass promoted at #104 and the docs corrections recorded at #106, `bd45967`: 727 tests, version 1.0.0, doctor PASS, twenty changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
