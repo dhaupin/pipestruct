@@ -104,3 +104,13 @@ test('a worker manifest that is null is a bad_pack, and its budget of time is ch
   refuses(() => runWorker({ packDir: good, events: [], guard: 'nope' }), 'bad_usage');
   refuses(() => runWorker({ packDir: good, events: [], traveler: { id: 5 } }), 'unknown_traveler');
 });
+
+test('a worker traveler carries permissions as a list of names', (t) => {
+  const dir = tree(t, { entry: 'index.mjs' });
+  for (const permissions of ['decide', ['decide', ''], [7]]) {
+    refuses(
+      () => runWorker({ packDir: dir, events: [], traveler: { id: 'p', permissions } }),
+      'unknown_traveler',
+    );
+  }
+});

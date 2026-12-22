@@ -20,6 +20,8 @@ child  -> parent   {"kind":"decided", "decision":{"verdict":"HELD","action":"mer
 child  -> parent   {"kind":"refused", "code":"bad_manifest", "detail":"..."}
 ```
 
+A traveler handle that carries `permissions` in any shape but a list of non-empty names is refused by the parent before the process exists.
+
 `init` is first and is a gate, not a formality. A child that does not understand the role, or that needs a permission it was not granted, must answer `refused` with `worker_role` and exit non-zero. The parent kills the process on timeout, so a child that never answers cannot hold a run open.
 
 `ready` carries the pipe id the child believes it is serving. The parent compares it with the manifest name and refuses `worker_mismatch` on disagreement, because the registry granted a name and a worker that answers to another name is not the pack that was allowed.

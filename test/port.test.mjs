@@ -513,3 +513,38 @@ print(json.dumps(out))
   assert.deepEqual(JSON.parse(result.stdout), here);
   assert.deepEqual(here, [['sent', 7], ['sent', 14], ['sent', 0], ['bad_event']]);
 });
+
+test('the Python readonly view walks a deep payload and refuses a cycle', () => {
+  const script = `
+from pipestruct.contract import readonly
+from pipestruct.refusals import Refusal
+
+payload = {}
+cursor = payload
+for _ in range(2000):
+    cursor["next"] = {}
+    cursor = cursor["next"]
+cursor["v"] = 1
+
+view = readonly(payload)
+for _ in range(2000):
+    view = view["next"]
+try:
+    view["v"] = 2
+    print("mutable")
+except TypeError:
+    print("readonly")
+
+cyclic = {}
+cyclic["self"] = cyclic
+try:
+    readonly(cyclic)
+    print("accepted")
+except Refusal as error:
+    print(error.code)
+`;
+  const result = spawnSync('python3', ['-c', script], { cwd: portDir, encoding: 'utf8' });
+  assert.equal(result.error, undefined, 'python3 is not on PATH');
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.stdout.trim().split('\n'), ['readonly', 'bad_event']);
+});
