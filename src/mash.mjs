@@ -1,6 +1,6 @@
 import { ACTION, assertDecision, decision } from './contract.mjs';
 import { callHook, packHooks } from './hooks.mjs';
-import { errorText, refuse } from './refusals.mjs';
+import { errorText, isRefusal, refuse } from './refusals.mjs';
 
 // Mashing is composition, and composition is where a policy silently loosens.
 // So a mash takes the strictest decision its members reached, never the last
@@ -53,6 +53,19 @@ export function mash(packs, options = {}) {
 
   const name = id ?? `mash(${members.map((pack) => declared.get(pack).id).join('+')})`;
 
+  // appliesTo is member code the mash calls twice, and a throw in a predicate
+  // used to escape as an engine error. A refusal is the member's own answer and
+  // passes through; anything else is bad_mash, because the mash chose to call it.
+  const applies = (member, event) => {
+    if (!member.appliesTo) return true;
+    try {
+      return member.appliesTo(event);
+    } catch (error) {
+      if (isRefusal(error)) throw error;
+      refuse('bad_mash', `${member.id}.appliesTo: ${errorText(error)}`);
+    }
+  };
+
   return {
     id: name,
     title: `a mash of ${members.length}`,
@@ -62,10 +75,7 @@ export function mash(packs, options = {}) {
     members,
 
     appliesTo(event) {
-      return members.some((pack) => {
-        const member = declared.get(pack);
-        return member.appliesTo ? member.appliesTo(event) : true;
-      });
+      return members.some((pack) => applies(declared.get(pack), event));
     },
 
     decide(context) {
@@ -78,7 +88,7 @@ export function mash(packs, options = {}) {
 
       for (const pack of members) {
         const member = declared.get(pack);
-        if (member.appliesTo && !member.appliesTo(event)) continue;
+        if (!applies(member, event)) continue;
         // A member is a pack, so its decision crosses the same door. Without
         // this, an action the contract refuses is merely not the most
         // restrictive, and a missing reason is laundered into `${member.id}: `.

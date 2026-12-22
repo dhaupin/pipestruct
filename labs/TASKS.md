@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (seventy-fifth hardening pass promoted at #213, `a716071`: 783 tests, version 1.0.0, doctor PASS, seventy-four changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (seventy-sixth hardening pass staged after the seventy-fifth was promoted at #213 and recorded at #214, `989fc86`: 784 tests, version 1.0.0, doctor PASS, seventy-five changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -813,6 +813,12 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/response-cache.test.mjs` refuses a cache missing `get`, missing `set`, and missing both.
 - [x] `docs/reference/classifiers.md` records the four methods the read path calls.
 - [x] `changelog.d/hardening-cache-shape.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the seventy-sixth hardening pass (2026-12-21)
+- [x] `mash` guards the member `appliesTo` call, so a throw is `bad_mash` and a member's own refusal keeps its code.
+- [x] `test/mash.test.mjs` covers both doors and both outcomes.
+- [x] `docs/reference/writing-a-pack.md` and `docs/reference/hooks.md` record the predicate rule.
+- [x] `changelog.d/hardening-mash-applies.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
