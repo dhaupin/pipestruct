@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (sixty-ninth hardening pass staged after the sixty-eighth was promoted at #200 and recorded at #201, `a60384e`: 777 tests, version 1.0.0, doctor PASS, sixty-eight changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (sixty-ninth hardening pass promoted at #202, `d1cfcba`: 777 tests, version 1.0.0, doctor PASS, sixty-eight changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -772,7 +772,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `docs/reference/pipe-contract.md` and `spec/trace.md` record the last-write rule.
 - [x] `changelog.d/hardening-audit-last-write.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the sixty-ninth hardening pass (2026-12-21)
+## 1.1.0 - the sixty-ninth hardening pass (2026-12-21, promoted at #202)
 - [x] A pack's own `onRefusal` hook runs in both the JavaScript harness and the Python port, scoped to the pack's run and unable to replace the refusal.
 - [x] `test/hooks.test.mjs` declares a failing pack `onRefusal`, asserts it sees the refusal, and asserts the original refusal survives.
 - [x] `docs/reference/hooks.md` and `docs/reference/writing-a-pack.md` record that all four points, including `onRefusal`, are available to a pack.
