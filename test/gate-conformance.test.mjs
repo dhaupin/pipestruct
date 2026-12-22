@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { planWrites, sendPlan } from '../connectors/github-rest/gate.js';
+import { planWrites, sendPlan, sendReads } from '../connectors/github-rest/gate.js';
 import { IDENTITY, createClassifier } from '../src/classify.mjs';
 import { OP_CLASS } from '../src/contract.mjs';
 import { expire } from '../src/levers.mjs';
@@ -267,4 +267,16 @@ test('a named write still drops a repeat with the same payload, and keeps a diff
   assert.deepEqual(same.superseded, ['b'], 'the repeat is named, not lost');
   const different = planWrites([comment('a', { body: 'x' }), comment('b', { body: 'y' })], { classifier });
   assert.equal(different.calls.length, 2, 'a different payload is a different write');
+});
+
+test('a connector clock, max age and backoff are checked at the door', async () => {
+  const plan = planWrites([{ id: 'op01', method: 'POST', path: `${R}/issues/7/comments`, payload: 'x' }]);
+  const throttled = () => ({ status: 403, headers: { 'retry-after': '1' } });
+  const code = (expected) => (error) => error?.code === expected;
+  await assert.rejects(sendPlan(plan, throttled, { at: Symbol('at') }), code('bad_event'));
+  await assert.rejects(sendPlan(plan, throttled, { maxAgeMs: Symbol('maxAge') }), code('bad_event'));
+  await assert.rejects(sendPlan(plan, throttled, { backoff: null }), code('bad_event'));
+  await assert.rejects(sendReads({ reads: [] }, throttled, { at: Symbol('at') }), code('bad_event'));
+  await assert.rejects(sendReads({ reads: [] }, throttled, { maxAgeMs: Symbol('maxAge') }), code('bad_event'));
+  await assert.rejects(sendReads({ reads: [] }, throttled, { backoff: null }), code('bad_event'));
 });
