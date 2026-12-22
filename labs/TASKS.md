@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (tenth hardening pass staged after the ninth was promoted at #80, `be65223`: 708 tests, version 1.0.0, doctor PASS, nine changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (tenth hardening pass promoted at #82, `7e63079`: 708 tests, version 1.0.0, doctor PASS, nine changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -467,7 +467,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] Performance: `audit` uses one settled set instead of `settles.some()` per plan, `actionOf` is one pass, the response cache evicts in insertion order at O(1) with a re-set counting as recent, and the synchronous ledger wait parks on `Atomics.wait`. `test/response-cache.test.mjs` holds the refreshed-entry eviction.
 - [x] `changelog.d/hardening-own-events-and-error-doors.md` carries the notes; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the tenth hardening pass (2026-12-21)
+## 1.0.1 - the tenth hardening pass (2026-12-21, promoted at #82)
 - [x] A table answer, a table rule and a mash member's `appliesTo` are read from own fields. A prototype could supply a fallback, a decision or a rule `when`, and an inherited `appliesTo` could exclude a member from a mash it should have decided. `packFromTable` copies its fallback, every rule and every answer, and `mash` honors `appliesTo` only when the member wrote it. `test/table.test.mjs` and `test/mash.test.mjs` hold the cases.
 - [x] A cache key refuses a method or a path it cannot name. `String(Object.create(null))` threw from the key builder, and a Symbol cap threw from the options door. Both are `bad_event` refusals with a printable detail, and `test/response-cache.test.mjs` holds the cases.
 - [x] A fabric schema version is a positive whole number. A zero, a fraction or a string became part of the schema name without a check, and an unprintable schema name threw in `validate`. Both are `unknown_schema` refusals now, held by `test/fabric.test.mjs`.
