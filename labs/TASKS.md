@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (eighty-third hardening pass promoted at #227, `3fd4ecd`: 795 tests, version 1.0.0, doctor PASS, eighty-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (eighty-fourth hardening pass staged after the eighty-third was promoted at #227 and recorded at #228, `365c966`: 798 tests, version 1.0.0, doctor PASS, eighty-three changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -863,6 +863,13 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/subject-budget.test.mjs` and `test/in-flight.test.mjs` cover a throwing getter and a getter that changes after the gate.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the read-once rule.
 - [x] `changelog.d/hardening-read-once.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the eighty-fourth hardening pass (2026-12-21)
+- [x] `connectors/github-rest/gate.js` reads a response cache's `key`, `get`, `set` and `run` once through `readCache`.
+- [x] A cached etag is read once and must be a string or null; a non-string is `bad_event`, not a conditional read that skips the budget.
+- [x] `test/response-cache.test.mjs` covers a throwing cache field, a method that changes after the gate, and a non-string etag.
+- [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the cache read-once rule.
+- [x] `changelog.d/hardening-cache-read-once.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

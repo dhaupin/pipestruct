@@ -237,6 +237,33 @@ function readInFlight(inFlight) {
   });
 }
 
+// A response cache is the object createResponseCache returns: key(), get(),
+// set() and run(). The fields are copied once so a getter cannot answer the
+// shape check with one method and the first lookup with another.
+function readCache(cache) {
+  if (cache === null) return null;
+  let key;
+  let get;
+  let set;
+  let run;
+  try {
+    ({ key, get, set, run } = cache);
+  } catch (error) {
+    refuse('bad_event', `a response cache could not be read: ${errorText(error)}`);
+  }
+  if (typeof cache !== 'object' || Array.isArray(cache)
+    || typeof key !== 'function' || typeof get !== 'function'
+    || typeof set !== 'function' || typeof run !== 'function') {
+    refuse('bad_event', 'a response cache is the object createResponseCache returns');
+  }
+  return Object.freeze({
+    key: key.bind(cache),
+    get: get.bind(cache),
+    set: set.bind(cache),
+    run: run.bind(cache),
+  });
+}
+
 // One call spends from one row. A merge whose members disagree about the row is
 // a merge of two different budgets, which is not a merge at all. A member that
 // names no subject spends from the default row, so it agrees with `token`.
@@ -391,19 +418,11 @@ export async function sendReads(plan, transport, options = {}) {
   if (typeof transport !== 'function') refuse('bad_event', 'sendReads needs a transport');
   const budget = readBudget(budgets);
   const cap = readInFlight(inFlight);
-  if (cache !== null && (
-    typeof cache !== 'object'
-    || typeof cache.run !== 'function'
-    || typeof cache.key !== 'function'
-    || typeof cache.get !== 'function'
-    || typeof cache.set !== 'function'
-  )) {
-    refuse('bad_event', 'a response cache is the object createResponseCache returns');
-  }
+  const store = readCache(cache);
   // A read is counted against the same subject a write is, and a cache keyed by
   // subject cannot key on nothing, so the value is required whenever either is
   // in play.
-  if ((budget || cap || cache) && !subject && !subjects) {
+  if ((budget || cap || store) && !subject && !subjects) {
     refuse('bad_event', 'a budget, an in-flight cap or a cache needs a subject: pass the credential or channel the read belongs to');
   }
 
@@ -419,12 +438,34 @@ export async function sendReads(plan, transport, options = {}) {
     if (typeof method !== 'string' || typeof path !== 'string') {
       refuse('bad_event', `${entry.id}: a read needs an op with a method and a path`);
     }
-    const row = budget || cap || cache ? rowFor(entry) : null;
-    const cacheKey = cache ? cache.key({ subject: row, method, path }) : null;
-    if (cache && (typeof cacheKey !== 'string' || cacheKey.length === 0)) {
+    const row = budget || cap || store ? rowFor(entry) : null;
+    const cacheKey = store ? store.key({ subject: row, method, path }) : null;
+    if (store && (typeof cacheKey !== 'string' || cacheKey.length === 0)) {
       refuse('bad_event', `${entry.id}: a cache key is a non-empty string`);
     }
-    const conditional = cacheKey ? cache.get(cacheKey)?.etag ?? null : null;
+    // The etag is read once, and only a string makes the read conditional. A
+    // non-string used to be truthy at the budget door and absent from the
+    // header, so a full row let a plain read through.
+    let cachedEtag = null;
+    if (cacheKey) {
+      let cachedEntry;
+      try {
+        cachedEntry = store.get(cacheKey);
+      } catch (error) {
+        refuse('bad_event', `${entry.id}: the cache entry could not be read: ${errorText(error)}`);
+      }
+      if (cachedEntry !== null && cachedEntry !== undefined) {
+        try {
+          cachedEtag = cachedEntry.etag ?? null;
+        } catch (error) {
+          refuse('bad_event', `${entry.id}: the cache entry could not be read: ${errorText(error)}`);
+        }
+      }
+      if (cachedEtag !== null && typeof cachedEtag !== 'string') {
+        refuse('bad_event', `${entry.id}: a cached etag is a string or null`);
+      }
+    }
+    const conditional = typeof cachedEtag === 'string' && cachedEtag.length > 0 ? cachedEtag : null;
     // A conditional read may be free, so a full row still lets it through. A
     // plain read will spend, so it is deferred until the window opens.
     if (budget && !conditional && budget.peek(row).exhausted) {
@@ -448,10 +489,10 @@ export async function sendReads(plan, transport, options = {}) {
         cached,
         response: await transport(withConditional(entry, cached?.etag)),
       });
-      const { cached, response } = cacheKey ? await cache.run(cacheKey, load) : await load(null);
+      const { cached, response } = cacheKey ? await store.run(cacheKey, load) : await load(null);
       if (response?.status === 304) {
         if (!cached) refuse('bad_event', `${entry.id}: the transport answered 304 to a request with no etag`);
-        cache.set(cacheKey, { etag: response.headers?.etag ?? cached.etag, body: cached.body, status: cached.status });
+        store.set(cacheKey, { etag: response.headers?.etag ?? cached.etag, body: cached.body, status: cached.status });
         sent.push(Object.freeze({ ...entry, response: response ?? null, body: cached.body, revalidated: true }));
         continue;
       }
@@ -465,7 +506,7 @@ export async function sendReads(plan, transport, options = {}) {
         else budget.spend(row, price);
       }
       if (cacheKey && response && Number.isInteger(response.status) && response.status >= 200 && response.status < 300) {
-        cache.set(cacheKey, { etag: response.headers?.etag, body: response.body ?? null, status: response.status });
+        store.set(cacheKey, { etag: response.headers?.etag, body: response.body ?? null, status: response.status });
       }
       const wait = backoff(response ?? {}, Math.floor(at / 1000));
       if (wait === null) {
