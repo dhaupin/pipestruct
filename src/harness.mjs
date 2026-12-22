@@ -187,7 +187,7 @@ export function runPipe(options = {}) {
     // A guard is how a document takes authority back mid-run. It runs before
     // the decision, so a revoked traveler cannot decide one more event.
     if (guard) guard();
-    const event = normalize(raw);
+    const event = normalizeEvent(raw);
     runPackHooks(pack, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
     runHook(hooks, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
     // A decider may hand back a raw object instead of going through decision(),
@@ -374,7 +374,7 @@ function settleForward({ pack, event, decided, rendering, budget, t, receipts, p
   return { deferred: false };
 }
 
-function normalize(raw) {
+export function normalizeEvent(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) refuse('bad_event', show(raw));
   // The event a caller wrote is the event the frame reads, not whatever its
   // prototype happens to answer. A copy of the own fields is the same rule the
