@@ -187,6 +187,31 @@ test('an event key is a non-empty string or nothing', () => {
   assert.equal(forwards(run('repo:a')()), 1);
 });
 
+test('an event reads its own fields, not a prototype, and an uninspectable outcome is refused', () => {
+  const inherited = Object.create({ id: 'e1', class: OP_CLASS.SERIAL, payload: { n: 1 } });
+  assert.throws(
+    () => runPipe({
+      pack: coalescePack,
+      events: [inherited],
+      rendering: virtual(),
+      budget: createBudget(10),
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_event' && /event\.id/.test(error.detail),
+  );
+
+  const pack = { id: 'forwarding', decide: () => ({ verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'forward' }) };
+  assert.throws(
+    () => runPipe({
+      pack,
+      events: [{ id: 'e1', class: OP_CLASS.READ, seq: 0, payload: { n: 1 } }],
+      rendering: { dials: false, send: () => ({ get then() { throw new Error('getter boom'); } }) },
+      budget: createBudget(10),
+      tier: 'private',
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_event' && /could not be read/.test(error.detail),
+  );
+});
+
 test('two writes that name no key are two writes, not one merge group', () => {
   const events = [
     { id: 'e1', key: null, class: OP_CLASS.COALESCIBLE, seq: 0, payload: { title: 'first' } },

@@ -25,8 +25,8 @@ export function mash(packs, options = {}) {
   }
 
   for (const pack of packs) {
-    if (!pack || typeof pack.decide !== 'function') refuse('bad_mash', 'a member has no decide()');
-    if (typeof pack.id !== 'string' || pack.id.length === 0) refuse('bad_mash', 'a member has no id');
+    if (!pack || !Object.hasOwn(pack, 'decide') || typeof pack.decide !== 'function') refuse('bad_mash', 'a member has no decide()');
+    if (!Object.hasOwn(pack, 'id') || typeof pack.id !== 'string' || pack.id.length === 0) refuse('bad_mash', 'a member has no id');
     // A member's hook table crosses the same door a pack's does at load, so a
     // mash cannot accept a hook the loader would have refused. Without this the
     // builder below silently skipped a member's non-function hook.
@@ -100,7 +100,9 @@ export function mash(packs, options = {}) {
         ['beforeDecide', 'afterDecide', 'afterForward', 'onRefusal']
           .map((point) => {
             const fns = members
-              .filter((pack) => typeof pack.hooks?.[point] === 'function')
+              .filter((pack) => Object.hasOwn(pack, 'hooks')
+                && Object.hasOwn(pack.hooks ?? {}, point)
+                && typeof pack.hooks[point] === 'function')
               .map((pack) => ({ id: pack.id, fn: pack.hooks[point] }));
             return [point, fns.length === 0 ? undefined : (context) => {
               for (const { id, fn } of fns) callHook(fn, `${id} at ${point}`, context);

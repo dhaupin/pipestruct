@@ -3,7 +3,7 @@ import { basename } from 'node:path';
 
 import { SUBJECTS, createSubjectBudgets } from './budget.mjs';
 import { STAGE_NAMES } from './stages.mjs';
-import { assertOptions, readJsonFile, refuse } from './refusals.mjs';
+import { assertOptions, readJsonFile, refuse, show } from './refusals.mjs';
 
 // An agent definition is the smallest artifact that says what an agent is
 // allowed to do: a name, a purpose, the tools it may hold, and - in this
@@ -163,7 +163,7 @@ export function assertAgent(data, options = {}) {
 
   const { name, description, tools } = own;
   if (!isString(name) || !NAME.test(name)) {
-    refuse('bad_manifest', `agent name must match ${NAME} (a slug, e.g. agent-alpha), got ${JSON.stringify(name)}`);
+    refuse('bad_manifest', `agent name must match ${NAME} (a slug, e.g. agent-alpha), got ${show(name)}`);
   }
   if (!isString(description)) refuse('bad_manifest', `${name} has no description`);
   const opened = (description.match(/<example>/g) ?? []).length;
@@ -179,12 +179,12 @@ export function assertAgent(data, options = {}) {
   }
 
   const model = own.model ?? 'inherit';
-  if (!isString(model)) refuse('bad_manifest', `${name} has model ${JSON.stringify(own.model)}`);
+  if (!isString(model)) refuse('bad_manifest', `${name} has model ${show(own.model)}`);
   const permissionMode = own.permission_mode ?? 'confirm_risky';
   if (!PERMISSION_MODES.includes(permissionMode)) {
     refuse('bad_manifest', `${name} has permission_mode "${permissionMode}", not one of ${PERMISSION_MODES.join(', ')}`);
   }
-  if (own.color !== undefined && !isString(own.color)) refuse('bad_manifest', `${name} has color ${JSON.stringify(own.color)}`);
+  if (own.color !== undefined && !isString(own.color)) refuse('bad_manifest', `${name} has color ${show(own.color)}`);
 
   const gate = assertGate(own.gate, name);
 
@@ -211,7 +211,7 @@ function assertGate(gate, name) {
   const { provider, subject, stages, budget } = own;
   if (!isString(provider)) refuse('bad_manifest', `${name} gate names no provider (e.g. github-rest, stripe-rest, openai-agents)`);
   if (!SUBJECTS.includes(subject)) {
-    refuse('bad_manifest', `${name} gate counts per "${String(subject)}", not one of ${SUBJECTS.join(', ')}`);
+    refuse('bad_manifest', `${name} gate counts per "${show(subject)}", not one of ${SUBJECTS.join(', ')}`);
   }
   if (!Array.isArray(stages) || stages.length === 0) refuse('bad_manifest', `${name} gate names no stages`);
   const seenStages = new Set();
@@ -230,7 +230,7 @@ function assertGate(gate, name) {
     }
     if (!Number.isInteger(ownBudget.limit) || ownBudget.limit < 1) refuse('bad_manifest', `${name} budget limit must be a positive integer`);
     if (!isString(ownBudget.window) || !DURATION.test(ownBudget.window) || Number(ownBudget.window.slice(0, -1)) <= 0) {
-      refuse('bad_manifest', `${name} budget window must be a positive duration like 30m or 1h, got ${JSON.stringify(ownBudget.window)}`);
+      refuse('bad_manifest', `${name} budget window must be a positive duration like 30m or 1h, got ${show(ownBudget.window)}`);
     }
     limits = Object.freeze({ limit: ownBudget.limit, window: ownBudget.window });
   }
@@ -268,9 +268,9 @@ export function agentFromFile(path) {
 
 /** A window as milliseconds: the gate's unit, so a schema never carries two. */
 export function windowMs(window) {
-  if (!isString(window) || !DURATION.test(window)) refuse('bad_manifest', `not a duration: ${JSON.stringify(window)}`);
+  if (!isString(window) || !DURATION.test(window)) refuse('bad_manifest', `not a duration: ${show(window)}`);
   const amount = Number(window.slice(0, -1));
-  if (amount <= 0) refuse('bad_manifest', `a budget window is positive, got ${JSON.stringify(window)}`);
+  if (amount <= 0) refuse('bad_manifest', `a budget window is positive, got ${show(window)}`);
   const unit = window.slice(-1);
   const scale = { s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }[unit];
   return amount * scale;
@@ -285,12 +285,9 @@ export function windowMs(window) {
  * @param {{maxSubjects?: number}} [options]
  */
 export function budgetsFor(agent, options = {}) {
-  if (options === null || typeof options !== 'object' || Array.isArray(options)) {
-    refuse('bad_usage', 'budgetsFor options is a map');
-  }
-  const { maxSubjects = 64 } = options;
+  const { maxSubjects = 64 } = assertOptions(options, 'budgetsFor');
   if (!Number.isInteger(maxSubjects) || maxSubjects < 1) {
-    refuse('bad_usage', `budgetsFor maxSubjects must be a positive integer, got ${JSON.stringify(maxSubjects)}`);
+    refuse('bad_usage', `budgetsFor maxSubjects must be a positive integer, got ${show(maxSubjects)}`);
   }
   const budget = agent?.gate?.budget ?? null;
   if (budget === null) {

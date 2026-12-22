@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -242,6 +242,19 @@ test('a lock held by a run that died is broken rather than bricking the ledger',
   const budget = createLedgerBudget({ limit: 1, ledger: createFileLedger(path, { waitMs: 50, staleMs: 1_000 }) });
   assert.equal(budget.spend(1), true);
   assert.equal(JSON.parse(readFileSync(path, 'utf8')).spent, 1);
+});
+
+test('a stale lock that cannot be unlinked refuses at the deadline instead of spinning', () => {
+  const path = scratch();
+  writeFileSync(path, `${JSON.stringify({ schemaVersion: 1, spent: 0 })}\n`);
+  const lock = `${path}.lock`;
+  mkdirSync(lock);
+  const stale = new Date(Date.now() - 60_000);
+  utimesSync(lock, stale, stale);
+
+  const budget = createLedgerBudget({ limit: 1, ledger: createFileLedger(path, { waitMs: 20, staleMs: 1 }) });
+  assert.throws(() => budget.spend(1), code('ledger_busy'));
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).spent, 0);
 });
 
 test('a lock that outlasts the wait refuses instead of spending against a count nobody read', () => {

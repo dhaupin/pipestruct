@@ -26,6 +26,13 @@ test('an id that is not in the table is refused, and no row stands in for it', (
   assert.throws(() => table.for('ACME'), refusal('unknown_tenant'));
 });
 
+test('a tenant id or row value that is not printable is refused without a TypeError', () => {
+  const table = createTenants({ tenants: { acme: { token: 'ghp_acme' } } });
+  assert.throws(() => table.for(1n), refusal('unknown_tenant'));
+  assert.throws(() => createTenants({ tenants: { acme: { installation: 1n } }, mint: async () => ({}) }), refusal('bad_tenant'));
+  assert.throws(() => createTenants({ tenants: { acme: { token: 'ghp_x', limit: 1n } } }), refusal('bad_tenant'));
+});
+
 test('a row is a token or an installation, and a credential that cannot be sent is refused', () => {
   const bad = [
     [{ both: { token: 'ghp_x', installation: 1 } }, 'both'],

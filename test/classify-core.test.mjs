@@ -171,6 +171,17 @@ test('a retry-after that is an HTTP-date is a wait, and a past one is one second
 });
 
 
+test('an operation and a subject spec are read from their own fields', () => {
+  const engine = createClassifier({ id: 'own', rules: [rule()] });
+  const inherited = Object.create({ method: 'PATCH', path: '/things/1' });
+  assert.equal(engine.classify(inherited).class, OP_CLASS.READ, 'the inherited method and path are not the operation');
+  assert.equal(engine.subject(inherited).kind, 'token');
+  assert.throws(
+    () => createClassifier({ id: 'inherited-subject', rules: [], subject: Object.create({ kind: 'token' }) }),
+    (error) => error.code === 'bad_manifest',
+  );
+});
+
 test('a classifier refuses a non-operation instead of reading it as a GET', () => {
   const engine = createClassifier({ id: 'x', rules: [] });
   for (const operation of [[], 'GET /x', 7]) {

@@ -9,7 +9,17 @@ const LAYER = 'packs';
 const NEEDED = ['decide'];
 
 const emit = (message) => {
-  process.stdout.write(`${JSON.stringify(message)}\n`);
+  let line;
+  try {
+    line = JSON.stringify(message);
+  } catch {
+    // A pack can answer with a value JSON cannot carry. The child's job is to
+    // report that on the wire, not to die with a stack and an empty stdout.
+    line = '{"kind":"refused","code":"worker_protocol","detail":"a worker message could not be serialized"}';
+    process.stdout.write(`${line}\n`);
+    process.exit(2);
+  }
+  process.stdout.write(`${line}\n`);
 };
 
 const die = (code, detail) => {

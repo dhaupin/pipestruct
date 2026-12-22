@@ -1,5 +1,5 @@
 import { decision } from './contract.mjs';
-import { refuse } from './refusals.mjs';
+import { refuse, show } from './refusals.mjs';
 
 // A pack whose logic is data. The conformance cases need one, because a case
 // that names a JavaScript module can only be run by an engine that can import
@@ -59,7 +59,7 @@ const assertAnswer = (label, answer) => {
     }
     const mode = answer.extra.mergeMode;
     if (mode !== undefined && mode !== null && mode !== 'coalesce' && mode !== 'squash') {
-      refuse('bad_manifest', `${label}.extra.mergeMode is coalesce or squash, got ${String(mode)}`);
+      refuse('bad_manifest', `${label}.extra.mergeMode is coalesce or squash, got ${show(mode)}`);
     }
   }
 };

@@ -172,6 +172,19 @@ test('the cache evicts the oldest entry at its cap', () => {
   assert.ok(cache.get(b) && cache.get(c));
 });
 
+test('re-setting an entry makes it the most recent at the cap', () => {
+  const cache = createResponseCache({ maxEntries: 2 });
+  const key = (path) => cache.key({ subject: token('t'), method: 'GET', path });
+  const [a, b, c] = ['/a', '/b', '/c'].map(key);
+  cache.set(a, { etag: 'a1' });
+  cache.set(b, { etag: 'b' });
+  cache.set(a, { etag: 'a2' });
+  cache.set(c, { etag: 'c' });
+  assert.equal(cache.get(a)?.etag, 'a2', 'the refreshed entry stays');
+  assert.equal(cache.get(b), null, 'the least recently set entry goes');
+  assert.ok(cache.get(c));
+});
+
 test('a read plan and a read entry are checked before use', async () => {
   await assert.rejects(sendReads({ calls: [] }, () => ({ status: 200 }), {}), code('bad_event'), 'no reads');
   await assert.rejects(
@@ -184,6 +197,19 @@ test('a read plan and a read entry are checked before use', async () => {
     code('bad_event'),
     'a read needs an op',
   );
+});
+
+test('a cache key and an entry read own fields, and a key is checked on get and delete', () => {
+  const cache = createResponseCache();
+  assert.throws(
+    () => cache.key(Object.create({ subject: token('t'), method: 'GET', path: '/a' })),
+    code('bad_event'),
+    'an inherited declaration is not a cache key',
+  );
+  assert.equal(cache.set('k', Object.create({ etag: 'inherited' })), null, 'an inherited etag is not an entry');
+  assert.equal(cache.get('k'), null);
+  assert.throws(() => cache.get(null), code('bad_event'));
+  assert.throws(() => cache.delete(7), code('bad_event'));
 });
 
 test('a cache key, an entry and a loader are checked before they are used', async () => {

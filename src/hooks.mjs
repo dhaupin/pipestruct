@@ -1,4 +1,4 @@
-import { isRefusal, refuse } from './refusals.mjs';
+import { isRefusal, refuse, show } from './refusals.mjs';
 
 // The frame is extensible at a fixed set of named points. A point is a
 // moment in the harness, not a file: a hook cannot reach into the harness,
@@ -38,7 +38,7 @@ export function isHook(value) {
 }
 
 export function assertHook(value) {
-  if (!isHook(value)) refuse('unknown_hook', String(value));
+  if (!isHook(value)) refuse('unknown_hook', show(value));
   return value;
 }
 
@@ -63,7 +63,13 @@ export function callHook(fn, label, context, may = null) {
     }
     refuse('hook_failed', `${label}: ${error?.message ?? error}`);
   }
-  if (typeof result?.then === 'function') {
+  let then;
+  try {
+    then = result?.then;
+  } catch (error) {
+    refuse('hook_failed', `${label}: its return value could not be read: ${error?.message ?? error}`);
+  }
+  if (typeof then === 'function') {
     Promise.resolve(result).catch(() => {});
     refuse('hook_rewrite', `${label} returned a promise, and a hook is synchronous`);
   }
@@ -140,7 +146,7 @@ export function runHook(hooks, point, context) {
 // events would be, which is why the harness binds these per run rather than
 // registering them in the global registry.
 export function packHooks(pack) {
-  const declared = pack?.hooks ?? {};
+  const declared = pack && Object.hasOwn(pack, 'hooks') ? pack.hooks : {};
   if (!declared || typeof declared !== 'object' || Array.isArray(declared)) {
     refuse('hook_capability', `${pack?.id ?? 'a pack'}: hooks must be an object`);
   }
@@ -152,7 +158,7 @@ export function packHooks(pack) {
 }
 
 export function runPackHooks(pack, point, context) {
-  const declared = pack?.hooks;
+  const declared = pack && Object.hasOwn(pack, 'hooks') ? pack.hooks : null;
   if (!declared) return true;
   // A hook table is read from the fields the pack wrote, not from a prototype
   // that happens to answer to the same name.

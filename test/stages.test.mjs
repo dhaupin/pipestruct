@@ -33,6 +33,15 @@ test('a lifecycle or phase outside the nine is refused', () => {
   assert.throws(() => createStage({ lifecycle: LIFECYCLE.CI, phase: 'later' }), code('unknown_stage'));
 });
 
+test('an async step is refused for being async, and its rejection is disowned', async () => {
+  const stage = createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE });
+  assert.throws(
+    () => stage.step({ id: 'later', fn: async () => { throw new Error('boom'); } }),
+    (error) => error?.code === 'stage_rewrite' && /promise/.test(error.detail),
+  );
+  await new Promise((resolve) => setImmediate(resolve));
+});
+
 test('steps run in order and the receipts record each one', () => {
   const stage = createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE });
   const seen = [];

@@ -21,7 +21,7 @@ export function createResponseCache(options = {}) {
     if (!declaration || typeof declaration !== 'object' || Array.isArray(declaration)) {
       refuse('bad_event', 'a cache key is declared from a subject, a method and a path');
     }
-    const { subject, method, path } = declaration;
+    const { subject, method, path } = { ...declaration };
     return JSON.stringify([
       subjectKey(subject),
       String(method ?? '').toUpperCase(),
@@ -39,6 +39,7 @@ export function createResponseCache(options = {}) {
     },
     key: keyOf,
     get(key) {
+      assertKey(key);
       return entries.get(key) ?? null;
     },
     set(key, entry) {
@@ -46,22 +47,25 @@ export function createResponseCache(options = {}) {
       if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
         refuse('bad_event', 'a cache entry is an object with an etag');
       }
-      const { etag, body = null, status = 200 } = entry;
+      const { etag, body = null, status = 200 } = { ...entry };
       if (typeof etag !== 'string' || etag.length === 0) {
         entries.delete(key);
         return null;
       }
-      if (!entries.has(key) && entries.size >= maxEntries) {
-        // The oldest entry goes, because a cache is not a budget: forgetting a
-        // cached body costs a call, and forgetting a spend costs a limit.
-        const oldest = [...entries.entries()].sort((a, b) => a[1].storedAt - b[1].storedAt)[0];
-        if (oldest) entries.delete(oldest[0]);
+      // Map insertion order is recency when a re-set moves its key to the end.
+      // The oldest entry goes, because a cache is not a budget: forgetting a
+      // cached body costs a call, and forgetting a spend costs a limit.
+      if (entries.has(key)) entries.delete(key);
+      if (entries.size >= maxEntries) {
+        const oldest = entries.keys().next().value;
+        if (oldest !== undefined) entries.delete(oldest);
       }
       const stored = Object.freeze({ etag, body, status, storedAt: now() });
       entries.set(key, stored);
       return stored;
     },
     delete(key) {
+      assertKey(key);
       return entries.delete(key);
     },
     clear() {

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { PipeRefusal, assertOptions, refuse } from './refusals.mjs';
+import { PipeRefusal, assertOptions, refuse, show } from './refusals.mjs';
 
 // A budget that survives a restart. The in-memory lever is the default and the
 // right choice for a single run; this is what an operator arms when a quota has
@@ -27,12 +27,11 @@ const LOCK_WAIT_MS = 2_000;
 const LOCK_STALE_MS = 5_000;
 const LOCK_POLL_MS = 5;
 
+// The spend is synchronous, so the wait is too. Atomics.wait parks the thread
+// instead of spinning it, which matters when a fleet shares one ledger.
+const SLEEP = new Int32Array(new SharedArrayBuffer(4));
 const sleep = (ms) => {
-  const until = Date.now() + ms;
-  while (Date.now() < until) {
-    // The spend is synchronous, so the wait is too. It is microseconds of a
-    // lock held around one read and one rename.
-  }
+  Atomics.wait(SLEEP, 0, 0, ms);
 };
 
 function acquire(lock, { waitMs, staleMs }) {
@@ -57,7 +56,9 @@ function acquire(lock, { waitMs, staleMs }) {
         continue;
       }
     } catch {
-      continue;
+      // The lock vanished, or it is a shape this process cannot remove. Either
+      // way the wait still has a deadline: a stale lock that cannot be unlinked
+      // used to spin here forever and turn a broken lock into a hung run.
     }
     if (Date.now() >= deadline) refuse('ledger_busy', `${lock}: another run held the ledger for ${waitMs}ms`);
     sleep(LOCK_POLL_MS);
@@ -124,7 +125,7 @@ export function createFileLedger(path, options = {}) {
     // than a half-written file that would read as corrupt on the next start.
     write(spent) {
       if (!Number.isInteger(spent) || spent < 0) {
-        refuse('bad_usage', `a ledger count is a non-negative whole number of calls, got ${String(spent)}`);
+        refuse('bad_usage', `a ledger count is a non-negative whole number of calls, got ${show(spent)}`);
       }
       const body = `${JSON.stringify({ schemaVersion: SCHEMA, spent })}\n`;
       // A temp path per writer, because two runs can share one ledger file and
@@ -162,7 +163,7 @@ export function createLedgerBudget(options = {}) {
   const readCount = () => {
     const value = ledger.read();
     if (!Number.isInteger(value) || value < 0) {
-      refuse('ledger_corrupt', `a ledger read returned ${String(value)}, expected a non-negative whole number`);
+      refuse('ledger_corrupt', `a ledger read returned ${show(value)}, expected a non-negative whole number`);
     }
     return value;
   };

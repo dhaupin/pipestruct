@@ -107,6 +107,16 @@ test('a raw decision crosses the same door as decision()', () => {
   }
 });
 
+test('a decision and its extra read own fields, not a prototype', () => {
+  const inherited = Object.create({ verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'from a prototype' });
+  assert.throws(() => assertDecision(inherited), (error) => error instanceof PipeRefusal && error.code === 'unknown_verdict');
+
+  const extra = Object.create({ mergeMode: 'squash' });
+  const decided = assertDecision({ verdict: VERDICT.HELD, action: ACTION.MERGE, reason: 'own', extra });
+  assert.equal(decided.extra.mergeMode, undefined, 'an inherited merge mode is not the decision mode');
+  assert.equal(Object.hasOwn(decided.extra, 'mergeMode'), false);
+});
+
 test('a merge mode is one of the two the frame has, and decision() says so too', () => {
   assert.equal(assertDecision({ verdict: VERDICT.HELD, action: ACTION.MERGE, reason: 'r', extra: { mergeMode: 'squash' } }).reason, 'r');
   assert.throws(

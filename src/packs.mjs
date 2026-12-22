@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { readJsonFile, refuse } from './refusals.mjs';
+import { readJsonFile, refuse, show } from './refusals.mjs';
 import { isHook } from './hooks.mjs';
 import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
 
@@ -47,14 +47,14 @@ export async function loadPack(dir) {
   // that answers to a different one is not the pack that was allowed. The
   // sandboxed runner holds the same rule (src/worker.mjs); this is the
   // in-process half, and a port owes both.
-  if (pack.id !== manifest.name) {
+  if (!Object.hasOwn(pack, 'id') || pack.id !== manifest.name) {
     refuse('bad_pack', `${manifest.name}: entry calls itself ${pack.id ?? 'nothing'}`);
   }
 
   // A manifest may declare hooks by export name, so a pack's hooks are visible
   // in the manifest and wired from the module rather than hidden in code. A
   // declared hook that the module does not export is a refusal, not a silence.
-  const moduleHooks = pack.hooks ?? {};
+  const moduleHooks = Object.hasOwn(pack, 'hooks') ? pack.hooks : {};
   if (!moduleHooks || typeof moduleHooks !== 'object' || Array.isArray(moduleHooks)) {
     refuse('hook_capability', `${manifest.name}: hooks must be an object`);
   }
@@ -65,7 +65,7 @@ export async function loadPack(dir) {
 
   const bound = {};
   for (const [point, exportName] of Object.entries(declaredHooks)) {
-    if (typeof module[exportName] !== 'function') {
+    if (!Object.hasOwn(module, exportName) || typeof module[exportName] !== 'function') {
       refuse('hook_capability', `${manifest.name}.${point}: ${exportName} is not exported`);
     }
     bound[point] = module[exportName];
@@ -95,7 +95,7 @@ const assertPackNames = (names) => {
       || name.includes('\\')
       || name.includes('\0')
     ) {
-      refuse('bad_usage', `${JSON.stringify(name)} is not a pack directory name`);
+      refuse('bad_usage', `${show(name)} is not a pack directory name`);
     }
   }
   return names;

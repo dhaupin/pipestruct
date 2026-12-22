@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { assertOptions, readJsonFile, refuse } from './refusals.mjs';
+import { assertOptions, readJsonFile, refuse, show } from './refusals.mjs';
 import { fromJSON } from './trace.mjs';
 
 // A trace is a receipt, and `.this` already has a shape for one: a record is
@@ -23,6 +23,8 @@ import { fromJSON } from './trace.mjs';
 // drift.
 export const RECORD_KEYS = Object.freeze(['id', 'kind', 'subject', 'producer', 'at', 'payload', 'meta', 'refs']);
 export const PAYLOAD_KEYS = Object.freeze(['sha256', 'mediaType', 'location']);
+const RECORD_ID = /^sha256:[a-f0-9]+:(receipt|origin|recipe|fanout)$/;
+
 export const META_KEYS = Object.freeze({
   receipt: ['action', 'moved', 'by'],
   origin: ['forge', 'recipe', 'inputs', 'outputs'],
@@ -57,7 +59,7 @@ const assertKeys = (object, allowed, where) => {
 const assertObjects = (meta, keys, kind) => {
   for (const key of keys) {
     if (!meta[key] || typeof meta[key] !== 'object' || Array.isArray(meta[key])) {
-      refuse('schema_violation', `a ${kind} meta carries ${key} as an object, got ${JSON.stringify(meta[key])}`);
+      refuse('schema_violation', `a ${kind} meta carries ${key} as an object, got ${show(meta[key])}`);
     }
   }
 };
@@ -84,13 +86,13 @@ export function assertRecord(record) {
   if (!Object.hasOwn(META_KEYS, record.kind)) {
     refuse('schema_violation', `a ${record.kind} record has no shape here; the kinds are ${Object.keys(META_KEYS).join(', ')}`);
   }
-  if (typeof record.id !== 'string' || !new RegExp(`^sha256:[a-f0-9]+:${record.kind}$`).test(record.id)) {
-    refuse('schema_violation', `a ${record.kind} id is sha256:<hash>:${record.kind}, got ${String(record.id)}`);
+  if (typeof record.id !== 'string' || !RECORD_ID.test(record.id) || !record.id.endsWith(`:${record.kind}`)) {
+    refuse('schema_violation', `a ${record.kind} id is sha256:<hash>:${record.kind}, got ${show(record.id)}`);
   }
   if (typeof record.subject !== 'string' || record.subject.length === 0) refuse('schema_violation', 'a record names its subject');
   if (typeof record.producer !== 'string' || record.producer.length === 0) refuse('schema_violation', 'a record names its producer');
   if (typeof record.at !== 'string' || Number.isNaN(Date.parse(record.at))) {
-    refuse('schema_violation', `a record is dated, got ${String(record.at)}`);
+    refuse('schema_violation', `a record is dated, got ${show(record.at)}`);
   }
   assertKeys(record.payload, PAYLOAD_KEYS, 'the payload');
   if (record.payload.mediaType !== undefined && typeof record.payload.mediaType !== 'string') {
@@ -111,10 +113,10 @@ export function assertRecord(record) {
     // attempt count is a positive whole number, because zero attempts is a claim
     // with no evidence.
     if (!SEVERITY.includes(record.meta.action)) {
-      refuse('schema_violation', `a fanout action is one of ${SEVERITY.join(', ')}, got ${JSON.stringify(record.meta.action)}`);
+      refuse('schema_violation', `a fanout action is one of ${SEVERITY.join(', ')}, got ${show(record.meta.action)}`);
     }
     if (!Number.isInteger(record.meta.attempts) || record.meta.attempts < 1) {
-      refuse('schema_violation', `a fanout names a positive whole number of attempts, got ${JSON.stringify(record.meta.attempts)}`);
+      refuse('schema_violation', `a fanout names a positive whole number of attempts, got ${show(record.meta.attempts)}`);
     }
     assertStrings(record.meta, ['moved', 'by'], 'fanout');
   } else assertStrings(record.meta, metaKeys, record.kind);
@@ -136,13 +138,13 @@ export function actionOf(trace) {
     || trace.entries.some((entry) => !entry || typeof entry !== 'object' || Array.isArray(entry))) {
     refuse('trace_missing', 'an action is read from a trace with an entries list of objects');
   }
-  const actions = new Set(trace.entries.filter((entry) => entry.phase === 'plan').map((entry) => entry.action));
-  // A forward that settled as a deferral never made the call: pacing or the
-  // budget said no. The plan names the decision and the settle names the
-  // outcome, and a receipt is a claim about what happened, so a run whose only
-  // forwards deferred is a deferral however the plans read.
+  const actions = new Set();
+  // One pass: a plan names a decision, and a settle names what happened. A
+  // forward that settled as a deferral never made the call, so a run whose
+  // only forwards deferred is a deferral however the plans read.
   for (const entry of trace.entries) {
-    if (entry.phase === 'settle' && entry.outcome?.deferred === true) actions.add('defer');
+    if (entry.phase === 'plan') actions.add(entry.action);
+    else if (entry.phase === 'settle' && entry.outcome?.deferred === true) actions.add('defer');
   }
   return SEVERITY.find((action) => actions.has(action)) ?? 'forward';
 }

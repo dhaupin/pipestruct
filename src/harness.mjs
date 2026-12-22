@@ -1,6 +1,6 @@
 import { ACTION, OP_CLASS, VERDICT, assertDecision, decision, deepFreeze, receipt } from './contract.mjs';
 import { coalesce, createBudget, deferEvent, squash } from './levers.mjs';
-import { assertOptions, refuse } from './refusals.mjs';
+import { assertOptions, refuse, show } from './refusals.mjs';
 import { assertTraceMode, createTrace } from './trace.mjs';
 import { HOOK, packHooks, runHook, runPackHooks } from './hooks.mjs';
 import { PERMISSION } from './fabric.mjs';
@@ -80,8 +80,10 @@ export function runPipe(options = {}) {
   // required when a `decider` is supplied, because that is the one step a
   // caller may replace.
   if (!pack || typeof pack !== 'object') refuse('bad_usage', 'runPipe needs a pack');
-  if (typeof pack.id !== 'string' || pack.id.length === 0) refuse('bad_usage', 'runPipe needs a pack with an id');
-  if (!decider && typeof pack.decide !== 'function') {
+  if (!Object.hasOwn(pack, 'id') || typeof pack.id !== 'string' || pack.id.length === 0) {
+    refuse('bad_usage', 'runPipe needs a pack with an id');
+  }
+  if (!decider && (!Object.hasOwn(pack, 'decide') || typeof pack.decide !== 'function')) {
     refuse('bad_usage', 'runPipe needs a pack with decide(), or a decider');
   }
   if (!Array.isArray(events)) refuse('bad_event', 'runPipe needs a list of events');
@@ -149,8 +151,10 @@ export function runPipe(options = {}) {
     // adds no authority, it can only narrow what the members already allow. So
     // each member is asserted and a mash cannot smuggle a pack the registry
     // never approved inside one it did.
-    if (pack.members) {
-      for (const member of pack.members) traveler.assert(PERMISSION.DECIDE, `pipe:${member.id}`);
+    const members = Object.hasOwn(pack, 'members') ? pack.members : null;
+    if (members !== null && members !== undefined) {
+      if (!Array.isArray(members)) refuse('bad_usage', 'a pack members field is a list');
+      for (const member of members) traveler.assert(PERMISSION.DECIDE, `pipe:${member.id}`);
     } else {
       traveler.assert(PERMISSION.DECIDE, `pipe:${pack.id}`);
     }
@@ -178,11 +182,11 @@ export function runPipe(options = {}) {
     const event = normalize(raw);
     runPackHooks(pack, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
     runHook(hooks, HOOK.BEFORE_DECIDE, { pipe: pack.id, event, tier });
-    const decided = decide({ event, state, budget: spentBudget, at: clock });
     // A decider may hand back a raw object instead of going through decision(),
     // so the whole shape is checked here too. This is the one boundary every
-    // decider crosses: in process, in a mash, or in a sandbox.
-    assertDecision(decided);
+    // decider crosses: in process, in a mash, or in a sandbox. The checked
+    // copy is what settles, so a prototype cannot answer for a field.
+    const decided = assertDecision(decide({ event, state, budget: spentBudget, at: clock }));
     // A merge is a promise about the event, not only about the decision. The
     // flush would refuse a serial event two phases later, after earlier events
     // had already settled; the decision is refused where it is made instead.
@@ -236,7 +240,7 @@ export function runPipe(options = {}) {
         break;
       }
       default:
-        refuse('unknown_action', String(decided.action));
+        refuse('unknown_action', show(decided.action));
     }
 
     clock += 1;
@@ -324,7 +328,13 @@ function settleForward({ pack, event, decided, rendering, budget, t, receipts, p
   }
   // A rendering is synchronous for the same reason a hook is: the frame has no
   // place to await one, and a promise would settle after the run that called it.
-  if (typeof sent.then === 'function') {
+  let then;
+  try {
+    then = sent.then;
+  } catch (error) {
+    refuse('bad_event', `${rendering.name ?? 'the rendering'} returned an outcome that could not be read: ${error?.message ?? error}`);
+  }
+  if (typeof then === 'function') {
     Promise.resolve(sent).catch(() => {});
     refuse('bad_event', `${rendering.name ?? 'the rendering'} returned a promise, and a rendering is synchronous`);
   }
@@ -346,11 +356,16 @@ function settleForward({ pack, event, decided, rendering, budget, t, receipts, p
 }
 
 function normalize(raw) {
-  if (!raw || typeof raw !== 'object') refuse('bad_event', String(raw));
-  if (typeof raw.id !== 'string' || raw.id.length === 0) refuse('bad_event', 'event.id');
-  if (typeof raw.class !== 'string') refuse('bad_event', `${raw.id} has no class`);
-  if (!Object.values(OP_CLASS).includes(raw.class)) {
-    refuse('bad_event', `${raw.id} has unknown class ${raw.class}`);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) refuse('bad_event', String(raw));
+  // The event a caller wrote is the event the frame reads, not whatever its
+  // prototype happens to answer. A copy of the own fields is the same rule the
+  // options doors apply, and it keeps an inherited class or payload out of a
+  // frozen record.
+  const own = { ...raw };
+  if (typeof own.id !== 'string' || own.id.length === 0) refuse('bad_event', 'event.id');
+  if (typeof own.class !== 'string') refuse('bad_event', `${own.id} has no class`);
+  if (!Object.values(OP_CLASS).includes(own.class)) {
+    refuse('bad_event', `${own.id} has unknown class ${own.class}`);
   }
   // A key is a merge group, so it is a non-empty string or nothing, and the
   // check is here because `??` does not mean "or": an empty string is not
@@ -359,21 +374,21 @@ function normalize(raw) {
   // boolean is the same mistake with a worse symptom, since it reaches the
   // receipt and the srv frame as whatever it is. The same rule `assertDecision`
   // applies to a decision key, at the door the event comes in by.
-  const key = raw.key ?? null;
+  const key = own.key ?? null;
   if (key !== null && (typeof key !== 'string' || key.length === 0)) {
     const shown = typeof key === 'string' ? JSON.stringify(key) : `a ${typeof key}`;
-    refuse('bad_event', `${raw.id} has key ${shown}, and a key is a non-empty string or nothing`);
+    refuse('bad_event', `${own.id} has key ${shown}, and a key is a non-empty string or nothing`);
   }
 
   // Frozen before any extension code sees it: a hook that rewrites the event
   // after the decision would be rewriting the receipt's key and the effect's
   // destination, and it would be doing it without returning anything.
   return deepFreeze({
-    id: raw.id,
+    id: own.id,
     key,
-    class: raw.class,
-    op: raw.op ?? null,
-    seq: Number.isInteger(raw.seq) ? raw.seq : 0,
-    payload: raw.payload ?? null,
+    class: own.class,
+    op: own.op ?? null,
+    seq: Number.isInteger(own.seq) ? own.seq : 0,
+    payload: own.payload ?? null,
   });
 }

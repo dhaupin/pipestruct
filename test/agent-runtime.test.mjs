@@ -46,6 +46,16 @@ test('a budget table refuses a null options object and a maxSubjects that is not
   assert.throws(() => budgetsFor(agent, { maxSubjects: '4' }), code('bad_usage'));
 });
 
+test('a budget table reads own options and a non-printable value is a refusal', () => {
+  const agent = gatekeeper();
+  assert.throws(() => budgetsFor(agent, { maxSubjects: 1n }), code('bad_usage'));
+  assert.doesNotThrow(() => budgetsFor(agent, Object.create({ maxSubjects: 0 })), 'an inherited cap is not the caller\'s');
+  assert.throws(
+    () => assertAgent({ name: 'x', description: 'd', tools: ['file_editor'], model: 1n }),
+    code('bad_manifest'),
+  );
+});
+
 test('a stage the agent did not declare is refused by name', () => {
   const agent = gatekeeper();
   assert.equal(assertStageAllowed(agent, 'request/during'), true);
