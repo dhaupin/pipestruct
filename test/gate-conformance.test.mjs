@@ -63,6 +63,29 @@ const burst = () => [
 
 const find = (plan, predicate) => plan.calls.find(predicate);
 
+test('a coalescible write with no key is its own group, not one group named null', () => {
+  const keyless = createClassifier({
+    id: 'keyless',
+    rules: [{
+      methods: ['PATCH'],
+      pattern: /^\/keyless\//,
+      class: OP_CLASS.COALESCIBLE,
+      identity: IDENTITY.INFERRED,
+      key: () => null,
+      why: 'the provider names no key',
+    }],
+  });
+  const plan = planWrites([
+    { id: 'a', method: 'PATCH', path: '/keyless/a', payload: { v: 1 }, seq: 0 },
+    { id: 'b', method: 'PATCH', path: '/keyless/b', payload: { v: 2 }, seq: 1 },
+  ], { classifier: keyless });
+
+  assert.deepEqual(plan.calls.map((entry) => entry.id), ['call:a', 'call:b']);
+  assert.deepEqual(plan.calls.map((entry) => entry.from), [['a'], ['b']]);
+  assert.deepEqual(plan.calls.map((entry) => entry.key), ['a', 'b']);
+  assert.deepEqual(plan.superseded, [], 'two separate writes are not one superseded group');
+});
+
 test('forty operations become twenty calls, and every one of them is accounted for', () => {
   const plan = planWrites(burst());
   assert.equal(plan.reads.length, 5, 'five reads');

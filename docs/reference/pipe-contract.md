@@ -92,7 +92,7 @@ The class belongs to the operation, not to the pipe. A pipe that receives a clas
 | coalescible | Last write wins for the key | forward, merge, defer |
 | serial | Every operation must happen, in order | forward, defer |
 
-A serial operation offered to a squash is a refusal with the code `pipestruct_squash_refused`. Two comments cannot become one without lying. The merged id is `squash:<key>`, and a key that is not a string is named through `show`, so the lever returns an id instead of throwing out of the name it was building.
+A serial operation offered to a squash is a refusal with the code `pipestruct_squash_refused`. Two comments cannot become one without lying. The merged id is `squash:<key>`, and a key that is not a string is named through `show`, so the lever returns an id instead of throwing out of the name it was building. A coalescible write with no key is its own group named by its id, in the lever and in the connector plan, so two keyless writes never share a call id or a source list.
 
 ## The verdicts
 

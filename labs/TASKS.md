@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (fifty-first hardening pass promoted at #166, `8607ec5`: 757 tests, version 1.0.0, doctor PASS, fifty changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (fifty-second hardening pass staged after the fifty-first was promoted at #166 and recorded at #167, `a09fbf2`: 758 tests, version 1.0.0, doctor PASS, fifty-one changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -673,6 +673,11 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `audit` requires consumer, capability and budget for a forward, not consumer alone.
 - [x] `test/attribution.test.mjs` covers a consumer-only attribution; the trace guard carries the full shape.
 - [x] `changelog.d/hardening-audit-attribution.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the fifty-second hardening pass (2026-12-21)
+- [x] `planWrites` groups a keyless coalescible write by its id, so two calls never share `call:null` or each other's sources.
+- [x] `test/gate-conformance.test.mjs` proves `call:a` and `call:b` with their own `from` lists.
+- [x] `changelog.d/hardening-keyless-coalesce.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
