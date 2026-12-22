@@ -80,11 +80,11 @@ export function assertOptions(options, label) {
 // because a receipt hashes the file it read.
 export const MAX_JSON_BYTES = 64 * 1024 * 1024;
 
-export function readJsonFile(path, code, options = {}) {
+function readBoundedBytes(path, code, options, label) {
   if (typeof path !== 'string' || path.length === 0) {
     refuse('bad_usage', 'a file path must be a non-empty string');
   }
-  const { maxBytes = MAX_JSON_BYTES } = assertOptions(options, 'readJsonFile');
+  const { maxBytes = MAX_JSON_BYTES } = assertOptions(options, label);
   if (!Number.isInteger(maxBytes) || maxBytes < 1) {
     refuse('bad_usage', `a file read limit is a positive whole number of bytes, got ${show(maxBytes)}`);
   }
@@ -131,11 +131,20 @@ export function readJsonFile(path, code, options = {}) {
       try { closeSync(fd); } catch { /* the read already has its answer */ }
     }
   }
+  return bytes;
+}
+
+export function readJsonFile(path, code, options = {}) {
+  const bytes = readBoundedBytes(path, code, options, 'readJsonFile');
   try {
     return { bytes, value: JSON.parse(bytes.toString('utf8')) };
   } catch (error) {
     refuse(code, `${path}: ${error.message}`);
   }
+}
+
+export function readTextFile(path, code, options = {}) {
+  return readBoundedBytes(path, code, options, 'readTextFile').toString('utf8');
 }
 
 // The same law on the way out: a path the caller named and this engine cannot

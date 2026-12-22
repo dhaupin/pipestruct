@@ -3,7 +3,7 @@ import { basename } from 'node:path';
 
 import { SUBJECTS, createSubjectBudgets } from './budget.mjs';
 import { STAGE_NAMES } from './stages.mjs';
-import { assertOptions, readJsonFile, refuse, show } from './refusals.mjs';
+import { assertOptions, readJsonFile, readTextFile, refuse, show } from './refusals.mjs';
 
 // An agent definition is the smallest artifact that says what an agent is
 // allowed to do: a name, a purpose, the tools it may hold, and - in this
@@ -249,12 +249,7 @@ function assertGate(gate, name) {
  * @param {string} path
  */
 export function agentFromFile(path) {
-  let text;
-  try {
-    text = readFileSync(path, 'utf8');
-  } catch (error) {
-    refuse('bad_usage', `${path}: ${error?.code === 'ENOENT' ? 'no such file' : error.message}`);
-  }
+  const text = readTextFile(path, 'bad_usage');
   const { data, body } = parseFrontMatter(text);
   const agent = assertAgent(data, { body });
   // One identity, not two. A file whose name disagrees with its `name` is how a

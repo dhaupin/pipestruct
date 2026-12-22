@@ -1,8 +1,8 @@
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { refuse } from './refusals.mjs';
+import { readJsonFile, readTextFile, refuse } from './refusals.mjs';
 
 // A pack decides. It does not act, dial, read the host, or carry its own
 // dependencies, so the only modules it may reach are the two that let it say
@@ -281,7 +281,7 @@ export function scanSurface(entryPath, { limit = 200 } = {}) {
     seen.add(file);
     let source;
     try {
-      source = readFileSync(file, 'utf8');
+      source = readTextFile(file, 'bad_manifest');
     } catch {
       record(file, 'the module could not be read');
       continue;
@@ -398,9 +398,9 @@ export function moduleEntryProblem(entryPath) {
     if (existsSync(manifest)) {
       let type;
       try {
-        type = JSON.parse(readFileSync(manifest, 'utf8')).type;
+        type = readJsonFile(manifest, 'bad_manifest').value?.type;
       } catch {
-        return `${manifest} is not valid JSON, so ${file} cannot be read as a module`;
+        return `${manifest} is not a readable JSON file, so ${file} cannot be read as a module`;
       }
       if (type === 'module') return null;
       if (type === 'commonjs') {

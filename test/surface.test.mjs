@@ -457,3 +457,13 @@ test('a pack may not read the host process through a bracket either', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a surface scan refuses a non-regular entry instead of reading it', () => {
+  if (!existsSync('/dev/zero')) return;
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-surface-device-'));
+  const entry = join(dir, 'entry.mjs');
+  symlinkSync('/dev/zero', entry);
+  const report = scanSurface(entry);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((finding) => /could not be read/.test(finding.detail)));
+});

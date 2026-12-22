@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { basename, join, resolve, sep } from 'node:path';
+import { readJsonFile } from './refusals.mjs';
 import { scanSurface, moduleEntryProblem } from './surface.mjs';
 
 const SEMVER = /^\d+\.\d+\.\d+/;
@@ -25,7 +26,7 @@ export function lintPacks(root) {
 
     let manifest;
     try {
-      manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      manifest = readJsonFile(manifestPath, 'bad_manifest').value;
     } catch (error) {
       refusals.push({ code: 'pipestruct_bad_manifest', detail: `${name}: ${error.message}` });
       continue;

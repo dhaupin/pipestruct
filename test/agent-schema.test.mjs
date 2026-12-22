@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -176,4 +176,9 @@ test('windowMs reads the four units and refuses anything else', () => {
   assert.equal(windowMs('1d'), 86_400_000);
   assert.throws(() => windowMs('1w'), code('bad_manifest'));
   assert.throws(() => windowMs('soon'), code('bad_manifest'));
+});
+
+test('an agent definition that is not a regular file is refused, not read', () => {
+  if (!existsSync('/dev/zero')) return;
+  assert.throws(() => agentFromFile('/dev/zero'), code('bad_usage'));
 });
