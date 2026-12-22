@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (seventy-eighth hardening pass staged after the seventy-seventh was promoted at #217 and recorded at #218, `adaa45c`: 787 tests, version 1.0.0, doctor PASS, seventy-seven changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (seventy-eighth hardening pass promoted at #219, `cb57968`: 787 tests, version 1.0.0, doctor PASS, seventy-seven changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -826,7 +826,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `docs/reference/classifiers.md` records the readable-cache rule.
 - [x] `changelog.d/hardening-cache-read.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the seventy-eighth hardening pass (2026-12-21)
+## 1.1.0 - the seventy-eighth hardening pass (2026-12-21, promoted at #219)
 - [x] `createSubjectBudgets.record` accounts a call the forge already answered, even past the cap.
 - [x] `sendReads` uses `record` for a non-304, so a conditional 200 is no longer dropped from the count.
 - [x] `test/subject-budget.test.mjs` and `test/response-cache.test.mjs` prove the overshoot is recorded.
