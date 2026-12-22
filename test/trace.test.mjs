@@ -42,7 +42,11 @@ test('a trace names its pipe, and a non-string pipe is not coerced', () => {
 });
 
 test('a trace entry names a phase and a plan action from the vocabulary', () => {
-  for (const entry of [{ phase: 'later' }, { phase: 'plan', action: 'forwarded' }, { phase: 'plan' }]) {
+  for (const entry of [
+    { phase: 'later' },
+    { phase: 'plan', event: 'e1', class: 'serial', seq: 0, action: 'forwarded' },
+    { phase: 'plan', event: 'e1', class: 'serial', seq: 0 },
+  ]) {
     assert.throws(
       () => fromJSON({ schema: TRACE_SCHEMA, pipe: 'p', entries: [entry] }),
       (error) => error instanceof PipeRefusal && error.code === 'trace_missing',
@@ -53,10 +57,10 @@ test('a trace entry names a phase and a plan action from the vocabulary', () => 
 
 test('a plan key and seq are checked before audit compares them', () => {
   for (const entry of [
-    { phase: 'plan', action: 'forward', key: '', seq: 0 },
-    { phase: 'plan', action: 'forward', key: Symbol('key'), seq: 0 },
-    { phase: 'plan', action: 'forward', key: 'k', seq: Symbol('seq') },
-    { phase: 'plan', action: 'forward', key: 'k', seq: 1.5 },
+    { phase: 'plan', event: 'e1', class: 'serial', action: 'forward', key: '', seq: 0 },
+    { phase: 'plan', event: 'e1', class: 'serial', action: 'forward', key: Symbol('key'), seq: 0 },
+    { phase: 'plan', event: 'e1', class: 'serial', action: 'forward', key: 'k', seq: Symbol('seq') },
+    { phase: 'plan', event: 'e1', class: 'serial', action: 'forward', key: 'k', seq: 1.5 },
   ]) {
     assert.throws(
       () => fromJSON({ schema: TRACE_SCHEMA, pipe: 'p', entries: [entry] }),
@@ -79,6 +83,22 @@ test('a plan without a sequence is refused, because the order check would skip i
     (error) => error instanceof PipeRefusal && error.code === 'trace_missing' && /seq/.test(error.detail),
   );
   assert.throws(() => audit(trace), (error) => error instanceof PipeRefusal && error.code === 'trace_missing');
+});
+
+test('a plan names its event and a class audit can compare', () => {
+  for (const entry of [
+    { phase: 'plan', class: 'serial', seq: 0, action: 'forward' },
+    { phase: 'plan', event: '', class: 'serial', seq: 0, action: 'forward' },
+    { phase: 'plan', event: 'e1', seq: 0, action: 'forward' },
+    { phase: 'plan', event: 'e1', class: 'teleport', seq: 0, action: 'forward' },
+    { phase: 'settle', outcome: { rendering: 'virtual' } },
+  ]) {
+    assert.throws(
+      () => fromJSON({ schema: TRACE_SCHEMA, pipe: 'p', entries: [entry] }),
+      (error) => error instanceof PipeRefusal && error.code === 'trace_missing',
+      `an entry ${JSON.stringify(entry)} is refused`,
+    );
+  }
 });
 
 test('a trace entry that is not an object is refused by the same door', () => {
