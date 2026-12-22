@@ -21,14 +21,15 @@ class Refusal extends \RuntimeException
         $registered = Refusals::isRegistered($code);
         $this->refusalCode = $registered ? $code : 'unregistered_code';
         $this->registered = $registered;
-        $this->detail = $detail;
+        $text = $detail === null ? null : (is_string($detail) ? $detail : Refusals::show($detail));
+        $this->detail = $text;
 
         $message = Refusals::prefix() . $this->refusalCode;
         if (!$registered) {
-            $message .= ': ' . $code;
+            $message .= ': ' . Refusals::show($code);
         }
-        if ($detail !== null && $detail !== '') {
-            $message .= ': ' . $detail;
+        if ($text !== null && $text !== '') {
+            $message .= ': ' . $text;
         }
         parent::__construct($message);
     }
@@ -89,6 +90,44 @@ final class Refusals
     public static function isRegistered($code)
     {
         return is_string($code) && in_array($code, self::codes(), true);
+    }
+
+    /**
+     * Name a value a refusal was handed without letting the name throw.
+     *
+     * A detail can be an array, an object or a resource. JSON is the first
+     * choice because it is the wire's own shape; a type name is the last.
+     */
+    public static function show($value)
+    {
+        if (is_string($value)) {
+            return $value;
+        }
+        if (is_int($value) || is_float($value)) {
+            return (string) $value;
+        }
+        if (is_bool($value)) {
+            return $value ? 'true' : 'false';
+        }
+        if ($value === null) {
+            return 'null';
+        }
+        try {
+            $json = json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        } catch (\Throwable $error) {
+            $json = false;
+        }
+        if ($json !== false) {
+            return $json;
+        }
+        if (is_object($value) && method_exists($value, '__toString')) {
+            try {
+                return (string) $value;
+            } catch (\Throwable $error) {
+                // fall through to the type name
+            }
+        }
+        return '[unprintable ' . gettype($value) . ']';
     }
 
     /** @return never */
