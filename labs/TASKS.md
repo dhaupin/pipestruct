@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (fifty-eighth hardening pass staged after the fifty-seventh was promoted at #178 and recorded at #179, `adf3e11`: 765 tests, version 1.0.0, doctor PASS, fifty-seven changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (fifty-eighth hardening pass promoted at #180, `d87ce17`: 765 tests, version 1.0.0, doctor PASS, fifty-seven changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -705,7 +705,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/fabric.test.mjs` proves a good group before a refused one is rolled back.
 - [x] `changelog.d/hardening-fabric-atomic.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the fifty-eighth hardening pass (2026-12-21)
+## 1.1.0 - the fifty-eighth hardening pass (2026-12-21, promoted at #180)
 - [x] A pack hook table that cannot be read is `hook_capability`; a point read that throws is `hook_failed`.
 - [x] `test/hooks.test.mjs` covers a throwing `hooks` getter.
 - [x] `changelog.d/hardening-hook-table.md` carries the note; no tag is created in this pass.
