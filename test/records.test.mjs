@@ -14,7 +14,7 @@ const code = (expected) => (error) => error?.code === expected;
 
 const traceFile = (plans, settles = []) => {
   const trace = createTrace({ pipe: 'pipe-write-coalesce', tier: 'staging' });
-  for (const plan of plans) trace.plan(plan);
+  for (const [index, plan] of plans.entries()) trace.plan({ seq: index, ...plan });
   for (const [event, outcome] of settles) trace.settle(event, outcome);
   const path = join(mkdtempSync(join(tmpdir(), 'pipestruct-receipt-')), 'trace.json');
   writeFileSync(path, JSON.stringify(trace.toJSON(), null, 2));

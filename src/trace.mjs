@@ -80,7 +80,10 @@ export function fromJSON(json) {
       && (typeof entry.key !== 'string' || entry.key.length === 0)) {
       refuse('trace_missing', `a plan key is a non-empty string or nothing, and this one has ${describe(entry.key)}`);
     }
-    if (entry.phase === 'plan' && entry.seq !== undefined && !Number.isInteger(entry.seq)) {
+    // A plan without a sequence is not a plan the order check can read. The
+    // property used to skip it and report the trace as ordered, which is the
+    // fail-open shape this door exists to refuse.
+    if (entry.phase === 'plan' && !Number.isInteger(entry.seq)) {
       refuse('trace_missing', `a plan seq is a whole number, and this one has ${describe(entry.seq)}`);
     }
   }

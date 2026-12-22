@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (sixty-fourth hardening pass promoted at #192, `4b49ac4`: 772 tests, version 1.0.0, doctor PASS, sixty-three changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (sixty-fifth hardening pass staged after the sixty-fourth was promoted at #192 and recorded at #193, `2e501ad`: 773 tests, version 1.0.0, doctor PASS, sixty-four changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -747,6 +747,12 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/mash.test.mjs` covers a stateful hook getter and throwing member fields.
 - [x] `docs/reference/hooks.md` and `docs/reference/pipe-contract.md` record the rule.
 - [x] `changelog.d/hardening-mash-member-read.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the sixty-fifth hardening pass (2026-12-21)
+- [x] A plan without a whole-number `seq` is `trace_missing`; audit property 6 previously skipped it and reported the trace as ordered.
+- [x] `test/trace.test.mjs` covers a keyed plan with no sequence through `fromJSON` and `audit`; trace fixtures now carry the sequence the spec already required.
+- [x] `docs/reference/pipe-contract.md` and `spec/trace.md` state that the sequence is required.
+- [x] `changelog.d/hardening-trace-seq.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
