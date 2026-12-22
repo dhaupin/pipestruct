@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (fifty-ninth hardening pass staged after the fifty-eighth was promoted at #180 and recorded at #181, `ba37172`: 767 tests, version 1.0.0, doctor PASS, fifty-eight changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (fifty-ninth hardening pass promoted at #182, `42fbb6a`: 767 tests, version 1.0.0, doctor PASS, fifty-eight changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -710,7 +710,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/hooks.test.mjs` covers a throwing `hooks` getter.
 - [x] `changelog.d/hardening-hook-table.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the fifty-ninth hardening pass (2026-12-21)
+## 1.1.0 - the fifty-ninth hardening pass (2026-12-21, promoted at #182)
 - [x] A pack entry whose fields cannot be read is `bad_pack`; a throwing hook export is `hook_capability`.
 - [x] A pack entry that fails to import is `bad_pack`, not exit 70.
 - [x] `test/pack-module.test.mjs` covers throwing getters and a syntax error.
