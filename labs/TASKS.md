@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (fifty-first hardening pass staged after the fiftieth was promoted at #164 and recorded at #165, `d813d42`: 757 tests, version 1.0.0, doctor PASS, fifty changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (fifty-first hardening pass promoted at #166, `8607ec5`: 757 tests, version 1.0.0, doctor PASS, fifty changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -669,7 +669,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/doors.test.mjs` refuses a missing `seq` and a `Symbol` `seq`.
 - [x] `changelog.d/hardening-order-seq.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the fifty-first hardening pass (2026-12-21)
+## 1.1.0 - the fifty-first hardening pass (2026-12-21, promoted at #166)
 - [x] `audit` requires consumer, capability and budget for a forward, not consumer alone.
 - [x] `test/attribution.test.mjs` covers a consumer-only attribution; the trace guard carries the full shape.
 - [x] `changelog.d/hardening-audit-attribution.md` carries the note; no tag is created in this pass.
