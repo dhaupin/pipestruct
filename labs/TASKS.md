@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (sixty-third hardening pass staged after the sixty-second was promoted at #188 and recorded at #189, `ee70aa0`: 771 tests, version 1.0.0, doctor PASS, sixty-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (sixty-third hardening pass promoted at #190, `dffbda9`: 771 tests, version 1.0.0, doctor PASS, sixty-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -735,7 +735,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the rule.
 - [x] `changelog.d/hardening-cache-etag.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the sixty-third hardening pass (2026-12-21)
+## 1.1.0 - the sixty-third hardening pass (2026-12-21, promoted at #190)
 - [x] The pack loader validates one read of `entry.hooks` and returns that copy, so a stateful getter cannot throw or change after the gate.
 - [x] `test/pack-module.test.mjs` loads a pack whose hook getter throws on its second read.
 - [x] `docs/reference/writing-a-pack.md` and `docs/reference/pipe-contract.md` record the rule.
