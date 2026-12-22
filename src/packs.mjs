@@ -48,7 +48,8 @@ export async function loadPack(dir) {
   // sandboxed runner holds the same rule (src/worker.mjs); this is the
   // in-process half, and a port owes both.
   if (!Object.hasOwn(pack, 'id') || pack.id !== manifest.name) {
-    refuse('bad_pack', `${manifest.name}: entry calls itself ${pack.id ?? 'nothing'}`);
+    const called = typeof pack.id === 'string' ? pack.id : show(pack.id ?? 'nothing');
+    refuse('bad_pack', `${manifest.name}: entry calls itself ${called}`);
   }
 
   // A manifest may declare hooks by export name, so a pack's hooks are visible

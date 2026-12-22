@@ -38,6 +38,8 @@ The tier is the directory a pack sits in (`public` or `local`), so a public pack
 
 The manifest is checked against a schema the operator loads, not one the pack brings, so a manifest cannot describe itself into validity. `hooks` is optional and maps a frame point to an export name in the entry module.
 
+The module's `id` must equal the manifest `name`, because the registry grants that name. A mismatch is `bad_pack`, and the refusal names whatever the module called itself through `show`, so a `Symbol` is a refusal rather than a `TypeError`.
+
 The entry is an ES module. Name it `.mjs` unless the nearest `package.json` sets `"type": "module"`; Node reads a `.js` file as CommonJS otherwise, and the import fails before the pack can decide. The loader refuses that case with `bad_manifest` and names the fix.
 
 ## The pipe
