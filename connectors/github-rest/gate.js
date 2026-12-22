@@ -2,7 +2,7 @@ import { githubRest } from '../../classifiers/github-rest.mjs';
 import { backoffFromHeaders } from '../../src/classify.mjs';
 import { SUBJECT } from '../../src/budget.mjs';
 import { OP_CLASS, OP_CLASSES } from '../../src/contract.mjs';
-import { assertOptions, payloadJson, refuse, show } from '../../src/refusals.mjs';
+import { assertOptions, payloadJson, refuse, show, UNSENDABLE } from '../../src/refusals.mjs';
 import { coalesce, deferEvent, jitter, pace, squash } from '../../src/levers.mjs';
 
 // The two halves of the gate. `planWrites` decides which logical operations
@@ -300,6 +300,12 @@ export async function sendPlan(plan, transport, options = {}) {
 // mutated, because a plan is data and a second caller may hold the same one.
 function withConditional(entry, etag) {
   if (typeof etag !== 'string' || etag.length === 0) return entry;
+  // The cache is the second door into If-None-Match, and a custom cache can
+  // hand back anything. A value that would end the header is refused here, not
+  // sent, even though the connector already checks the etag on an event.
+  if (UNSENDABLE.test(etag)) {
+    refuse('bad_event', `${entry.id}: cached etag cannot be sent as If-None-Match`);
+  }
   return { ...entry, headers: Object.freeze({ ...(entry.headers ?? {}), 'if-none-match': etag }) };
 }
 

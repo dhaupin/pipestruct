@@ -199,6 +199,37 @@ test('a read plan and a read entry are checked before use', async () => {
   );
 });
 
+test('a cached etag carrying a control character is refused at both doors', async () => {
+  const cache = createResponseCache();
+  const key = cache.key({ subject: token('ghp_1'), method: 'GET', path: '/repos/o/r/issues/7' });
+  assert.throws(() => cache.set(key, { etag: 'W/"v1"\r\nX-Evil: 1' }), code('bad_event'));
+  assert.equal(cache.size, 0, 'a bad etag never becomes an entry');
+
+  let answered = 0;
+  await assert.rejects(
+    sendReads(readPlan('/repos/o/r/issues/7'), () => {
+      answered += 1;
+      return { status: 200, headers: { etag: 'W/"v1"\nX-Evil: 1' }, body: { ok: true } };
+    }, { cache, subject: token('ghp_1') }),
+    code('bad_event'),
+  );
+  assert.equal(answered, 1, 'the bad response was read, not stored');
+  assert.equal(cache.size, 0);
+
+  const custom = {
+    key: () => 'k',
+    get: () => ({ etag: 'W/"v1"\r\nX-Evil: 1' }),
+    set: () => null,
+    run: async (_key, loader) => loader({ etag: 'W/"v1"\r\nX-Evil: 1' }),
+  };
+  let sent = 0;
+  await assert.rejects(
+    sendReads(readPlan('/repos/o/r/issues/7'), () => { sent += 1; return { status: 200 }; }, { cache: custom, subject: token('ghp_1') }),
+    code('bad_event'),
+  );
+  assert.equal(sent, 0, 'a custom cache cannot smuggle a header into the wire');
+});
+
 test('a cache key and an entry read own fields, and a key is checked on get and delete', () => {
   const cache = createResponseCache();
   assert.throws(

@@ -8,6 +8,12 @@ export const PREFIX = spec.prefix;
 export const CODES = Object.freeze(Object.keys(spec.codes));
 const REGISTERED = new Set(CODES);
 
+// A field value carrying CR, LF or NUL ends the header it is in, and what
+// follows arrives as a header nobody asked for. The connector validates an
+// incoming etag with it; the cache validates what it stores and what it sends,
+// because a response is another door into the same header.
+export const UNSENDABLE = /[\u0000-\u001f\u007f]/;
+
 export class PipeRefusal extends Error {
   constructor(code, detail) {
     // A refusal is the last door, and it must not throw while naming what it

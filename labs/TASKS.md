@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (sixty-first hardening pass promoted at #186, `40a55ad`: 769 tests, version 1.0.0, doctor PASS, sixty changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (sixty-second hardening pass staged after the sixty-first was promoted at #186 and recorded at #187, `2c220b4`: 770 tests, version 1.0.0, doctor PASS, sixty-one changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -727,6 +727,13 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] The handle is frozen, and `test/in-flight.test.mjs` proves the cap and the release.
 - [x] `docs/reference/classifiers.md` records the fifth tooth.
 - [x] `changelog.d/hardening-in-flight-cap.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the sixty-second hardening pass (2026-12-21)
+- [x] The response cache refuses an etag carrying a control character at storage, and `withConditional` refuses it again before the wire, because a custom cache is a second door.
+- [x] The rule is one exported `UNSENDABLE` expression shared with the connector, rather than a second copy.
+- [x] `test/response-cache.test.mjs` covers storage, a response, and a custom cache.
+- [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the rule.
+- [x] `changelog.d/hardening-cache-etag.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
