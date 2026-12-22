@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (twenty-seventh hardening pass staged after the twenty-sixth was promoted at #116 and recorded at #117, `47eea2d`: 735 tests, version 1.0.0, doctor PASS, twenty-six changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (twenty-seventh hardening pass promoted at #118, `6cc0997`: 735 tests, version 1.0.0, doctor PASS, twenty-six changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -548,7 +548,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `normalize` names a non-object event through `show`, so an array carrying a `Symbol` is `bad_event` and not a `TypeError`.
 - [x] `changelog.d/hardening-connector-options.md` carries the note; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the twenty-seventh hardening pass (2026-12-21)
+## 1.0.1 - the twenty-seventh hardening pass (2026-12-21, promoted at #118)
 - [x] `fromJSON` checks a plan key and a plan seq, so `audit` compares a string and a whole number rather than a `Symbol`.
 - [x] `changelog.d/hardening-trace-plan-fields.md` carries the note; no 1.0.x tag is created in this pass.
 
