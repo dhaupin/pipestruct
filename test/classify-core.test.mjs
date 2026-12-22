@@ -114,6 +114,17 @@ test('explain says what it is, what it merges on, and whether a repeat is safe',
   );
 });
 
+test('explain names a non-string key without throwing', () => {
+  const engine = createClassifier({
+    id: 'symbol-key',
+    rules: [rule({ key: () => Symbol('thing') })],
+  });
+  assert.match(
+    engine.explain({ method: 'PATCH', path: '/things/7' }),
+    /key Symbol\(thing\)/,
+  );
+});
+
 test('a throttle is a throttle for every provider, and 503 names a wait too', () => {
   assert.equal(backoffFromHeaders({ status: 503, headers: { 'retry-after': '5' } }), 5);
   assert.equal(backoffFromHeaders({ status: 429, headers: { 'Retry-After': '12' } }), 12);

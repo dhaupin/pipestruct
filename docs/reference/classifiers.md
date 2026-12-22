@@ -76,6 +76,8 @@ write with an identical payload is dropped as a duplicate; a repeated named
 write with a different payload is not, because that is a client bug and the
 provider should say so out loud.
 
+`explain()` prints the key through `show`, so a provider key function that returns something other than a string is a readable line rather than a `TypeError` out of the sentence that explains it.
+
 A plan is a JSON wire, so every payload is serialized when the plan is built.
 A payload JSON cannot carry - a cycle, a `BigInt` - is `bad_event` naming the
 operation, at plan time, because a transport would otherwise throw later with
