@@ -128,7 +128,10 @@ export function packFromTable(declaration) {
         if (!matches(rule.when, fields)) continue;
         // Presence, not truthiness: the loader refuses an empty code, so this
         // branch is about whether the rule refuses at all.
-        if (rule.refuse !== undefined) refuse(rule.refuse, `${event.id}: ${rule.reason ?? 'refused by a table rule'}`);
+        if (rule.refuse !== undefined) {
+          const id = typeof fields.id === 'string' ? fields.id : show(fields.id ?? 'an event');
+          refuse(rule.refuse, `${id}: ${rule.reason ?? 'refused by a table rule'}`);
+        }
         return decision({
           verdict: rule.then.verdict,
           action: rule.then.action,
