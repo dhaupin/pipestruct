@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (thirtieth hardening pass staged after the twenty-ninth was promoted at #122 and recorded at #123, `7ef86ed`: 739 tests, version 1.0.0, doctor PASS, twenty-nine changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (thirtieth hardening pass promoted at #124, `2ab80ae`: 739 tests, version 1.0.0, doctor PASS, twenty-nine changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -562,7 +562,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `sendReads` refuses a custom cache key that is not a non-empty string.
 - [x] `changelog.d/hardening-cache-entry.md` carries the note; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the thirtieth hardening pass (2026-12-21)
+## 1.0.1 - the thirtieth hardening pass (2026-12-21, promoted at #124)
 - [x] `stageName` prints each part, so `assertStage` refuses an unprintable lifecycle or phase.
 - [x] `assertRendering` and `assertStageAllowed` name a rendering, an agent and a declared stage through `show`.
 - [x] `changelog.d/hardening-stage-names.md` carries the note; no 1.0.x tag is created in this pass.
