@@ -99,6 +99,7 @@ export function countVerdicts({ decided }) {
 Three rules hold:
 
 - a pack's hooks are **scoped to that pack's own runs**, because a pack already sees every event of its own pipe through `decide` and a hook that reached another pipe's events would be an escalation,
+- all four frame points are available, including `onRefusal`, which sees the refusal that stopped the pack's run and cannot replace it,
 - a declared hook the module does not export is a refusal at load, not a silence,
 - a hook returns nothing. A return value is refused with `hook_rewrite`, because a return value is how a rewrite starts.
 

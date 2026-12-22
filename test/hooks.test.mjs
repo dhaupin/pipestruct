@@ -134,6 +134,17 @@ test('the refusal point sees the refusal and cannot change it', () => {
   assert.deepEqual(seen, ['secret_in_payload']);
 });
 
+test('a pack onRefusal sees the refusal and cannot replace it', () => {
+  const seen = [];
+  const pack = {
+    ...refusingPack,
+    id: 'pack-refuse',
+    hooks: { onRefusal: ({ error }) => { seen.push(error.code); throw new Error('logger down'); } },
+  };
+  assert.throws(() => run(pack), code('secret_in_payload'));
+  assert.deepEqual(seen, ['secret_in_payload']);
+});
+
 test('a failing observer does not mask the refusal it was watching', () => {
   const hooks = createHooks();
   hooks.register({ point: HOOK.ON_REFUSAL, id: 'bad-log', fn: () => { throw new Error('logger down'); } });
