@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (sixteenth hardening pass promoted at #94, `f4e2e03`: 720 tests, version 1.0.0, doctor PASS, fifteen changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (seventeenth hardening pass staged after the sixteenth was promoted at #94 and recorded at #95, `b799241`: 721 tests, version 1.0.0, doctor PASS, sixteen changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -502,6 +502,10 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 ## 1.0.1 - the sixteenth hardening pass (2026-12-21, promoted at #94)
 - [x] The traveler document, the ledger count and a worker spec go through `readJsonFile`, so a FIFO or a device named as any of them is a refusal before a grant, a quota or a command is read. The three tests hold the `/dev/zero` case.
 - [x] `changelog.d/hardening-json-read-doors.md` carries the note; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the seventeenth hardening pass (2026-12-21)
+- [x] A response cache key refuses a subject with no value. `subjectKey` returns `null` there, and the cache serialized it, so every caller that omitted a value shared one row. `sendReads` refused it already; the cache now refuses it at its own door.
+- [x] `changelog.d/hardening-cache-null-subject.md` carries the note; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
