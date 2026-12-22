@@ -211,6 +211,12 @@ export function expire(queue, at) {
   const live = [];
   const agedOut = [];
   for (const event of queue) {
+    // A deferral without a deadline is the black hole `deferEvent` refuses to
+    // create. Reading `at >= undefined` kept it live forever instead of saying
+    // the queue was not a deferral queue.
+    if (!Number.isInteger(event.expiresAt)) {
+      refuse('bad_event', `${show(event.id)} has no expiresAt, so it would never age out`);
+    }
     if (at >= event.expiresAt) agedOut.push(event);
     else live.push(event);
   }

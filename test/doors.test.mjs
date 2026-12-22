@@ -225,6 +225,8 @@ test('the remaining options objects refuse a null rather than destructure it', (
   assert.throws(() => coalesce([null]), code('bad_event'));
   assert.throws(() => expire(null, 0), code('bad_event'));
   assert.throws(() => expire([], 'now'), code('bad_event'));
+  assert.throws(() => expire([{ id: 'no-deadline' }], 10), code('bad_event'));
+  assert.throws(() => expire([{ id: 'symbol-deadline', expiresAt: Symbol('later') }], 10), code('bad_event'));
   assert.throws(() => orderPerKey(null), code('bad_event'));
   assert.throws(() => pace([], { intervalMs: 'soon' }), code('bad_event'));
   assert.throws(() => deferEvent(null, { maxAgeMs: 1 }), code('bad_event'));
