@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (twenty-first hardening pass promoted at #104 and the docs corrections recorded at #106, `bd45967`: 727 tests, version 1.0.0, doctor PASS, twenty changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (twenty-second hardening pass staged after the twenty-first was promoted at #104 and the docs corrections recorded at #106, `2bffae6`: 728 tests, version 1.0.0, doctor PASS, twenty-one changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -523,6 +523,11 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `run --trace` checks an existing path as a regular writable file, so a FIFO or device is refused before the run instead of blocking or failing after the events were decided.
 - [x] The trace section says six properties, matching the six it lists.
 - [x] `changelog.d/hardening-trace-path.md` carries the note; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the twenty-second hardening pass (2026-12-21)
+- [x] A receipt `meta.action` is validated against the five severities, matching `schemas/record.json`.
+- [x] A trace entry must be a plan or a settle, and a plan action must be in the same vocabulary; `fromJSON` and `actionOf` both refuse the alternatives.
+- [x] `changelog.d/hardening-record-action.md` carries the note; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

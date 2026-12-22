@@ -34,6 +34,16 @@ test('a trace names its pipe, and a non-string pipe is not coerced', () => {
   }
 });
 
+test('a trace entry names a phase and a plan action from the vocabulary', () => {
+  for (const entry of [{ phase: 'later' }, { phase: 'plan', action: 'forwarded' }, { phase: 'plan' }]) {
+    assert.throws(
+      () => fromJSON({ schema: TRACE_SCHEMA, pipe: 'p', entries: [entry] }),
+      (error) => error instanceof PipeRefusal && error.code === 'trace_missing',
+      `an entry ${JSON.stringify(entry)} is refused`,
+    );
+  }
+});
+
 test('a trace entry that is not an object is refused by the same door', () => {
   for (const entry of [null, 'plan', 7, ['plan']]) {
     assert.throws(

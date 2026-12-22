@@ -106,6 +106,13 @@ export function assertRecord(record) {
   }
   const metaKeys = META_KEYS[record.kind];
   assertKeys(record.meta, metaKeys, `the ${record.kind} meta`);
+  // The action is a closed severity vocabulary, and a receipt is the record
+  // that names it. A string outside the set passed this validator while
+  // schemas/record.json refused it, so the engine would emit a receipt its own
+  // schema called invalid.
+  if (record.kind === 'receipt' && !SEVERITY.includes(record.meta.action)) {
+    refuse('schema_violation', `a receipt action is one of ${SEVERITY.join(', ')}, got ${show(record.meta.action)}`);
+  }
   if (record.kind === 'origin') assertObjects(record.meta, metaKeys, 'origin');
   else if (record.kind === 'fanout') {
     // A fan-out meta carries a number, so the string rule below does not apply.
@@ -143,8 +150,16 @@ export function actionOf(trace) {
   // forward that settled as a deferral never made the call, so a run whose
   // only forwards deferred is a deferral however the plans read.
   for (const entry of trace.entries) {
-    if (entry.phase === 'plan') actions.add(entry.action);
-    else if (entry.phase === 'settle' && entry.outcome?.deferred === true) actions.add('defer');
+    if (entry.phase === 'plan') {
+      if (!SEVERITY.includes(entry.action)) {
+        refuse('trace_missing', `a plan action is one of ${SEVERITY.join(', ')}, got ${show(entry.action)}`);
+      }
+      actions.add(entry.action);
+    } else if (entry.phase === 'settle') {
+      if (entry.outcome?.deferred === true) actions.add('defer');
+    } else {
+      refuse('trace_missing', `an entry phase is plan or settle, got ${show(entry.phase)}`);
+    }
   }
   return SEVERITY.find((action) => actions.has(action)) ?? 'forward';
 }

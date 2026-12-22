@@ -1,4 +1,4 @@
-import { VERDICT } from './contract.mjs';
+import { ACTIONS, VERDICT } from './contract.mjs';
 import { assertOptions, refuse, show } from './refusals.mjs';
 import { assertTier } from './tiers.mjs';
 
@@ -69,6 +69,12 @@ export function fromJSON(json) {
   for (const entry of json.entries) {
     if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
       refuse('trace_missing', `an entry in the trace is ${describe(entry)}, and an entry is an object with a phase`);
+    }
+    if (entry.phase !== 'plan' && entry.phase !== 'settle') {
+      refuse('trace_missing', `an entry phase is plan or settle, and this one has ${describe(entry.phase)}`);
+    }
+    if (entry.phase === 'plan' && !ACTIONS.includes(entry.action)) {
+      refuse('trace_missing', `a plan action is one of ${ACTIONS.join(', ')}, and this one has ${describe(entry.action)}`);
     }
   }
   return json;
