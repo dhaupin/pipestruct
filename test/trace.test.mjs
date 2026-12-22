@@ -83,7 +83,7 @@ test('the guard does not refuse a trace that can be audited', () => {
     mode: 'live',
     budget: 1,
     entries: [
-      { phase: 'plan', event: 'e1', key: 'k', class: 'serial', seq: 0, action: 'forward', verdict: 'HELD', reason: 'clean', attribution: { consumer: 'p' } },
+      { phase: 'plan', event: 'e1', key: 'k', class: 'serial', seq: 0, action: 'forward', verdict: 'HELD', reason: 'clean', attribution: { consumer: 'p', capability: 'pipe:p', budget: 1 } },
       { phase: 'settle', event: 'e1', outcome: { ok: true, rendering: 'virtual' } },
     ],
   };

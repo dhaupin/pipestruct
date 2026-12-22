@@ -155,8 +155,18 @@ export function audit(trace) {
   for (const plan of plans) {
     if (plan.action !== 'forward' && plan.action !== 'degrade') continue;
     const who = plan.attribution;
-    if (!who || typeof who.consumer !== 'string' || who.consumer.length === 0) {
-      findings.push(finding(5, plan.event, 'forwarded without attribution'));
+    // The property names three facts, so the check asks for three. A consumer
+    // alone used to pass, which let a forward that spent an unnamed budget on
+    // an unnamed capability read as attributed.
+    const missing = !who || typeof who !== 'object' || Array.isArray(who)
+      ? ['consumer', 'capability', 'budget']
+      : [
+        typeof who.consumer === 'string' && who.consumer.length > 0 ? null : 'consumer',
+        typeof who.capability === 'string' && who.capability.length > 0 ? null : 'capability',
+        Number.isInteger(who.budget) && who.budget >= 0 ? null : 'budget',
+      ].filter(Boolean);
+    if (missing.length > 0) {
+      findings.push(finding(5, plan.event, `forwarded without ${missing.join(', ')}`));
     }
   }
 

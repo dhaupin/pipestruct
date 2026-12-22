@@ -121,7 +121,7 @@ These are the contract. Every pipe asserts some subset, and `audit` reads a reco
 2. Last write wins. The effect that survives for a key is the final write for that key. An earlier forward is legal only as a named exemption.
 3. Idempotence. One effect per delivery identity, so a retry cannot double a mutation.
 4. Budget boundedness. Forwards never exceed the declared budget, and exhaustion defers with a named reason.
-5. Attribution. A forward names its consumer, its capability and its budget line. A record that cannot answer that is LEAKED.
+5. Attribution. A forward names its consumer, its capability and its budget line. A record that cannot answer that is LEAKED, and `audit` checks all three rather than accepting a consumer alone.
 6. Ordering per key. The effect order matches the arrival order.
 
 `orderPerKey` refuses an event whose `seq` is not a whole number with `pipestruct_bad_event`, because a queue that carries no sequence cannot be compared and a missing sequence used to be reported as ordered.

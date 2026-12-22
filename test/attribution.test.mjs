@@ -69,7 +69,19 @@ test('a forward without attribution is a LEAKED finding, and the finding names i
 
   const result = audit(fromJSON(stripped));
   assert.equal(result.verdict, 'LEAKED');
-  assert.ok(result.findings.some((f) => f.detail === 'forwarded without attribution'));
+  assert.ok(result.findings.some((f) => f.detail === 'forwarded without consumer, capability, budget'));
+});
+
+test('a forward that names a consumer but no capability or budget is still unattributed', () => {
+  const { trace } = run();
+  const stripped = JSON.parse(JSON.stringify(trace));
+  for (const entry of stripped.entries) {
+    if (entry.attribution) entry.attribution = { consumer: entry.attribution.consumer };
+  }
+
+  const result = audit(fromJSON(stripped));
+  assert.equal(result.verdict, 'LEAKED');
+  assert.ok(result.findings.some((f) => f.property === 5 && f.detail === 'forwarded without capability, budget'));
 });
 
 test('a deferral is not required to name a consumer, because nothing was spent', () => {
