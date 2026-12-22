@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (seventy-third hardening pass staged after the seventy-second was promoted at #207 and recorded at #208, `9869785`: 781 tests, version 1.0.0, doctor PASS, seventy-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (seventy-third hardening pass promoted at #209, `635b1bb`: 781 tests, version 1.0.0, doctor PASS, seventy-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -796,7 +796,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `spec/trace.md` and `docs/reference/pipe-contract.md` record the closed entry shape.
 - [x] `changelog.d/hardening-trace-event-class.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the seventy-third hardening pass (2026-12-21)
+## 1.1.0 - the seventy-third hardening pass (2026-12-21, promoted at #209)
 - [x] `replay` compares the whole decision (action, verdict, reason and key), not only the action, so a changed reason cannot report as deterministic.
 - [x] `test/replay.test.mjs` replays an unchanged trace, then changes only the reason and asserts the disagreement.
 - [x] `docs/reference/pipe-contract.md` and `docs/reference/runtime.md` record the comparison.
