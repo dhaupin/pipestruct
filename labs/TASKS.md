@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (sixty-seventh hardening pass promoted at #198, `4be2c56`: 775 tests, version 1.0.0, doctor PASS, sixty-six changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (sixty-eighth hardening pass staged after the sixty-seventh was promoted at #198 and recorded at #199, `c0090bd`: 776 tests, version 1.0.0, doctor PASS, sixty-seven changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -765,6 +765,12 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/harness.test.mjs` runs a pack deferral, asserts no settle, and asserts the audit passes.
 - [x] `docs/reference/pipe-contract.md` and `spec/trace.md` record the deferral exemption.
 - [x] `changelog.d/hardening-audit-defer.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the sixty-eighth hardening pass (2026-12-21)
+- [x] Audit property 2 counts only a write or merge as the final write for a key; a drop, a defer, and a forward that settled as a deferral no longer make an earlier forward stale.
+- [x] `test/harness.test.mjs` covers a later drop, a later defer, and a budget-deferred second forward after an earlier forward.
+- [x] `docs/reference/pipe-contract.md` and `spec/trace.md` record the last-write rule.
+- [x] `changelog.d/hardening-audit-last-write.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

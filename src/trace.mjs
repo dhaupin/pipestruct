@@ -124,9 +124,20 @@ export function audit(trace) {
   // 2. Last write wins per key. Whatever a coalescible key forwarded last must
   // be the final write for that key. An earlier forward is legal only when it
   // was a named exemption, so a stale value can never be the surviving effect.
+  // A drop declines the write and a defer queues it, so neither is a later
+  // write that supersedes an earlier forward. A forward that settled as a
+  // deferral for budget or pace did not write either. Counting those as the
+  // final write made a legal run audit as LEAKED.
+  const deferredEvents = new Set();
+  for (const settle of settles) {
+    if (settle.outcome?.deferred === true) deferredEvents.add(settle.event);
+  }
   const lastByKey = new Map();
   for (const plan of plans) {
-    if (plan.class === 'coalescible' && plan.key !== null && plan.key !== undefined) lastByKey.set(plan.key, plan.event);
+    if (plan.class === 'coalescible' && plan.key !== null && plan.key !== undefined
+      && plan.action !== 'drop' && plan.action !== 'defer' && !deferredEvents.has(plan.event)) {
+      lastByKey.set(plan.key, plan.event);
+    }
   }
   const forwardsByKey = new Map();
   for (const settle of forwards) {
