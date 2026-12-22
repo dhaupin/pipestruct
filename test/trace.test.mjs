@@ -51,6 +51,21 @@ test('a trace entry names a phase and a plan action from the vocabulary', () => 
   }
 });
 
+test('a plan key and seq are checked before audit compares them', () => {
+  for (const entry of [
+    { phase: 'plan', action: 'forward', key: '', seq: 0 },
+    { phase: 'plan', action: 'forward', key: Symbol('key'), seq: 0 },
+    { phase: 'plan', action: 'forward', key: 'k', seq: Symbol('seq') },
+    { phase: 'plan', action: 'forward', key: 'k', seq: 1.5 },
+  ]) {
+    assert.throws(
+      () => fromJSON({ schema: TRACE_SCHEMA, pipe: 'p', entries: [entry] }),
+      (error) => error instanceof PipeRefusal && error.code === 'trace_missing',
+      'a plan key and seq are read by audit, so the door checks them',
+    );
+  }
+});
+
 test('a trace entry that is not an object is refused by the same door', () => {
   for (const entry of [null, 'plan', 7, ['plan']]) {
     assert.throws(

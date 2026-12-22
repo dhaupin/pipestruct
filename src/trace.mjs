@@ -76,6 +76,13 @@ export function fromJSON(json) {
     if (entry.phase === 'plan' && !ACTIONS.includes(entry.action)) {
       refuse('trace_missing', `a plan action is one of ${ACTIONS.join(', ')}, and this one has ${describe(entry.action)}`);
     }
+    if (entry.phase === 'plan' && entry.key !== undefined && entry.key !== null
+      && (typeof entry.key !== 'string' || entry.key.length === 0)) {
+      refuse('trace_missing', `a plan key is a non-empty string or nothing, and this one has ${describe(entry.key)}`);
+    }
+    if (entry.phase === 'plan' && entry.seq !== undefined && !Number.isInteger(entry.seq)) {
+      refuse('trace_missing', `a plan seq is a whole number, and this one has ${describe(entry.seq)}`);
+    }
   }
   return json;
 }
