@@ -113,7 +113,10 @@ export function audit(trace) {
     if (typeof plan.reason !== 'string' || plan.reason.length === 0) {
       findings.push(finding(1, plan.event, 'no named reason'));
     }
-    if (!settledEvents.has(plan.event) && plan.action !== 'merge') {
+    // A merge settles through its flush, and a deferral is queued rather than
+    // effected: neither owes a settle of its own. Demanding one for a defer made
+    // a legal run audit as LEAKED.
+    if (!settledEvents.has(plan.event) && plan.action !== 'merge' && plan.action !== 'defer') {
       findings.push(finding(1, plan.event, `planned ${plan.action} and never settled`));
     }
   }
