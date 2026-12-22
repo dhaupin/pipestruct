@@ -1,4 +1,4 @@
-import { closeSync, constants, fstatSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readFileSync, readSync, writeSync } from 'node:fs';
 
 const spec = JSON.parse(
   readFileSync(new URL('../spec/refusals.json', import.meta.url), 'utf8'),
@@ -170,17 +170,39 @@ export function writeBytesFile(path, bytes, code = 'bad_usage') {
   if (typeof path !== 'string' || path.length === 0) {
     refuse('bad_usage', 'a file path must be a non-empty string');
   }
+  let fd;
   try {
-    writeFileSync(path, bytes);
+    // The output side holds the same rule as the read side: a path that names
+    // a FIFO or a device is refused, not opened. `writeFileSync` parked on a
+    // FIFO with no reader, so a receipt, a body or a trace could hang the CLI
+    // after the decision was already made. O_NONBLOCK makes the open answer,
+    // and fstat judges the descriptor that will be written.
+    fd = openSync(path, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NONBLOCK, 0o666);
+    const info = fstatSync(fd);
+    if (!info.isFile()) refuse(code, `${path}: not a regular file`);
+    const buffer = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
+    let offset = 0;
+    while (offset < buffer.length) {
+      const written = writeSync(fd, buffer, offset, buffer.length - offset);
+      if (written === 0) refuse(code, `${path}: wrote nothing`);
+      offset += written;
+    }
   } catch (error) {
+    if (error instanceof PipeRefusal) throw error;
     const why = error?.code === 'ENOENT'
       ? 'no such directory'
       : error?.code === 'EISDIR'
         ? 'is a directory'
         : error?.code === 'EACCES'
           ? 'is not writable'
-          : error?.message ?? 'cannot be written';
+          : error?.code === 'ENXIO'
+            ? 'is not a regular file'
+            : error?.message ?? 'cannot be written';
     refuse(code, `${path}: ${why}`);
+  } finally {
+    if (fd !== undefined) {
+      try { closeSync(fd); } catch { /* the write already has its answer */ }
+    }
   }
 }
 
