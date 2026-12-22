@@ -330,7 +330,13 @@ export async function sendReads(plan, transport, options = {}) {
   if (typeof backoff !== 'function') refuse('bad_event', 'sendReads needs a backoff function');
   if (!plan || !Array.isArray(plan.reads)) refuse('bad_event', 'sendReads needs a plan with reads');
   if (typeof transport !== 'function') refuse('bad_event', 'sendReads needs a transport');
-  if (cache !== null && (typeof cache !== 'object' || typeof cache.run !== 'function' || typeof cache.key !== 'function')) {
+  if (cache !== null && (
+    typeof cache !== 'object'
+    || typeof cache.run !== 'function'
+    || typeof cache.key !== 'function'
+    || typeof cache.get !== 'function'
+    || typeof cache.set !== 'function'
+  )) {
     refuse('bad_event', 'a response cache is the object createResponseCache returns');
   }
   // A read is counted against the same subject a write is, and a cache keyed by
