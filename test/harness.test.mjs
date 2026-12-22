@@ -280,3 +280,34 @@ test('an event class and payload that cannot be read are refusals', () => {
     (error) => error instanceof PipeRefusal && error.code === 'bad_event',
   );
 });
+
+test('a payload is frozen all the way down, not only to a fixed depth', () => {
+  const payload = { v: 1 };
+  let cursor = payload;
+  for (let index = 0; index < 40; index += 1) {
+    cursor.next = { v: index };
+    cursor = cursor.next;
+  }
+  runPipe({
+    pack: coalescePack,
+    events: [{ ...writes(1)[0], payload }],
+    rendering: virtual(),
+    budget: createBudget(10),
+  });
+  assert.throws(() => { cursor.v = 99; }, TypeError);
+  assert.throws(() => { cursor.next = {}; }, TypeError);
+});
+
+test('a nested value the freeze cannot read is a refusal, not a stack', () => {
+  const payload = {};
+  Object.defineProperty(payload, 'bad', { enumerable: true, get: () => { throw new Error('boom'); } });
+  assert.throws(
+    () => runPipe({
+      pack: coalescePack,
+      events: [{ ...writes(1)[0], payload }],
+      rendering: virtual(),
+      budget: createBudget(10),
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_event' && /could not be read/.test(error.detail),
+  );
+});
