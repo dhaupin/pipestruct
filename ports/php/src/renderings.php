@@ -75,8 +75,14 @@ final class Renderings
 
     public static function resolve(array $renderings, $name, $tier = 'private', $armedKey = null)
     {
+        // A name is an array key, and an array or an object is not one: the
+        // lookup raises TypeError before the refusal can name it. The engine
+        // and the Python port check the same door.
+        if (!is_string($name) || $name === '') {
+            Refusals::refuse('unknown_rendering', $name);
+        }
         if (!isset($renderings[$name])) {
-            Refusals::refuse('unknown_rendering', (string) $name);
+            Refusals::refuse('unknown_rendering', $name);
         }
         $rendering = $renderings[$name];
         // A staging run cannot dial. That pairing is the tier's whole reason to

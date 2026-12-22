@@ -64,6 +64,10 @@ def _send_file(files, event):
 
 
 def resolve_rendering(renderings, name, tier="private", armed_key=None):
+    # A name is a key, and a list or a dict is not one: the lookup raises
+    # TypeError before the refusal can name it. The engine checks the same door.
+    if not isinstance(renderings, dict) or not isinstance(name, str) or not name:
+        refuse("unknown_rendering", name)
     rendering = renderings.get(name)
     if rendering is None:
         refuse("unknown_rendering", name)

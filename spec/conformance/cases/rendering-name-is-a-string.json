@@ -1,0 +1,22 @@
+{
+  "id": "rendering-name-is-a-string",
+  "spec": "SPEC v1 section 4, a rendering name is a key the frame owns, so a value that is not a string is unknown_rendering rather than a TypeError",
+  "given": {
+    "pack": {
+      "id": "table-rendering-name",
+      "rules": [],
+      "fallback": {
+        "verdict": "HELD",
+        "action": "forward",
+        "reason": "no rule for this event"
+      }
+    },
+    "tier": "private",
+    "budget": 10,
+    "rendering": ["virtual"]
+  },
+  "events": [
+    { "id": "e1", "key": "k", "class": "read", "seq": 0, "payload": null }
+  ],
+  "expect": { "refuses": "unknown_rendering" }
+}

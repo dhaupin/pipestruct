@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (fortieth hardening pass promoted at #144, `bbe9ba4`: 752 tests, version 1.0.0, doctor PASS, thirty-nine changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (forty-first hardening pass staged after the fortieth was promoted at #144 and recorded at #145, `0a855ba`: 753 tests, version 1.0.0, doctor PASS, forty changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -618,6 +618,11 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] A refusing table rule names a non-string event id through `show`.
 - [x] `test/table.test.mjs` refuses an event whose id is a `Symbol`.
 - [x] `changelog.d/hardening-table-event-id.md` carries the note; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the forty-first hardening pass (2026-12-21)
+- [x] Python and PHP resolve a non-string rendering name as `unknown_rendering`, matching the Node engine.
+- [x] `spec/conformance/cases/rendering-name-is-a-string.json` runs in all three engines.
+- [x] `changelog.d/hardening-port-rendering-name.md` carries the note; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
