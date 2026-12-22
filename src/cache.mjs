@@ -1,5 +1,5 @@
 import { subjectKey } from './budget.mjs';
-import { assertOptions, refuse, show, UNSENDABLE } from './refusals.mjs';
+import { assertOptions, errorText, isRefusal, refuse, show, UNSENDABLE } from './refusals.mjs';
 
 // A conditional request answered 304 costs nothing at the forge, so the body a
 // reader already has is worth keeping. The cache stores an entry only when the
@@ -21,7 +21,13 @@ export function createResponseCache(options = {}) {
     if (!declaration || typeof declaration !== 'object' || Array.isArray(declaration)) {
       refuse('bad_event', 'a cache key is declared from a subject, a method and a path');
     }
-    const { subject, method, path } = { ...declaration };
+    let own;
+    try {
+      own = { ...declaration };
+    } catch (error) {
+      refuse('bad_event', `a cache key could not be read: ${errorText(error)}`);
+    }
+    const { subject, method, path } = own;
     if (method !== undefined && method !== null && typeof method !== 'string') {
       refuse('bad_event', `a cache method is a string, got ${show(method)}`);
     }
@@ -31,7 +37,13 @@ export function createResponseCache(options = {}) {
     // A null subject is not one row with no name, it is every tenant at once:
     // the key would match the next caller that also omitted a value. The gate
     // already refuses that at its own door; this is the door the cache opens.
-    const subjectPart = subjectKey(subject);
+    let subjectPart;
+    try {
+      subjectPart = subjectKey(subject);
+    } catch (error) {
+      if (isRefusal(error)) throw error;
+      refuse('bad_event', `a cache subject could not be read: ${errorText(error)}`);
+    }
     if (subjectPart === null) {
       refuse('bad_event', 'a cache key needs the subject value: pass the credential or channel the read belongs to');
     }
@@ -60,7 +72,13 @@ export function createResponseCache(options = {}) {
       if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
         refuse('bad_event', 'a cache entry is an object with an etag');
       }
-      const { etag, body = null, status = 200 } = { ...entry };
+      let own;
+      try {
+        own = { ...entry };
+      } catch (error) {
+        refuse('bad_event', `a cache entry could not be read: ${errorText(error)}`);
+      }
+      const { etag, body = null, status = 200 } = own;
       if (typeof etag !== 'string' || etag.length === 0) {
         entries.delete(key);
         return null;
@@ -71,7 +89,12 @@ export function createResponseCache(options = {}) {
       if (!Number.isInteger(status) || status < 100 || status > 599) {
         refuse('bad_event', `a cached response status is a whole number from 100 to 599, got ${show(status)}`);
       }
-      const storedAt = now();
+      let storedAt;
+      try {
+        storedAt = now();
+      } catch (error) {
+        refuse('bad_event', `a response cache clock could not be read: ${errorText(error)}`);
+      }
       if (!Number.isFinite(storedAt)) {
         refuse('bad_event', `a response cache clock is a finite number, got ${show(storedAt)}`);
       }

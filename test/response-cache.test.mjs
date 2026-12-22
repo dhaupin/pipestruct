@@ -284,6 +284,17 @@ test('a cache without get or set is refused before the read path reaches it', as
   }
 });
 
+test('a cache key or entry whose fields cannot be read is refused, not a stack', () => {
+  const cache = createResponseCache();
+  const hidden = new Proxy({}, { ownKeys() { throw new Error('no keys'); } });
+  assert.throws(() => cache.key(hidden), code('bad_event'));
+  assert.throws(() => cache.key({ subject: hidden, method: 'GET', path: '/x' }), code('bad_event'));
+  assert.throws(() => cache.set('k', hidden), code('bad_event'));
+
+  const noClock = createResponseCache({ now: () => { throw new Error('no clock'); } });
+  assert.throws(() => noClock.set('k', { etag: 'x' }), code('bad_event'));
+});
+
 test('a custom cache key that is not a string is refused by the read path', async () => {
   const custom = {
     key: () => Symbol('key'),
