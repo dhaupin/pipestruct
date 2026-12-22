@@ -74,6 +74,14 @@ test('a step that throws something else is a stage refusal, not a crash', () => 
   assert.throws(() => stage.step({ id: 'broken', fn: () => { throw new TypeError('boom'); } }), code('stage_refused'));
 });
 
+test('a step that throws a value with no string form is still a stage refusal', () => {
+  const stage = createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.DURING });
+  assert.throws(
+    () => stage.step({ id: 'symbol', fn: () => { throw Symbol('boom'); } }),
+    (error) => code('stage_refused')(error) && /Symbol\(boom\)/.test(error.detail),
+  );
+});
+
 test('a required step that never ran is a refusal, not a pass', () => {
   const stage = createStage({ lifecycle: LIFECYCLE.PUBLISH, phase: PHASE.BEFORE, require: ['layers', 'packs'] });
   stage.step({ id: 'layers', fn: () => {} });

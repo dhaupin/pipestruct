@@ -1,6 +1,6 @@
 import { ACTION, OP_CLASS, VERDICT, assertDecision, decision, deepFreeze, receipt } from './contract.mjs';
 import { coalesce, createBudget, deferEvent, squash } from './levers.mjs';
-import { assertOptions, refuse, show } from './refusals.mjs';
+import { assertOptions, refuse, show, errorText } from './refusals.mjs';
 import { assertTraceMode, createTrace } from './trace.mjs';
 import { HOOK, packHooks, runHook, runPackHooks } from './hooks.mjs';
 import { PERMISSION } from './fabric.mjs';
@@ -332,7 +332,7 @@ function settleForward({ pack, event, decided, rendering, budget, t, receipts, p
   try {
     then = sent.then;
   } catch (error) {
-    refuse('bad_event', `${rendering.name ?? 'the rendering'} returned an outcome that could not be read: ${error?.message ?? error}`);
+    refuse('bad_event', `${rendering.name ?? 'the rendering'} returned an outcome that could not be read: ${errorText(error)}`);
   }
   if (typeof then === 'function') {
     Promise.resolve(sent).catch(() => {});

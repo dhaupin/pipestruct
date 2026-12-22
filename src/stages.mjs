@@ -1,5 +1,5 @@
 import { PERMISSION } from './fabric.mjs';
-import { assertOptions, isRefusal, refuse } from './refusals.mjs';
+import { assertOptions, isRefusal, refuse, errorText } from './refusals.mjs';
 
 // A stage is the frame around a lifecycle rather than around an event. CI,
 // a publish and a request all have a before, a during and an after, and the
@@ -154,15 +154,15 @@ export function createStage(options = {}) {
           // caller reads one line rather than a stack of nested codes.
           refuse('stage_refused', `${name} stopped at ${id}: ${error.code}${error.detail ? ` (${error.detail})` : ''}`);
         }
-        receipts.push({ stage: name, step: id, ok: false, code: 'threw', detail: error?.message ?? String(error) });
-        refuse('stage_refused', `${name} broke at ${id}: ${error?.message ?? error}`);
+        receipts.push({ stage: name, step: id, ok: false, code: 'threw', detail: errorText(error) });
+        refuse('stage_refused', `${name} broke at ${id}: ${errorText(error)}`);
       }
 
       let then;
       try {
         then = result?.then;
       } catch (error) {
-        refuse('stage_refused', `${name} could not read ${id}'s return value: ${error?.message ?? error}`);
+        refuse('stage_refused', `${name} could not read ${id}'s return value: ${errorText(error)}`);
       }
       if (typeof then === 'function') {
         Promise.resolve(result).catch(() => {});

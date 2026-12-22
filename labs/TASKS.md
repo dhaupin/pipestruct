@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (eighteenth hardening pass promoted at #98, `4fd2593`: 723 tests, version 1.0.0, doctor PASS, seventeen changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (nineteenth hardening pass staged after the eighteenth was promoted at #98 and recorded at #99, `a50cad1`: 725 tests, version 1.0.0, doctor PASS, eighteen changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -510,6 +510,10 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 ## 1.0.1 - the eighteenth hardening pass (2026-12-21, promoted at #98)
 - [x] A bounded text read backs an agent definition, a pack source scan and the package.json lookup that decides a module type. `readTextFile` shares the descriptor read with `readJsonFile`, the surface scan records a non-regular entry as unreadable instead of blocking, and `lintPacks` reads a manifest through the JSON door.
 - [x] `changelog.d/hardening-text-reads.md` carries the note; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the nineteenth hardening pass (2026-12-21)
+- [x] A thrown value with no string form is named through `errorText` instead of crashing the refusal path. A stage step, hook, rendering, deep freeze, traveler save, tenant mint, worker import or lint read that throws a `Symbol`, a null-prototype object or a getter that throws is now its named refusal.
+- [x] `changelog.d/hardening-error-text.md` carries the note; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

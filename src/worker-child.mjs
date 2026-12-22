@@ -5,6 +5,8 @@
 // what it decided, never about what was recorded or what was sent.
 import { pathToFileURL } from 'node:url';
 
+import { errorText } from './refusals.mjs';
+
 const LAYER = 'packs';
 const NEEDED = ['decide'];
 
@@ -66,7 +68,7 @@ const main = async () => {
   try {
     module = await import(pathToFileURL(packPath).href);
   } catch (error) {
-    die('bad_manifest', `${packPath}: ${error?.message ?? error}`);
+    die('bad_manifest', `${packPath}: ${errorText(error)}`);
   }
 
   const pack = module.default;
@@ -96,10 +98,10 @@ const main = async () => {
       // A refusal is a decision the frame understands. Anything else is a
       // fault, and a fault is reported rather than guessed at.
       if (error?.code) {
-        emit({ kind: 'refused', code: error.code, detail: error.detail ?? error.message });
+        emit({ kind: 'refused', code: error.code, detail: error.detail ?? errorText(error) });
         continue;
       }
-      emit({ kind: 'refused', code: 'worker_failed', detail: `${pack.id}: ${error?.message ?? error}` });
+      emit({ kind: 'refused', code: 'worker_failed', detail: `${pack.id}: ${errorText(error)}` });
       continue;
     }
 

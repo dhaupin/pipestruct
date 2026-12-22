@@ -59,6 +59,21 @@ export function show(value) {
   }
 }
 
+// An error path is the last place that may throw. A thrown value can be a
+// Symbol, a null-prototype object or a getter that throws, and a template
+// literal on any of those turns the refusal into the stack it replaced.
+export function errorText(error) {
+  if (typeof error === 'string') return error;
+  if (error !== null && typeof error === 'object') {
+    try {
+      if (typeof error.message === 'string') return error.message;
+    } catch {
+      // fall through to show()
+    }
+  }
+  return show(error);
+}
+
 // Every public door takes an options object, and a null is not "nothing":
 // destructuring it is a TypeError out of the frame that exists to refuse. The
 // label is the function's name, so the refusal says which door was knocked on.
@@ -139,7 +154,7 @@ export function readJsonFile(path, code, options = {}) {
   try {
     return { bytes, value: JSON.parse(bytes.toString('utf8')) };
   } catch (error) {
-    refuse(code, `${path}: ${error.message}`);
+    refuse(code, `${path}: ${errorText(error)}`);
   }
 }
 
@@ -176,7 +191,7 @@ export function writeJsonFile(path, value, code = 'bad_usage') {
     body = `${json}\n`;
   } catch (error) {
     if (error instanceof PipeRefusal) throw error;
-    refuse(code, `the value cannot be serialized: ${error?.message ?? error}`);
+    refuse(code, `the value cannot be serialized: ${errorText(error)}`);
   }
   return writeBytesFile(path, body, code);
 }

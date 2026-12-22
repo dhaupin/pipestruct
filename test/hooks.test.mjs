@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { loadPack } from '../src/packs.mjs';
 
 import { ACTION, OP_CLASS, VERDICT, decision } from '../src/contract.mjs';
-import { CAPABILITY, HOOK, HOOKS, POINTS, createHooks, runPackHooks } from '../src/hooks.mjs';
+import { CAPABILITY, HOOK, HOOKS, POINTS, callHook, createHooks, runPackHooks } from '../src/hooks.mjs';
 import { runPipe } from '../src/harness.mjs';
 import { createBudget } from '../src/levers.mjs';
 import { PipeRefusal, refuse } from '../src/refusals.mjs';
@@ -466,4 +466,11 @@ test('a pack hook inherited from a prototype is not run', () => {
     budget: createBudget(10),
     tier: 'private',
   }));
+});
+
+test('a hook that throws a value with no string form is a hook_failed refusal', () => {
+  assert.throws(
+    () => callHook(() => { throw Symbol('boom'); }, 'probe', {}),
+    (error) => code('hook_failed')(error) && /Symbol\(boom\)/.test(error.detail),
+  );
 });
