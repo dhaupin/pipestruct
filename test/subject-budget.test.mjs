@@ -5,7 +5,7 @@ import { createClassifier } from '../src/classify.mjs';
 import { SUBJECT, SUBJECTS, subjectKey, createSubjectBudgets } from '../src/budget.mjs';
 import { githubRest } from '../classifiers/github-rest.mjs';
 import { stripeRest } from '../classifiers/stripe.mjs';
-import { planWrites, sendPlan } from '../connectors/github-rest/gate.js';
+import { planWrites, sendPlan, sendReads } from '../connectors/github-rest/gate.js';
 import { isRefusal } from '../src/refusals.mjs';
 
 const token = (value) => ({ kind: SUBJECT.TOKEN, value });
@@ -103,6 +103,27 @@ test('the subject table is capped, and the cap refuses instead of forgetting', (
   assert.equal(budgets.size, 2, 'the refusal did not evict a row');
   budgets.reset(token('a'));
   assert.equal(budgets.spend(token('c')), true, 'a reset window makes room');
+});
+
+test('a custom budget is checked for every method the gates call', async () => {
+  const writes = planWrites([{ id: 'w', method: 'POST', path: '/repos/o/r/check-runs', payload: {} }]);
+  const reads = planWrites([{ id: 'r', method: 'GET', path: '/repos/o/r/issues/7' }]);
+  for (const budgets of [
+    { spend: () => true, windowMs: 1000 },
+    { peek: () => ({ exhausted: false }), spend: () => true },
+    { peek: () => ({ exhausted: false }), spend: () => true, windowMs: 1000, record: 5 },
+  ]) {
+    await assert.rejects(
+      sendPlan(writes, () => ({ status: 201 }), { budgets, subject: token('t') }),
+      (error) => isRefusal(error) && error.code === 'bad_event',
+      'sendPlan refuses a budget missing a method or carrying a bad record',
+    );
+    await assert.rejects(
+      sendReads(reads, () => ({ status: 200 }), { budgets, subject: token('t') }),
+      (error) => isRefusal(error) && error.code === 'bad_event',
+      'sendReads refuses the same shape',
+    );
+  }
 });
 
 test('a full budget defers the call rather than dropping it', async () => {

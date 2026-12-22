@@ -180,6 +180,31 @@ function call({ id, event, from, at, key = event.key, weight = event.weight ?? 1
   };
 }
 
+// A budget is the object createSubjectBudgets returns, and the gate calls
+// peek(), spend() and windowMs. A custom budget that omits one of them used to
+// pass the door and fail with a TypeError at the first call; the shape is
+// checked before the plan is walked, so the refusal names what is missing.
+function assertBudgetShape(budgets) {
+  if (budgets === null) return;
+  let peek;
+  let spend;
+  let record;
+  let windowMs;
+  try {
+    ({ peek, spend, record, windowMs } = budgets);
+  } catch (error) {
+    refuse('bad_event', `a subject budget could not be read: ${errorText(error)}`);
+  }
+  if (typeof budgets !== 'object' || Array.isArray(budgets)
+    || typeof peek !== 'function' || typeof spend !== 'function'
+    || !Number.isInteger(windowMs) || windowMs <= 0) {
+    refuse('bad_event', 'a subject budget is the object createSubjectBudgets returns');
+  }
+  if (record !== undefined && typeof record !== 'function') {
+    refuse('bad_event', 'a subject budget record is a function when it is present');
+  }
+}
+
 // One call spends from one row. A merge whose members disagree about the row is
 // a merge of two different budgets, which is not a merge at all. A member that
 // names no subject spends from the default row, so it agrees with `token`.
@@ -241,6 +266,7 @@ export async function sendPlan(plan, transport, options = {}) {
   if (typeof backoff !== 'function') refuse('bad_event', 'sendPlan needs a backoff function');
   if (!plan || !Array.isArray(plan.calls)) refuse('bad_event', 'sendPlan needs a plan with calls');
   if (typeof transport !== 'function') refuse('bad_event', 'sendPlan needs a transport');
+  assertBudgetShape(budgets);
   // A budget without a subject is a number with no owner. The classifier names
   // the kind; the caller supplies the credential, because only the caller holds
   // it and a gate that derived a token from a payload would be logging secrets.
@@ -330,6 +356,7 @@ export async function sendReads(plan, transport, options = {}) {
   if (typeof backoff !== 'function') refuse('bad_event', 'sendReads needs a backoff function');
   if (!plan || !Array.isArray(plan.reads)) refuse('bad_event', 'sendReads needs a plan with reads');
   if (typeof transport !== 'function') refuse('bad_event', 'sendReads needs a transport');
+  assertBudgetShape(budgets);
   if (cache !== null && (
     typeof cache !== 'object'
     || typeof cache.run !== 'function'
