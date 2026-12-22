@@ -92,7 +92,16 @@ export function mash(packs, options = {}) {
         // A member is a pack, so its decision crosses the same door. Without
         // this, an action the contract refuses is merely not the most
         // restrictive, and a missing reason is laundered into `${member.id}: `.
-        const decided = assertDecision(member.decide(context));
+        // The call is member code too: a refusal is the member's own answer and
+        // stops the mash, while any other throw is bad_mash and names it.
+        let raw;
+        try {
+          raw = member.decide(context);
+        } catch (error) {
+          if (isRefusal(error)) throw error;
+          refuse('bad_mash', `${member.id}.decide: ${errorText(error)}`);
+        }
+        const decided = assertDecision(raw);
         considered.push({ pack: member.id, action: decided.action });
         if (!winner || RESTRICTIVENESS[decided.action] > RESTRICTIVENESS[winner.decided.action]) {
           winner = { id: member.id, decided };
