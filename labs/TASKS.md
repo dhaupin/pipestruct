@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (seventy-ninth hardening pass staged after the seventy-eighth was promoted at #219 and recorded at #220, `d528c78`: 788 tests, version 1.0.0, doctor PASS, seventy-eight changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (eightieth hardening pass staged after the seventy-ninth was promoted at #221, `fa275b4`: 789 tests, version 1.0.0, doctor PASS, seventy-nine changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -833,11 +833,17 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the pre-flight and after-the-fact doors.
 - [x] `changelog.d/hardening-record-overshoot.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the seventy-ninth hardening pass (2026-12-21)
+## 1.1.0 - the seventy-ninth hardening pass (2026-12-21, promoted at #221)
 - [x] `mash` guards each member `decide` call, so a throw is `bad_mash` and a member's own refusal keeps its code.
 - [x] `test/mash.test.mjs` covers both outcomes.
 - [x] `docs/reference/writing-a-pack.md` and `docs/reference/hooks.md` record the member decide rule.
 - [x] `changelog.d/hardening-mash-decide.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the eightieth hardening pass (2026-12-21)
+- [x] `sendPlan` and `sendReads` check the budget shape: `peek`, `spend`, positive `windowMs`, and a `record` that is a function when present.
+- [x] `test/subject-budget.test.mjs` refuses a missing method, missing window, and non-function record at both gates.
+- [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the budget shape.
+- [x] `changelog.d/hardening-budget-shape.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
