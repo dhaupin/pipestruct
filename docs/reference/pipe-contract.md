@@ -113,7 +113,7 @@ Every decision emits a receipt. A receipt names the pipe, the event, the key, th
 
 The attribution block answers three questions at once: which consumer, which capability, and which budget line. The consumer is the traveler when a fabric is in play and the pipe itself when the pipe is the caller. It is always present, and `audit` treats a forward without one as a LEAKED finding, because a forward nobody can attribute is a forward nobody can bill or bound. A reason is mandatory, and the harness refuses a decision without one, so an unexplained decision cannot be logged.
 
-## The five properties
+## The six properties
 
 These are the contract. Every pipe asserts some subset, and `audit` reads a recorded trace and checks all six.
 
@@ -133,7 +133,7 @@ pipestruct audit --trace labs/trace.json
 pipestruct replay --trace labs/trace.json --pack packs/public/pipe-write-coalesce
 ```
 
-`audit` reads offline and never dials. `replay` re-runs the recorded decisions against the virtual rendering, so a run can be reproduced without spending a single call.
+`audit` reads offline and never dials. `replay` re-runs the recorded decisions against the virtual rendering, so a run can be reproduced without spending a single call. `run --trace` checks the path before it decides an event: an existing path must be a regular writable file, so a device or a FIFO is refused as `pipestruct_bad_usage` rather than accepting the run and failing after the effect it was meant to witness.
 
 ## The tiers
 

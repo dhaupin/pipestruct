@@ -328,3 +328,16 @@ test('the stateless registry helpers are not CLI verbs', () => {
     assert.equal(JSON.parse(result.stderr).code, 'pipestruct_unknown_verb');
   }
 });
+
+test('a trace path that is not a regular file is refused before the run', (t) => {
+  const fifo = join(scratch, 'trace.fifo');
+  const made = spawnSync('mkfifo', [fifo]);
+  if (made.status !== 0) {
+    t.skip('mkfifo is not available');
+    return;
+  }
+  const result = run('run', '--pack', pack, '--events', file('empty-fifo.json', '[]'), '--trace', fifo);
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stderr, /pipestruct_bad_usage/);
+  assert.match(result.stderr, /not a regular file/);
+});

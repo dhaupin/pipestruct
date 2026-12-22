@@ -225,7 +225,25 @@ export const verbTable = {
       } catch (error) {
         refuse('bad_usage', `${tracePath}: ${error?.code === 'ENOENT' ? 'no such directory' : 'is not writable'}`);
       }
-      if (existsSync(tracePath) && statSync(tracePath).isDirectory()) refuse('bad_usage', `${tracePath}: is a directory`);
+      // A trace path that already names a file is checked as that file, not
+      // only as a directory that could hold one. A device or a FIFO would
+      // accept the run and then block or fail after the events were decided,
+      // which is the record arriving after the effect it was meant to witness.
+      if (existsSync(tracePath)) {
+        let info;
+        try {
+          info = statSync(tracePath);
+        } catch (error) {
+          refuse('bad_usage', `${tracePath}: ${errorText(error)}`);
+        }
+        if (info.isDirectory()) refuse('bad_usage', `${tracePath}: is a directory`);
+        if (!info.isFile()) refuse('bad_usage', `${tracePath}: is not a regular file`);
+        try {
+          accessSync(tracePath, constants.W_OK);
+        } catch {
+          refuse('bad_usage', `${tracePath}: is not writable`);
+        }
+      }
     }
     const renderings = createRenderings();
     const resolved = resolveRendering(renderings, rendering, { tier, armedKey: null });
