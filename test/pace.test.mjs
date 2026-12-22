@@ -131,7 +131,7 @@ test('a take cannot be a refund, so the bucket keeps its ceiling', () => {
   let clock = 0;
   const bucket = createTokenBucket({ capacity: 2, refillPerSecond: 0, now: () => clock });
 
-  for (const n of [-100, 0, 0.5, NaN, '1', null]) {
+  for (const n of [-100, 0, 0.5, NaN, '1', null, Symbol('take')]) {
     assert.throws(() => bucket.take(n), (error) => error instanceof PipeRefusal && error.code === 'bad_spend',
       `a take of ${String(n)} is not a number of calls`);
   }

@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 
-import { assertOptions, refuse } from '../../src/refusals.mjs';
+import { assertOptions, refuse, show } from '../../src/refusals.mjs';
 
 // The frame writes these last, so a pipe may shape a response but cannot
 // serve one without a policy. That ordering is the mitigation: a pack that
@@ -26,7 +26,7 @@ export default {
       refuse('bad_usage', 'srv/http needs a registry with has() and list()');
     }
     if (!Number.isInteger(port) || port < 0 || port > 65535) {
-      refuse('bad_usage', `a port is 0 through 65535, got ${port}`);
+      refuse('bad_usage', `a port is 0 through 65535, got ${show(port)}`);
     }
     if (typeof host !== 'string' || host.length === 0) {
       refuse('bad_usage', 'a host is a non-empty name');

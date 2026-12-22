@@ -49,7 +49,7 @@ export function createTrace(options = {}) {
 // the door checks that much and no more.
 export function fromJSON(json) {
   if (!json || json.schema !== TRACE_SCHEMA) {
-    refuse('trace_missing', `expected ${TRACE_SCHEMA}, got ${json?.schema ?? 'nothing'}`);
+    refuse('trace_missing', `expected ${TRACE_SCHEMA}, got ${show(json?.schema)}`);
   }
   // The pipe is the trace's subject, and a receipt names it. A number or a
   // boolean here would be coerced into "7" or "true" by `String`, which is a

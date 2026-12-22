@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import thisRecord from '../adapters/this-record/index.js';
 import githubRest from '../connectors/github-rest/index.js';
+import { planWrites, sendPlan, sendReads } from '../connectors/github-rest/gate.js';
 import { explainOperation, retryAfterOf } from '../connectors/github-rest/classify.js';
 import { decision, receipt } from '../src/contract.mjs';
 import { assertAgent, windowMs } from '../src/agent.mjs';
@@ -236,6 +237,22 @@ test('the remaining options objects refuse a null rather than destructure it', (
   assert.throws(() => recordsFor(null), code('bad_usage'));
   assert.throws(() => fanoutFor(null), code('bad_usage'));
   assert.throws(() => createTokenBucket(null), code('bad_usage'));
+});
+
+test('a connector door refuses a null options object and names a value it cannot print', async () => {
+  assert.throws(() => planWrites([], null), code('bad_usage'));
+  assert.throws(() => planWrites([], { intervalMs: Symbol('interval') }), code('bad_event'));
+  assert.throws(() => planWrites([], { classifier: null }), code('bad_event'));
+  await assert.rejects(sendPlan({ calls: [] }, () => ({}), null), code('bad_usage'));
+  await assert.rejects(sendReads({ reads: [] }, () => ({}), null), code('bad_usage'));
+});
+
+test('a token bucket and a serving frame refuse a value they cannot print', () => {
+  const bucket = createTokenBucket({ capacity: 2, refillPerSecond: 0, now: () => 0 });
+  assert.throws(() => bucket.take(Symbol('take')), code('bad_spend'));
+  assert.throws(() => createTokenBucket({ capacity: Symbol('capacity') }), code('bad_event'));
+  assert.throws(() => createTokenBucket({ refillPerSecond: Symbol('refill') }), code('bad_event'));
+  assert.throws(() => httpSrv.bind({ registry: createRegistry(), port: Symbol('port') }), code('bad_usage'));
 });
 
 test('a caller value that cannot be printed is still a refusal', () => {

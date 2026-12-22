@@ -467,3 +467,19 @@ test('a surface scan refuses a non-regular entry instead of reading it', () => {
   assert.equal(report.ok, false);
   assert.ok(report.findings.some((finding) => /could not be read/.test(finding.detail)));
 });
+
+
+test('a surface scan refuses a null options object and honours its file limit', () => {
+  const dir = tree({
+    'index.js': "import './b.js';\n",
+    'b.js': 'export default 1;\n',
+  });
+  const entry = join(dir, 'pipe-probe', 'index.js');
+  assert.throws(() => scanSurface(entry, null), (error) => error.code === 'bad_usage');
+  assert.throws(() => scanSurface(entry, { limit: 0 }), (error) => error.code === 'bad_usage');
+  assert.throws(
+    () => assertSurface(entry, { limit: 1 }),
+    (error) => error.code === 'layer_capability',
+    'a scan that stops before the queue empties is not a clean report',
+  );
+});
