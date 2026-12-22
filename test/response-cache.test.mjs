@@ -269,6 +269,21 @@ test('a cache entry status and clock are checked when it is stored', () => {
   assert.throws(() => badClock.set('k', { etag: 'x' }), code('bad_event'));
 });
 
+test('a cache without get or set is refused before the read path reaches it', async () => {
+  const run = async (_key, loader) => loader(null);
+  for (const cache of [
+    { key: () => 'k', run },
+    { key: () => 'k', run, get: () => null },
+    { key: () => 'k', run, set: () => null },
+  ]) {
+    await assert.rejects(
+      sendReads(readPlan('/repos/o/r/issues/7'), () => ({ status: 200 }), { cache, subject: token('t') }),
+      code('bad_event'),
+      'a cache the read path will call is checked for every method it calls',
+    );
+  }
+});
+
 test('a custom cache key that is not a string is refused by the read path', async () => {
   const custom = {
     key: () => Symbol('key'),
