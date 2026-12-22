@@ -44,7 +44,7 @@ Its ledger is schema 2: the engine's is a single counter, this one is keyed by s
 2. **Produce a decision in the vocabulary**, and refuse `unknown_verdict` or `unknown_action` for anything outside it.
 3. **Settle in the order section 4 states**, including the merge flush after the event list and the budget defer with the frame's own reason.
 4. **Write the receipt with its ten fields** (`pipe`, `event`, `key`, `class`, `attribution`, `verdict`, `action`, `reason`, `outcome`, `at`), and a trace with the `trace: 1` marker.
-5. **Refuse with a code `spec/refusals.json` carries**, never an invented one.
+5. **Refuse with a code `spec/refusals.json` carries**, never an invented one. A detail that is not a string is rendered by the port's own `show`, because a refusal that throws while naming what it refused is not a refusal.
 
 ## What a port may skip, and how it says so
 

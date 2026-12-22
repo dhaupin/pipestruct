@@ -19,17 +19,37 @@ _REGISTERED = frozenset(CODES)
 SOURCE = "spec/refusals.json"
 
 
+def show(value):
+    """Name a value a refusal was handed without letting the name throw.
+
+    A detail can be a dict, a list or an object with a hostile ``__str__``.
+    JSON is the first choice because it is the wire's own shape; ``str`` is the
+    fallback, and a type name is the last resort.
+    """
+    if isinstance(value, str):
+        return value
+    try:
+        return json.dumps(value, ensure_ascii=False, default=repr)
+    except Exception:
+        pass
+    try:
+        return str(value)
+    except Exception:
+        return "[unprintable %s]" % type(value).__name__
+
+
 class Refusal(Exception):
     def __init__(self, code, detail=None):
-        registered = code in _REGISTERED
+        registered = isinstance(code, str) and code in _REGISTERED
         self.code = code if registered else "unregistered_code"
         self.registered = registered
-        self.detail = detail
+        text = None if detail is None else (detail if isinstance(detail, str) else show(detail))
+        self.detail = text
         message = "%s%s" % (PREFIX, self.code)
         if not registered:
-            message += ": %s" % code
-        if detail:
-            message += ": %s" % detail
+            message += ": %s" % show(code)
+        if text:
+            message += ": %s" % text
         super().__init__(message)
 
     def to_dict(self):
