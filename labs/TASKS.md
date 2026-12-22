@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (seventy-fifth hardening pass staged after the seventy-fourth was promoted at #211 and recorded at #212, `13fe145`: 783 tests, version 1.0.0, doctor PASS, seventy-four changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (seventy-fifth hardening pass promoted at #213, `a716071`: 783 tests, version 1.0.0, doctor PASS, seventy-four changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -808,7 +808,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `docs/reference/pipe-contract.md` and `docs/reference/writing-a-pack.md` record the readable-decision rule.
 - [x] `changelog.d/hardening-decision-read.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the seventy-fifth hardening pass (2026-12-21)
+## 1.1.0 - the seventy-fifth hardening pass (2026-12-21, promoted at #213)
 - [x] `sendReads` requires `get` and `set` on a cache as well as `key` and `run`, so a custom cache cannot pass the door and fail with a `TypeError` at the first lookup.
 - [x] `test/response-cache.test.mjs` refuses a cache missing `get`, missing `set`, and missing both.
 - [x] `docs/reference/classifiers.md` records the four methods the read path calls.
