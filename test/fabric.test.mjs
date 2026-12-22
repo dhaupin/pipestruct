@@ -102,6 +102,8 @@ test('a traveler holds a permission and an object together, never either alone',
   assert.equal(traveler.may('decide', 'pipe:demo'), false, 'permission not granted');
   assert.throws(() => traveler.assert('observe', 'repo:dhaupin/vant'), code('not_granted'));
   assert.throws(() => traveler.assert('decide', 'pipe:demo'), code('not_granted'));
+  assert.throws(() => traveler.assert(Symbol('observe'), 'pipe:demo'), code('not_granted'));
+  assert.throws(() => traveler.assert('observe', Symbol('pipe:demo')), code('not_granted'));
 });
 
 test('a stopped traveler is revoked, and may returns false rather than throwing', () => {
