@@ -1,5 +1,5 @@
 import { assertService } from '../../src/layers.mjs';
-import { assertOptions, refuse } from '../../src/refusals.mjs';
+import { assertOptions, refuse, show } from '../../src/refusals.mjs';
 
 // The pace lever is pure: no clock, no memory. A bucket that refills needs
 // both, so it lives here, is started once, and is stopped when the instance
@@ -11,10 +11,10 @@ export function createTokenBucket(options = {}) {
   // both of those are a pace the operator did not ask for. Zero is a real
   // answer: a bucket that starts closed and opens as it refills.
   if (!Number.isInteger(capacity) || capacity < 0) {
-    refuse('bad_event', `a bucket capacity is a non-negative whole number of calls, got ${capacity}`);
+    refuse('bad_event', `a bucket capacity is a non-negative whole number of calls, got ${show(capacity)}`);
   }
   if (typeof refillPerSecond !== 'number' || !Number.isFinite(refillPerSecond) || refillPerSecond < 0) {
-    refuse('bad_event', `a refill rate is a number of calls per second, got ${refillPerSecond}`);
+    refuse('bad_event', `a refill rate is a number of calls per second, got ${show(refillPerSecond)}`);
   }
   if (typeof now !== 'function') refuse('bad_event', 'a bucket needs a clock function');
 
@@ -64,7 +64,7 @@ export function createTokenBucket(options = {}) {
       // A take is an increment, the same rule the budget keeps: a negative
       // count mints tokens above the ceiling, so one call buys a burst, and a
       // burst is what the bucket exists to prevent.
-      if (!Number.isInteger(n) || n < 1) refuse('bad_spend', `a take is a positive whole number of calls, got ${n}`);
+      if (!Number.isInteger(n) || n < 1) refuse('bad_spend', `a take is a positive whole number of calls, got ${show(n)}`);
       refill();
       if (tokens >= n) {
         tokens -= n;

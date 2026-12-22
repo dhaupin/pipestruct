@@ -24,6 +24,13 @@ test('a trace document without an entries list is refused, not audited', () => {
   }
 });
 
+test('a trace marker that cannot be printed is still a refusal', () => {
+  assert.throws(
+    () => fromJSON({ schema: Symbol('trace'), pipe: 'p', entries: [] }),
+    (error) => error instanceof PipeRefusal && error.code === 'trace_missing',
+  );
+});
+
 test('a trace names its pipe, and a non-string pipe is not coerced', () => {
   for (const pipe of [undefined, null, '', 7, true]) {
     assert.throws(

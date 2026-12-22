@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (twenty-fourth hardening pass promoted at #112, `1a10f6a`: 729 tests, version 1.0.0, doctor PASS, twenty-three changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (twenty-fifth hardening pass staged after the twenty-fourth was promoted at #112 and recorded at #113, `8c33f80`: 733 tests, version 1.0.0, doctor PASS, twenty-four changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -536,6 +536,12 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 ## 1.0.1 - the twenty-fourth hardening pass (2026-12-21, promoted at #112)
 - [x] `payloadJson` refuses a function, a `Symbol`, and a `toJSON` that returns nothing instead of returning `undefined` to the wire or a byte count.
 - [x] `changelog.d/hardening-payload-undefined.md` carries the note; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the twenty-fifth hardening pass (2026-12-21)
+- [x] `planWrites`, `sendPlan`, `sendReads`, `scanSurface` and `assertSurface` take `assertOptions`, and `planWrites` refuses a classifier with no `classify()`.
+- [x] `assertSurface` forwards its `limit`, so a scan that stops with a queue is a refusal.
+- [x] Spend, bucket, HTTP port, connector interval and trace marker refusals name a value through `show`, so a `Symbol` is not a `TypeError`.
+- [x] `changelog.d/hardening-options-show.md` carries the note; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

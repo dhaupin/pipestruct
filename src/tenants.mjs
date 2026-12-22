@@ -104,7 +104,7 @@ export function createTenants(options = {}) {
         return spent() >= ceiling;
       },
       spend(n = 1) {
-        if (!Number.isInteger(n) || n < 1) refuse('bad_spend', `a spend is a positive whole number of calls, got ${n}`);
+        if (!Number.isInteger(n) || n < 1) refuse('bad_spend', `a spend is a positive whole number of calls, got ${show(n)}`);
         if (spent() + n > ceiling) return false;
         return budgets.spend(subject, n);
       },

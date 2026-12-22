@@ -95,6 +95,7 @@ test('each tenant spends from its own line, and a row may narrow the table limit
   assert.equal(acme.budget.spend(1), true);
   assert.equal(acme.budget.spend(1), true);
   assert.equal(acme.budget.spend(1), false);
+  assert.throws(() => acme.budget.spend(Symbol('spend')), refusal('bad_spend'));
   assert.equal(acme.budget.exhausted, true);
   assert.equal(globex.budget.spend(1), true, 'one loud tenant does not stop a quiet one');
   assert.equal(globex.budget.spend(1), false);

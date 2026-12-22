@@ -2,7 +2,7 @@ import { githubRest } from '../../classifiers/github-rest.mjs';
 import { backoffFromHeaders } from '../../src/classify.mjs';
 import { SUBJECT } from '../../src/budget.mjs';
 import { OP_CLASS } from '../../src/contract.mjs';
-import { payloadJson, refuse } from '../../src/refusals.mjs';
+import { assertOptions, payloadJson, refuse, show } from '../../src/refusals.mjs';
 import { coalesce, deferEvent, jitter, pace, squash } from '../../src/levers.mjs';
 
 // The two halves of the gate. `planWrites` decides which logical operations
@@ -20,10 +20,14 @@ import { coalesce, deferEvent, jitter, pace, squash } from '../../src/levers.mjs
  * @param {{intervalMs?: number, classifier?: {classify: Function}}} [options]
  * @returns {{calls: Array<object>, reads: Array<object>, superseded: string[]}}
  */
-export function planWrites(operations, { intervalMs = 1000, classifier = githubRest } = {}) {
+export function planWrites(operations, options = {}) {
+  const { intervalMs = 1000, classifier = githubRest } = assertOptions(options, 'planWrites');
   if (!Array.isArray(operations)) refuse('bad_event', 'planWrites needs a list of operations');
   if (!Number.isInteger(intervalMs) || intervalMs < 0) {
-    refuse('bad_event', `intervalMs must be a non-negative integer, got ${intervalMs}`);
+    refuse('bad_event', `intervalMs must be a non-negative integer, got ${show(intervalMs)}`);
+  }
+  if (!classifier || typeof classifier.classify !== 'function') {
+    refuse('bad_event', 'planWrites needs a classifier with classify()');
   }
 
   const events = operations.map((operation, index) => {
@@ -216,7 +220,8 @@ function subjectRow({ subject, subjects }) {
  * @param {{at?: number, maxAgeMs?: number, backoff?: Function, budgets?: object, subject?: object, subjects?: object|Function, inFlight?: object, jitterRatio?: number}} [options]
  * @returns {Promise<{sent: Array<object>, deferred: Array<object>}>}
  */
-export async function sendPlan(plan, transport, { at = 0, maxAgeMs = 60_000, backoff = backoffFromHeaders, budgets = null, subject = null, subjects = null, inFlight = null, jitterRatio = 0 } = {}) {
+export async function sendPlan(plan, transport, options = {}) {
+  const { at = 0, maxAgeMs = 60_000, backoff = backoffFromHeaders, budgets = null, subject = null, subjects = null, inFlight = null, jitterRatio = 0 } = assertOptions(options, 'sendPlan');
   if (!plan || !Array.isArray(plan.calls)) refuse('bad_event', 'sendPlan needs a plan with calls');
   if (typeof transport !== 'function') refuse('bad_event', 'sendPlan needs a transport');
   // A budget without a subject is a number with no owner. The classifier names
@@ -295,7 +300,8 @@ function withConditional(entry, etag) {
  * @param {{cache?: object, at?: number, maxAgeMs?: number, backoff?: Function, budgets?: object, subject?: object, subjects?: object|Function, inFlight?: object, jitterRatio?: number}} [options]
  * @returns {Promise<{sent: Array<object>, deferred: Array<object>}>}
  */
-export async function sendReads(plan, transport, { cache = null, at = 0, maxAgeMs = 60_000, backoff = backoffFromHeaders, budgets = null, subject = null, subjects = null, inFlight = null, jitterRatio = 0 } = {}) {
+export async function sendReads(plan, transport, options = {}) {
+  const { cache = null, at = 0, maxAgeMs = 60_000, backoff = backoffFromHeaders, budgets = null, subject = null, subjects = null, inFlight = null, jitterRatio = 0 } = assertOptions(options, 'sendReads');
   if (!plan || !Array.isArray(plan.reads)) refuse('bad_event', 'sendReads needs a plan with reads');
   if (typeof transport !== 'function') refuse('bad_event', 'sendReads needs a transport');
   if (cache !== null && (typeof cache !== 'object' || typeof cache.run !== 'function' || typeof cache.key !== 'function')) {

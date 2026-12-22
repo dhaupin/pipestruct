@@ -152,4 +152,5 @@ test('a subject value is read from its own fields, and a non-printable spend is 
   assert.equal(budgets.spend(subject), true);
   assert.equal(budgets.peek({ kind: 'token', value: 'ghp_a' }).spent, 1);
   assert.throws(() => budgets.spend({ kind: 'token', value: 'ghp_a' }, 1n), (error) => isRefusal(error) && error.code === 'bad_spend');
+  assert.throws(() => budgets.spend({ kind: 'token', value: 'ghp_a' }, Symbol('spend')), (error) => isRefusal(error) && error.code === 'bad_spend');
 });

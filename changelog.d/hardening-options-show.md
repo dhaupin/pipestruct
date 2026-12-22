@@ -1,0 +1,6 @@
+### Security
+
+- **Five public doors destructured their options before checking them** (`connectors/github-rest/gate.js`, `src/surface.mjs`): `planWrites`, `sendPlan`, `sendReads`, `scanSurface` and `assertSurface` threw a `TypeError` on a `null` options object. All five take `assertOptions` now, and `planWrites` also refuses a classifier with no `classify()`.
+- **`assertSurface` ignored its own file limit**: it called `scanSurface(entryPath)` with no options, so `assertSurface(entry, { limit: 1 })` scanned the whole tree and could report clean. It forwards the limit now, and the test holds a scan that stops with a queue.
+- **A refusal that names a value with a template literal can throw on a `Symbol`**: the spend paths in `src/budget.mjs`, `src/ledger.mjs`, `src/levers.mjs`, `src/tenants.mjs` and `services/token-bucket/index.js`, the capacity and refill checks, the `srv/http` port check, the connector interval check and the trace marker all used `${value}`. Each uses `show` now, so a `Symbol` is the refusal the door promises and not a `TypeError`.
+- **Tests**: `test/doors.test.mjs`, `test/trace.test.mjs`, `test/surface.test.mjs`, `test/ledger.test.mjs`, `test/subject-budget.test.mjs`, `test/pace.test.mjs` and `test/tenants.test.mjs` hold the cases.

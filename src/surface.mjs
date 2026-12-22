@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { readJsonFile, readTextFile, refuse, errorText } from './refusals.mjs';
+import { assertOptions, readJsonFile, readTextFile, refuse, errorText } from './refusals.mjs';
 
 // A pack decides. It does not act, dial, read the host, or carry its own
 // dependencies, so the only modules it may reach are the two that let it say
@@ -259,7 +259,11 @@ function classify(spec, file, packDir) {
   return { code: 'layer_capability', detail: `carries the dependency ${spec}, which the frame cannot audit` };
 }
 
-export function scanSurface(entryPath, { limit = 200 } = {}) {
+export function scanSurface(entryPath, options = {}) {
+  const { limit = 200 } = assertOptions(options, 'scanSurface');
+  if (!Number.isInteger(limit) || limit < 1) {
+    refuse('bad_usage', 'a surface scan limit is a positive whole number of files');
+  }
   const start = resolve(entryPath);
   const packDir = dirname(start);
   const findings = [];
@@ -332,8 +336,9 @@ export function scanSurface(entryPath, { limit = 200 } = {}) {
   return { ok: findings.length === 0, findings, files };
 }
 
-export function assertSurface(entryPath, { name = null } = {}) {
-  const report = scanSurface(entryPath);
+export function assertSurface(entryPath, options = {}) {
+  const { name = null, limit = 200 } = assertOptions(options, 'assertSurface');
+  const report = scanSurface(entryPath, { limit });
   if (report.ok) return report;
   const [first] = report.findings;
   const rest = report.findings.length > 1 ? ` (and ${report.findings.length - 1} more)` : '';

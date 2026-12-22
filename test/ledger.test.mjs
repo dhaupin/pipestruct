@@ -138,7 +138,7 @@ test('the CLI run verb honours --ledger across two processes', () => {
 // refund or a guess, and the budget is handed to every pack, so this is a door
 // an extension can knock on.
 test('a spend cannot be a refund, and the counter only moves up', () => {
-  for (const n of [-1, -1000, 0, 0.5, NaN, Infinity, '2', null, true]) {
+  for (const n of [-1, -1000, 0, 0.5, NaN, Infinity, '2', null, true, Symbol('spend')]) {
     const budget = createBudget(5);
     assert.throws(() => budget.spend(n), code('bad_spend'), `the in-memory budget refuses ${String(n)}`);
     assert.equal(budget.spent, 0);
@@ -148,7 +148,7 @@ test('a spend cannot be a refund, and the counter only moves up', () => {
 test('a refund against a file ledger refuses instead of bricking the quota', () => {
   const path = scratch();
   const budget = createLedgerBudget({ limit: 5, ledger: createFileLedger(path) });
-  for (const n of [-50, 0.5, NaN]) {
+  for (const n of [-50, 0.5, NaN, Symbol('spend')]) {
     assert.throws(() => budget.spend(n), code('bad_spend'));
   }
   assert.equal(budget.spent, 0);

@@ -91,7 +91,7 @@ export function createSubjectBudgets(options = {}) {
     },
     /** Spend `n` from this subject's row. False means the row is full, not broken. */
     spend(subject, n = 1) {
-      if (!Number.isInteger(n) || n < 1) refuse('bad_spend', `a spend is a positive whole number of calls, got ${n}`);
+      if (!Number.isInteger(n) || n < 1) refuse('bad_spend', `a spend is a positive whole number of calls, got ${show(n)}`);
       const entry = row(subject);
       if (entry.spent + n > limit) return false;
       entry.spent += n;

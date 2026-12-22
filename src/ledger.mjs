@@ -143,7 +143,7 @@ export function createFileLedger(path, options = {}) {
 export function createLedgerBudget(options = {}) {
   const { limit, ledger } = assertOptions(options, 'createLedgerBudget');
   if (!Number.isInteger(limit) || limit < 0) {
-    refuse('bad_event', `budget limit must be a non-negative integer, got ${limit}`);
+    refuse('bad_event', `budget limit must be a non-negative integer, got ${show(limit)}`);
   }
   if (!ledger || typeof ledger.read !== 'function' || typeof ledger.write !== 'function') {
     refuse('bad_event', 'a ledger budget needs a ledger with read() and write()');
@@ -173,7 +173,7 @@ export function createLedgerBudget(options = {}) {
       // The file records a count, so a count that is not a whole number of
       // calls writes a ledger the next read refuses as corrupt. That is a
       // quota bricked by one call, so the shape is checked before the write.
-      if (!Number.isInteger(n) || n < 1) refuse('bad_spend', `a spend is a positive whole number of calls, got ${n}`);
+      if (!Number.isInteger(n) || n < 1) refuse('bad_spend', `a spend is a positive whole number of calls, got ${show(n)}`);
 
       // The count is re-read inside the transaction, because a cached count is
       // this process's memory of the ledger rather than the ledger. Two runs
