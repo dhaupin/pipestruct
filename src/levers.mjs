@@ -230,6 +230,12 @@ export function orderPerKey(events) {
   assertEvents(events, 'orderPerKey');
   const lastByKey = new Map();
   for (const event of events) {
+    // A missing sequence made `undefined < undefined` false, so a queue that
+    // carried no order at all was reported as ordered. A sequence is the fact
+    // the check is about, and a non-integer one is refused rather than guessed.
+    if (!Number.isInteger(event.seq)) {
+      refuse('bad_event', `${show(event.id)} has no seq, so its order cannot be checked`);
+    }
     const key = event.key ?? event.id;
     const previous = lastByKey.get(key);
     if (previous !== undefined && event.seq < previous) {
