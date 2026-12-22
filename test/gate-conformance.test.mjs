@@ -63,6 +63,17 @@ const burst = () => [
 
 const find = (plan, predicate) => plan.calls.find(predicate);
 
+test('a classifier that names no known class is refused, not silently dropped', () => {
+  for (const named of [undefined, 'later']) {
+    const classifier = { classify: () => ({ class: named, key: null, why: 'a class the engine does not know' }) };
+    assert.throws(
+      () => planWrites([{ id: 'a', method: 'PATCH', path: '/x' }], { classifier }),
+      (error) => error?.code === 'bad_event',
+      `class ${String(named)} is refused`,
+    );
+  }
+});
+
 test('a coalescible write with no key is its own group, not one group named null', () => {
   const keyless = createClassifier({
     id: 'keyless',

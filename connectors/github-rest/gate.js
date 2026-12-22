@@ -1,7 +1,7 @@
 import { githubRest } from '../../classifiers/github-rest.mjs';
 import { backoffFromHeaders } from '../../src/classify.mjs';
 import { SUBJECT } from '../../src/budget.mjs';
-import { OP_CLASS } from '../../src/contract.mjs';
+import { OP_CLASS, OP_CLASSES } from '../../src/contract.mjs';
 import { assertOptions, payloadJson, refuse, show } from '../../src/refusals.mjs';
 import { coalesce, deferEvent, jitter, pace, squash } from '../../src/levers.mjs';
 
@@ -35,6 +35,13 @@ export function planWrites(operations, options = {}) {
       refuse('bad_event', 'every operation needs an id');
     }
     const classified = classifier.classify(operation);
+    // A class outside the vocabulary falls through every branch below and the
+    // operation vanishes from calls, reads and superseded alike. A plan that
+    // loses a write is the failure this connector exists to prevent, so the
+    // class is checked before it can route anywhere.
+    if (!OP_CLASSES.includes(classified?.class)) {
+      refuse('bad_event', `${operation.id}: the classifier returned class ${show(classified?.class)}`);
+    }
     return Object.freeze({
       id: operation.id,
       seq: Number.isInteger(operation.seq) ? operation.seq : index,
