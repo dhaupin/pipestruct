@@ -89,6 +89,34 @@ test('a pack deferral is queued, audits clean, and owes no settle', () => {
   assert.equal(audit(result.trace).ok, true, 'a deferred event is not an unsettled forward');
 });
 
+test('a later drop, defer or budget deferral does not make an earlier forward stale', () => {
+  const events = [
+    { id: 'e1', key: 'k', class: OP_CLASS.COALESCIBLE, seq: 0 },
+    { id: 'e2', key: 'k', class: OP_CLASS.COALESCIBLE, seq: 1 },
+  ];
+  const run = (later, budget = 10) => {
+    let index = 0;
+    const pack = {
+      id: 'later-write',
+      decide: () => (index++ === 0
+        ? { verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'first write' }
+        : later),
+    };
+    return runPipe({ pack, events, rendering: virtual(), budget: createBudget(budget) });
+  };
+
+  for (const later of [
+    { verdict: VERDICT.HELD, action: ACTION.DROP, reason: 'later write declined' },
+    { verdict: VERDICT.BOUNDED, action: ACTION.DEFER, reason: 'later write waits', extra: { maxAgeMs: 1_000 } },
+  ]) {
+    assert.equal(audit(run(later).trace).ok, true, `a later ${later.action} is not a write`);
+  }
+
+  const budgeted = run({ verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'second write' }, 1);
+  assert.equal(budgeted.queue.length, 1);
+  assert.equal(audit(budgeted.trace).ok, true, 'a forward that settled as a budget deferral is not a write');
+});
+
 test('a pack cannot replace the budget it is handed', () => {
   const pack = {
     id: 'pipe-free',
