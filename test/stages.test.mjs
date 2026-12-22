@@ -7,7 +7,7 @@ import { PERMISSION, createFabric } from '../src/fabric.mjs';
 import { LAYER } from '../src/layers.mjs';
 import { lintLayers } from '../src/layers.mjs';
 import { lintPacks } from '../src/lint.mjs';
-import { LIFECYCLE, PHASE, STAGES, STAGE_NAMES, createStage } from '../src/stages.mjs';
+import { LIFECYCLE, PHASE, STAGES, STAGE_NAMES, assertStage, createStage, stageName } from '../src/stages.mjs';
 import { PipeRefusal, refuse } from '../src/refusals.mjs';
 import { runPipe } from '../src/harness.mjs';
 import { createRenderings, resolveRendering } from '../src/renderings.mjs';
@@ -296,4 +296,12 @@ test('a pipe runs in a request stage, and request/after is refused by name', () 
   const during = createStage({ lifecycle: LIFECYCLE.REQUEST, phase: PHASE.DURING });
   const result = runPipe({ pack, events, rendering, budget: budget(), stage: during });
   assert.equal(result.receipts.length, events.length);
+});
+
+
+test('a stage name is printed rather than interpolated', () => {
+  assert.equal(stageName(LIFECYCLE.CI, PHASE.BEFORE), 'ci/before');
+  assert.equal(typeof stageName(Symbol('ci'), PHASE.BEFORE), 'string');
+  assert.throws(() => assertStage(Symbol('ci'), PHASE.BEFORE), code('unknown_stage'));
+  assert.throws(() => assertStage(LIFECYCLE.CI, Symbol('before')), code('unknown_stage'));
 });

@@ -41,6 +41,11 @@ test('staging refuses anything that dials and allows what does not', () => {
       (error) => error instanceof PipeRefusal && error.code === 'staging_dials',
     );
   }
+  assert.throws(
+    () => assertRendering('staging', Symbol('http'), { dials: true }),
+    (error) => error instanceof PipeRefusal && error.code === 'staging_dials',
+    'a rendering name a refusal cannot print is still a refusal',
+  );
 });
 
 test('the three local renderings never dial', () => {

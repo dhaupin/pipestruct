@@ -307,7 +307,10 @@ export function assertStageAllowed(agent, stageName) {
   if (stages === null) return true;
   if (!Array.isArray(stages)) refuse('bad_manifest', 'an agent gate stages is a list or null');
   if (!stages.includes(stageName)) {
-    refuse('stage_refused', `${agent.name} does not declare ${stageName} (it declares ${stages.join(', ')})`);
+    const asked = typeof stageName === 'string' ? stageName : show(stageName);
+    const declared = stages.map((stage) => (typeof stage === 'string' ? stage : show(stage))).join(', ');
+    const who = typeof agent.name === 'string' ? agent.name : show(agent.name);
+    refuse('stage_refused', `${who} does not declare ${asked} (it declares ${declared})`);
   }
   return true;
 }

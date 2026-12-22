@@ -98,7 +98,7 @@ const stage = createStage({ lifecycle: LIFECYCLE.REQUEST, phase: PHASE.DURING, f
 const result = runPipe({ pack, events, rendering, stage });   // the stage's narrowed traveler acts
 ```
 
-`runPipe` refuses a `ci` or `publish` stage by name (`unknown_stage`) and refuses `request/after` (`stage_refused`), because a pipe decides and an after stage only observes. `request/before` is legal: it is where a gate refuses before anything is sent.
+`runPipe` refuses a `ci` or `publish` stage by name (`unknown_stage`) and refuses `request/after` (`stage_refused`), because a pipe decides and an after stage only observes. `request/before` is legal: it is where a gate refuses before anything is sent. A lifecycle, phase or rendering name that cannot be printed is named through the same safe formatter, so a `Symbol` is `unknown_stage` or `staging_dials` rather than a `TypeError` out of the refusal.
 
 ## What a stage is not
 

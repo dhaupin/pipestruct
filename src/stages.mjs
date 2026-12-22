@@ -1,5 +1,5 @@
 import { PERMISSION } from './fabric.mjs';
-import { assertOptions, isRefusal, refuse, errorText } from './refusals.mjs';
+import { assertOptions, isRefusal, refuse, errorText, show } from './refusals.mjs';
 
 // A stage is the frame around a lifecycle rather than around an event. CI,
 // a publish and a request all have a before, a during and an after, and the
@@ -45,7 +45,8 @@ const DUTY = Object.freeze({
   [PHASE.AFTER]: 'only observes',
 });
 
-export const stageName = (lifecycle, phase) => `${lifecycle}/${phase}`;
+const namePart = (value) => (typeof value === 'string' ? value : show(value));
+export const stageName = (lifecycle, phase) => `${namePart(lifecycle)}/${namePart(phase)}`;
 
 export function assertStage(lifecycle, phase) {
   const name = stageName(lifecycle, phase);
