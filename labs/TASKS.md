@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (fiftieth hardening pass staged after the forty-ninth was promoted at #162 and recorded at #163, `7c35ec0`: 756 tests, version 1.0.0, doctor PASS, forty-nine changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (fiftieth hardening pass promoted at #164, `a8877f4`: 756 tests, version 1.0.0, doctor PASS, forty-nine changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -664,7 +664,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/worker-wire.test.mjs` covers both shapes and asserts the refusal is not an engine error.
 - [x] `changelog.d/hardening-foreign-manifest.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the fiftieth hardening pass (2026-12-21)
+## 1.1.0 - the fiftieth hardening pass (2026-12-21, promoted at #164)
 - [x] `orderPerKey` refuses an event whose `seq` is not a whole number instead of reporting it ordered.
 - [x] `test/doors.test.mjs` refuses a missing `seq` and a `Symbol` `seq`.
 - [x] `changelog.d/hardening-order-seq.md` carries the note; no tag is created in this pass.
