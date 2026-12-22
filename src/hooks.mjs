@@ -97,7 +97,7 @@ export function createHooks() {
       const allowed = POINTS[point];
       for (const capability of may) {
         if (typeof capability !== 'string' || !allowed.includes(capability)) {
-          refuse('hook_capability', `${id} asks for ${capability} at ${point}, which allows ${allowed.join(', ')}`);
+          refuse('hook_capability', `${id} asks for ${show(capability)} at ${point}, which allows ${allowed.join(', ')}`);
         }
       }
 

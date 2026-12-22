@@ -51,6 +51,8 @@ A hook attaches to a named point through a registry, and the registry is what ma
 - an id can appear once per point, so a duplicate cannot shadow a registration,
 - a point holds at most eight, because fifty hooks at one point is not a policy, it is a debugging session that shipped.
 
+A capability that is not a string is named through `show`, so a `Symbol` in the list is `hook_capability` rather than a `TypeError` out of the sentence that explains it.
+
 ```js
 import { CAPABILITY, HOOK, createHooks } from 'pipestruct';
 
