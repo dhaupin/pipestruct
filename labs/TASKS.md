@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (twenty-fourth hardening pass staged after the twenty-third was promoted at #110 and recorded at #111, `2eb3058`: 729 tests, version 1.0.0, doctor PASS, twenty-three changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (twenty-fourth hardening pass promoted at #112, `1a10f6a`: 729 tests, version 1.0.0, doctor PASS, twenty-three changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -533,7 +533,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `registry.get` names an unknown id through `show`, so a null-prototype object is `revoked` and not a `TypeError` on the error path.
 - [x] `changelog.d/hardening-registry-id.md` carries the note; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the twenty-fourth hardening pass (2026-12-21)
+## 1.0.1 - the twenty-fourth hardening pass (2026-12-21, promoted at #112)
 - [x] `payloadJson` refuses a function, a `Symbol`, and a `toJSON` that returns nothing instead of returning `undefined` to the wire or a byte count.
 - [x] `changelog.d/hardening-payload-undefined.md` carries the note; no 1.0.x tag is created in this pass.
 
