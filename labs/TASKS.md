@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (sixty-seventh hardening pass staged after the sixty-sixth was promoted at #196 and recorded at #197, `041b2ee`: 775 tests, version 1.0.0, doctor PASS, sixty-six changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (sixty-seventh hardening pass promoted at #198, `4be2c56`: 775 tests, version 1.0.0, doctor PASS, sixty-six changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -760,7 +760,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `docs/reference/pipe-contract.md` and `spec/trace.md` record the keyless rule.
 - [x] `changelog.d/hardening-trace-keyless.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the sixty-seventh hardening pass (2026-12-21)
+## 1.1.0 - the sixty-seventh hardening pass (2026-12-21, promoted at #198)
 - [x] A legal `defer` plan is exempt from audit property 1, because it is queued rather than effected.
 - [x] `test/harness.test.mjs` runs a pack deferral, asserts no settle, and asserts the audit passes.
 - [x] `docs/reference/pipe-contract.md` and `spec/trace.md` record the deferral exemption.
