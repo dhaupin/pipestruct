@@ -1,4 +1,4 @@
-import { refuse } from '../../src/refusals.mjs';
+import { assertOptions, refuse, show } from '../../src/refusals.mjs';
 
 // The methods a GitHub REST request may carry. Anything else - a method with a
 // space in it, a method that is really a request line - is refused rather than
@@ -13,7 +13,8 @@ export default {
   title: 'GitHub REST request shape',
   dials: true,
 
-  build({ event, base = 'https://api.github.com', token = null } = {}) {
+  build(options = {}) {
+    const { event, base = 'https://api.github.com', token = null } = assertOptions(options, 'github-rest build');
     if (!event || typeof event !== 'object') {
       refuse('bad_event', 'github-rest needs an event to build a request from');
     }
@@ -21,10 +22,10 @@ export default {
     try {
       baseUrl = new URL(base);
     } catch {
-      refuse('bad_usage', `${String(base)} is not a base URL`);
+      refuse('bad_usage', `${show(base)} is not a base URL`);
     }
     if (baseUrl.protocol !== 'http:' && baseUrl.protocol !== 'https:') {
-      refuse('bad_usage', `${String(base)} is not an HTTP base URL`);
+      refuse('bad_usage', `${show(base)} is not an HTTP base URL`);
     }
     const path = event.payload?.path ?? '/';
     if (typeof path !== 'string') {
@@ -52,7 +53,11 @@ export default {
       refuse('off_origin_request', `${event.id}: path ${JSON.stringify(path)} climbs out of ${prefix}`);
     }
 
-    const method = String(event.payload?.method ?? 'GET').toUpperCase();
+    const rawMethod = event.payload?.method ?? 'GET';
+    if (typeof rawMethod !== 'string') {
+      refuse('bad_event', `${event.id}: method ${show(rawMethod)} is not a GitHub REST method`);
+    }
+    const method = rawMethod.toUpperCase();
     if (!METHODS.has(method)) {
       refuse('bad_event', `${event.id}: method ${JSON.stringify(method)} is not a GitHub REST method`);
     }
@@ -84,7 +89,8 @@ export default {
     };
   },
 
-  send({ request, transport } = {}) {
+  send(options = {}) {
+    const { request, transport } = assertOptions(options, 'github-rest send');
     if (typeof transport !== 'function') {
       refuse('unimplemented_transport', 'github-rest needs an injected transport');
     }
