@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (twenty-sixth hardening pass staged after the twenty-fifth was promoted at #114 and recorded at #115, `668105e`: 734 tests, version 1.0.0, doctor PASS, twenty-five changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (twenty-sixth hardening pass promoted at #116, `513ad29`: 734 tests, version 1.0.0, doctor PASS, twenty-five changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -543,7 +543,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] Spend, bucket, HTTP port, connector interval and trace marker refusals name a value through `show`, so a `Symbol` is not a `TypeError`.
 - [x] `changelog.d/hardening-options-show.md` carries the note; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the twenty-sixth hardening pass (2026-12-21)
+## 1.0.1 - the twenty-sixth hardening pass (2026-12-21, promoted at #116)
 - [x] `githubRest.build` and `githubRest.send` take `assertOptions`, name the base through `show`, and refuse a method that is not a string before upper-casing it.
 - [x] `normalize` names a non-object event through `show`, so an array carrying a `Symbol` is `bad_event` and not a `TypeError`.
 - [x] `changelog.d/hardening-connector-options.md` carries the note; no 1.0.x tag is created in this pass.
