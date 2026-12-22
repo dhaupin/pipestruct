@@ -73,6 +73,19 @@ test('a refusal in any member stops the mash, and the refusal is the member\'s',
   assert.throws(() => run(mash([pack('a', ACTION.FORWARD), boom])), code('secret_in_payload'));
 });
 
+test('a member decide that throws is bad_mash, and a refusal keeps its code', () => {
+  const broken = {
+    ...pack('broken', ACTION.FORWARD),
+    decide() { throw new Error('no decision'); },
+  };
+  assert.throws(() => mash([broken]).decide({ event: event() }), code('bad_mash'));
+  const refusing = {
+    ...pack('refusing', ACTION.FORWARD),
+    decide() { refuse('secret_in_payload', 'the member saw a token'); },
+  };
+  assert.throws(() => mash([refusing]).decide({ event: event() }), code('secret_in_payload'));
+});
+
 test('member hooks run through the mash, in member order', () => {
   const seen = [];
   // A hook returns nothing: `() => seen.push('a')` returns a length, which the
