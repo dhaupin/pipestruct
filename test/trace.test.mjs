@@ -90,6 +90,24 @@ test('a trace entry that is not an object is refused by the same door', () => {
   }
 });
 
+test('a plan with no key is not one per-key order group', () => {
+  const attributed = { consumer: 'pipe', capability: 'pipe:pipe', budget: 1 };
+  const trace = {
+    schema: TRACE_SCHEMA,
+    pipe: 'p',
+    budget: 2,
+    entries: [
+      { phase: 'plan', event: 'e1', seq: 1, class: 'serial', action: 'forward', verdict: 'HELD', reason: 'clean', attribution: attributed },
+      { phase: 'plan', event: 'e2', seq: 0, class: 'serial', action: 'forward', verdict: 'HELD', reason: 'clean', attribution: attributed },
+      { phase: 'settle', event: 'e1', outcome: { rendering: 'virtual', ok: true } },
+      { phase: 'settle', event: 'e2', outcome: { rendering: 'virtual', ok: true } },
+    ],
+  };
+  const result = audit(trace);
+  assert.equal(result.findings.filter((entry) => entry.property === 6).length, 0, 'a keyless event has no per-key order');
+  assert.equal(result.ok, true);
+});
+
 test('the guard does not refuse a trace that can be audited', () => {
   const trace = {
     schema: TRACE_SCHEMA,

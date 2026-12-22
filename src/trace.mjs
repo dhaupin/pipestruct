@@ -123,12 +123,12 @@ export function audit(trace) {
   // was a named exemption, so a stale value can never be the surviving effect.
   const lastByKey = new Map();
   for (const plan of plans) {
-    if (plan.class === 'coalescible' && plan.key !== null) lastByKey.set(plan.key, plan.event);
+    if (plan.class === 'coalescible' && plan.key !== null && plan.key !== undefined) lastByKey.set(plan.key, plan.event);
   }
   const forwardsByKey = new Map();
   for (const settle of forwards) {
     const plan = planById.get(settle.event);
-    if (!plan || plan.class !== 'coalescible' || plan.key === null) continue;
+    if (!plan || plan.class !== 'coalescible' || plan.key === null || plan.key === undefined) continue;
     const list = forwardsByKey.get(plan.key) ?? [];
     list.push(plan.event);
     forwardsByKey.set(plan.key, list);
@@ -177,7 +177,7 @@ export function audit(trace) {
   const lastSeq = new Map();
   for (const settle of forwards) {
     const plan = planById.get(settle.event);
-    if (!plan || plan.key === null) continue;
+    if (!plan || plan.key === null || plan.key === undefined) continue;
     const previous = lastSeq.get(plan.key);
     if (previous !== undefined && plan.seq < previous) {
       findings.push(finding(6, plan.event, `seq ${plan.seq} forwarded after ${previous}`));

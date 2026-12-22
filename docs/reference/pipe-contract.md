@@ -124,7 +124,7 @@ These are the contract. Every pipe asserts some subset, and `audit` reads a reco
 5. Attribution. A forward names its consumer, its capability and its budget line. A record that cannot answer that is LEAKED, and `audit` checks all three rather than accepting a consumer alone.
 6. Ordering per key. The effect order matches the arrival order.
 
-`orderPerKey` refuses an event whose `seq` is not a whole number with `pipestruct_bad_event`, because a queue that carries no sequence cannot be compared and a missing sequence used to be reported as ordered.
+A plan with no key has no per-key order, and `audit` skips it for the last-write-wins and ordering properties rather than grouping every keyless plan under `undefined`. `orderPerKey` refuses an event whose `seq` is not a whole number with `pipestruct_bad_event`, because a queue that carries no sequence cannot be compared and a missing sequence used to be reported as ordered.
 
 ## The trace
 
