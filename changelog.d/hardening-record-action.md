@@ -1,0 +1,5 @@
+### Security
+
+- **A receipt action is the severity vocabulary, and the validator says so** (`src/records.mjs`): `assertRecord` checked that `meta.action` was a string and not that it was one of `drop`, `defer`, `degrade`, `merge` or `forward`. A receipt the engine emitted with any other string passed the validator while `schemas/record.json` refused it, so the engine could produce a record its own schema called invalid. `test/records.test.mjs` holds the refusal.
+- **A trace entry is a plan or a settle, and a plan action is in the same vocabulary** (`src/trace.mjs`, `src/records.mjs`): `fromJSON` checked that an entry was an object and not that its phase or action meant anything, so a trace with `phase: "later"` was audited as held and a plan with an unknown action was summarized as `forward`. Both are `trace_missing` now, and `actionOf` refuses the same shapes.
+- **The tests and the shipped schema agree**: the receipt action case is in `test/records.test.mjs`, the entry case is in `test/trace.test.mjs`, and `schemas/record.json` already carried the enum.

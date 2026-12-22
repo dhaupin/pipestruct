@@ -50,6 +50,7 @@ test('the record shape is closed: an extra key is refused, a missing one is refu
   assert.throws(() => assertRecord({ ...record, id: 7 }), code('schema_violation'));
   assert.throws(() => assertRecord({ ...record, at: {} }), code('schema_violation'));
   assert.throws(() => assertRecord({ ...record, meta: { ...meta, moved: '' } }), code('schema_violation'));
+  assert.throws(() => assertRecord({ ...record, meta: { ...meta, action: 'forwarded' } }), code('schema_violation'), 'a receipt action is the severity vocabulary');
   const inherited = Object.assign(Object.create({ location: 'private/elsewhere' }), { sha256: record.payload.sha256 });
   assert.throws(() => assertRecord({ ...record, payload: inherited }), code('schema_violation'));
 });
@@ -65,6 +66,8 @@ test('the action a receipt names is the most severe thing the run did', () => {
   assert.throws(() => actionOf(null), code('trace_missing'));
   assert.throws(() => actionOf({ entries: null }), code('trace_missing'));
   assert.throws(() => actionOf({ entries: [null] }), code('trace_missing'));
+  assert.throws(() => actionOf({ entries: [{ phase: 'plan', action: 'forwarded' }] }), code('trace_missing'), 'an unknown action is not summarized as forward');
+  assert.throws(() => actionOf({ entries: [{ phase: 'later' }] }), code('trace_missing'), 'a phase outside plan and settle is not a trace');
 });
 
 test('something that is not a trace is refused rather than dressed as a receipt', () => {
