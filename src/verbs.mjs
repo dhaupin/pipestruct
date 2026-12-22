@@ -210,6 +210,21 @@ const verbs = {
     // A pack may be decided elsewhere (`spec/worker.md`). The manifest still
     // names the pipe, so the registry gate and the id check are unchanged.
     const foreign = existsSync(join(packDir, 'worker.json')) ? readWorkerSpec(packDir) : null;
+    // The in-process loader checks the manifest it reads. A foreign pack used
+    // to skip that door and read `.name` off whatever pack.json parsed to, so a
+    // document that was `null` was a TypeError out of `run` rather than a
+    // refusal naming the manifest.
+    let foreignName = null;
+    if (foreign) {
+      const manifest = readJsonFile(manifestPath, 'bad_manifest').value;
+      if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+        refuse('bad_manifest', `${packDir}/pack.json is not a manifest object`);
+      }
+      if (typeof manifest.name !== 'string' || manifest.name.length === 0) {
+        refuse('bad_manifest', `${packDir}/pack.json needs a name`);
+      }
+      foreignName = manifest.name;
+    }
     const pack = foreign ? null : await loadPack(packDir);
     const events = readJsonFile(eventsPath, 'bad_event').value;
     // A file that parses but is not a list of events is the same mistake as one
@@ -256,7 +271,7 @@ const verbs = {
       : createBudget(budget);
     const result = foreign
       ? runForeignWorker({
-        id: readJsonFile(manifestPath, 'bad_manifest').value.name,
+        id: foreignName,
         command: foreign.command,
         label: foreign.label,
         events,
