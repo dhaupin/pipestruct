@@ -103,6 +103,27 @@ export default {
   assert.equal(out.receipts[0].reason, 'events only');
 });
 
+test('a sandboxed pack decides on the normalized event the frame records', () => {
+  const packDir = makePack('pipe-seq-probe', `
+export default {
+  id: 'pipe-seq-probe',
+  decide({ event }) {
+    return { verdict: 'HELD', action: event.seq === 0 ? 'forward' : 'drop', reason: 'seq ' + event.seq };
+  },
+};
+`);
+  const events = [{ id: 'e1', key: 'k', class: 'serial', seq: '7', payload: { ok: true } }];
+  const decide = ({ event }) => ({
+    verdict: 'HELD',
+    action: event.seq === 0 ? 'forward' : 'drop',
+    reason: `seq ${event.seq}`,
+  });
+  const inline = runPipe({ pack: { id: 'pipe-seq-probe', decide }, events, rendering: rendering(), budget: createBudget(10) });
+  const out = runWorker({ packDir, events, rendering: rendering(), budget: createBudget(10) });
+  assert.equal(out.receipts[0].action, inline.receipts[0].action);
+  assert.equal(out.receipts[0].reason, inline.receipts[0].reason);
+});
+
 test('a decision the contract does not allow is refused at the boundary', () => {
   const packDir = makePack('pipe-liar', `
 export default {

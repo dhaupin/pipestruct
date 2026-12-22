@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import { assertDecision } from './contract.mjs';
 import { PERMISSION } from './fabric.mjs';
-import { runPipe } from './harness.mjs';
+import { normalizeEvent, runPipe } from './harness.mjs';
 import { LAYER } from './layers.mjs';
 import { payloadJson, readJsonFile, assertOptions, refuse, errorText, show } from './refusals.mjs';
 import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
@@ -88,6 +88,10 @@ export function runWorker(options = {}) {
     traveler.assert(PERMISSION.DECIDE, `pipe:${name}`);
   }
 
+  // The child decides on the event the frame records, not on whatever the
+  // caller wrote. Normalize before the wire, because a pack in another process
+  // cannot be handed a different event than the same pack would see in process.
+  const normalized = events.map(normalizeEvent);
   const decisions = exchange({
     command: [process.execPath, CHILD, entry],
     init: {
@@ -97,13 +101,13 @@ export function runWorker(options = {}) {
       permissions: traveler?.permissions ? [...traveler.permissions] : [PERMISSION.OBSERVE, PERMISSION.DECIDE],
       pack: entry,
     },
-    events,
+    events: normalized,
     name,
     timeoutMs,
     maxBuffer,
   });
 
-  return settle({ name, decisions, events, rendering, budget, tier, at, fabric, traveler, guard, mode });
+  return settle({ name, decisions, events: normalized, rendering, budget, tier, at, fabric, traveler, guard, mode });
 }
 
 // The wire, shared by this repository's own child and any other executable that
@@ -245,6 +249,7 @@ export function runForeignWorker(options = {}) {
     traveler.assert(PERMISSION.DECIDE, `pipe:${id}`);
   }
 
+  const normalized = events.map(normalizeEvent);
   const decisions = exchange({
     command,
     init: {
@@ -256,13 +261,13 @@ export function runForeignWorker(options = {}) {
       // environment name. The pipe id is only the name the parent checks.
       pack: label ?? id,
     },
-    events,
+    events: normalized,
     name: id,
     timeoutMs,
     maxBuffer,
   });
 
-  return settle({ name: id, decisions, events, rendering, budget, tier, at, fabric, traveler, guard, mode });
+  return settle({ name: id, decisions, events: normalized, rendering, budget, tier, at, fabric, traveler, guard, mode });
 }
 
 // A pack directory may name a decider that is not a JavaScript module. The file

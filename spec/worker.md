@@ -2,7 +2,7 @@
 
 A pack's `decide` may live in another process, and that process may be written in another language. This document is the wire between them, written before the code so the boundary is a decision rather than an accident.
 
-The split is the whole point. The child answers **what to do with one event**. The parent decides **what that answer is allowed to mean**: whether the verdict is in the vocabulary, whether the action is in the vocabulary, whether the budget covers it, whether a deferral has a maximum age, whether the receipt is written. A child that lies about its decision produces a different decision, never a different record.
+The parent normalizes an event before it writes the wire, so the child decides on the event the frame records, with a whole-number sequence and a key that is a non-empty string or nothing. A sandboxed pack and the same pack in process see one event, not two. The split is the whole point. The child answers **what to do with one event**. The parent decides **what that answer is allowed to mean**: whether the verdict is in the vocabulary, whether the action is in the vocabulary, whether the budget covers it, whether a deferral has a maximum age, whether the receipt is written. A child that lies about its decision produces a different decision, never a different record.
 
 ## Framing
 

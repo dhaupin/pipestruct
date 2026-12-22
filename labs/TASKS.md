@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (sixty-ninth hardening pass promoted at #202, `d1cfcba`: 777 tests, version 1.0.0, doctor PASS, sixty-eight changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (seventieth hardening pass staged after the sixty-ninth was promoted at #202 and recorded at #203, `fe1285f`: 778 tests, version 1.0.0, doctor PASS, sixty-nine changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -777,6 +777,12 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/hooks.test.mjs` declares a failing pack `onRefusal`, asserts it sees the refusal, and asserts the original refusal survives.
 - [x] `docs/reference/hooks.md` and `docs/reference/writing-a-pack.md` record that all four points, including `onRefusal`, are available to a pack.
 - [x] `changelog.d/hardening-pack-on-refusal.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the seventieth hardening pass (2026-12-21)
+- [x] Both worker doors normalize the event before the wire, so a sandboxed pack and the same pack in process decide on one event.
+- [x] `test/worker.test.mjs` passes a string sequence to a pack whose action depends on `seq` and compares the worker receipt with the in-process receipt.
+- [x] `spec/worker.md` records the normalized event on the wire.
+- [x] `changelog.d/hardening-worker-normalized-event.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
