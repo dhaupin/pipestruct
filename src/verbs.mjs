@@ -23,7 +23,7 @@ export const VERSION = '1.0.0';
 
 // One door. The CLI projects this table, and MCP and headless come later and
 // project the same table rather than growing a second one.
-export const verbTable = {
+const verbs = {
   version: () => ({ ok: true, verb: 'version', version: VERSION, schema: 'pipes: 1' }),
 
   // An agent definition is the one artifact that says what an agent may do and
@@ -427,3 +427,17 @@ export const verbTable = {
 
   refusals: () => ({ ok: true, verb: 'refusals', prefix: PREFIX, codes: CODES }),
 };
+
+// The table is a public door too, and a verb destructures its options. A null
+// would be a TypeError from the pattern instead of the usage refusal every
+// other door returns, so the wrapper checks the shape once for all of them.
+const withOptions = (name, fn) => (options = {}) => {
+  if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+    refuse('bad_usage', `${name} takes an options object`);
+  }
+  return fn(options);
+};
+
+export const verbTable = Object.fromEntries(
+  Object.entries(verbs).map(([name, fn]) => [name, withOptions(name, fn)]),
+);
