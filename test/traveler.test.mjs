@@ -58,6 +58,33 @@ function scratchEvents() {
   return dir;
 }
 
+test('a malformed traveler document is named without a TypeError', () => {
+  const wrong = scratch({ traveler: { toString: 'x' } });
+  assert.throws(() => loadTravelerDocument(wrong.path), code('traveler_corrupt'));
+  const revoked = scratch({ traveler: 'traveler: 1', revoked: true, id: { toString: 'x' }, registry: {} });
+  assert.throws(
+    () => loadTravelerDocument(revoked.path),
+    (error) => code('revoked')(error) && /"toString"/.test(error.detail),
+  );
+  assert.throws(
+    () => travelerDocument(
+      { id: 'tenant-a', layer: 'packs', groups: [] },
+      { registry, revoked: { toString: 'x' } },
+    ),
+    code('schema_violation'),
+  );
+});
+
+test('a guard clock that does not return a number is refused, not subtracted', () => {
+  const guard = watchTraveler({
+    traveler: { id: 'tenant-a', layer: 'packs', permissions: [], objects: [] },
+    path: join(tmpdir(), 'not-read-because-the-clock-is-wrong.json'),
+    intervalMs: 0,
+    clock: () => Symbol('now'),
+  });
+  assert.throws(guard, (error) => code('bad_usage')(error) && /Symbol\(now\)/.test(error.detail));
+});
+
 test('a traveler document round trips into the same traveler', () => {
   const { fabric, traveler } = initTraveler(document());
   assert.equal(traveler.id, 'tenant-a');

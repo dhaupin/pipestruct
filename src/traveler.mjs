@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, renameSync, statSync, unlinkSync } from 'node:fs';
 
 import { createFabric } from './fabric.mjs';
-import { PipeRefusal, assertOptions, readJsonFile, refuse, writeBytesFile, errorText } from './refusals.mjs';
+import { PipeRefusal, assertOptions, readJsonFile, refuse, show, writeBytesFile, errorText } from './refusals.mjs';
 
 // A traveler is the label a receipt names. In memory it dies with the process,
 // so a receipt could say "somebody" but never "tenant-a" across a restart. A
@@ -28,7 +28,7 @@ export function travelerDocument(traveler, options = {}) {
     refuse('schema_violation', 'a traveler document carries the registry it is read against');
   }
   if (typeof revoked !== 'boolean') {
-    refuse('schema_violation', `a traveler document's revoked is true or false, got ${String(revoked)}`);
+    refuse('schema_violation', `a traveler document's revoked is true or false, got ${show(revoked)}`);
   }
   return {
     traveler: TRAVELER_SCHEMA,
@@ -82,7 +82,8 @@ export function loadTravelerDocument(path) {
   // stream the process that is trying to check its own authority.
   const parsed = readJsonFile(path, 'traveler_corrupt').value;
   if (parsed?.traveler !== TRAVELER_SCHEMA) {
-    refuse('traveler_corrupt', `${path}: expected ${TRAVELER_SCHEMA}, got ${parsed?.traveler ?? 'nothing'}`);
+    const found = parsed?.traveler === undefined ? 'nothing' : show(parsed.traveler);
+    refuse('traveler_corrupt', `${path}: expected ${TRAVELER_SCHEMA}, got ${found}`);
   }
   // A revoked traveler is refused at load, not after it has decided something.
   // Revocation that arrives late is revocation that arrived after the spend.
@@ -92,7 +93,7 @@ export function loadTravelerDocument(path) {
   if (parsed.revoked !== undefined && typeof parsed.revoked !== 'boolean') {
     refuse('traveler_corrupt', `${path}: revoked must be true or false, got ${JSON.stringify(parsed.revoked)}`);
   }
-  if (parsed.revoked === true) refuse('revoked', `${path}: ${parsed.id}`);
+  if (parsed.revoked === true) refuse('revoked', `${path}: ${show(parsed.id)}`);
   if (typeof parsed.id !== 'string' || parsed.id.length === 0) {
     refuse('traveler_corrupt', `${path}: no id`);
   }
@@ -152,6 +153,9 @@ export function watchTraveler(options = {}) {
 
   return function revalidate() {
     const now = clock();
+    if (typeof now !== 'number' || !Number.isFinite(now)) {
+      refuse('bad_usage', `a guard clock returns a finite number, got ${show(now)}`);
+    }
     if (now - checkedAt < intervalMs) return;
     checkedAt = now;
 
