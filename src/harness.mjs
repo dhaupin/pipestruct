@@ -287,6 +287,10 @@ export function runPipe(options = {}) {
   }
 }
 
+const renderingName = (rendering) => (typeof rendering.name === 'string'
+  ? rendering.name
+  : rendering.name == null ? 'the rendering' : show(rendering.name));
+
 function settleForward({ pack, event, decided, rendering, budget, t, receipts, pipe, at, hooks = null, tier = null, pace = null, traveler = null }) {
   // Pacing is the outside world's limit and the budget is the frame's own, so
   // pacing is asked first: a call that never happens must not spend a budget.
@@ -324,7 +328,7 @@ function settleForward({ pack, event, decided, rendering, budget, t, receipts, p
   // not happen, or a status the wire never returned.
   const sent = rendering.send(event);
   if (!sent || typeof sent !== 'object' || Array.isArray(sent)) {
-    refuse('bad_event', `${rendering.name ?? 'the rendering'} returned no outcome for ${event.id}`);
+    refuse('bad_event', `${renderingName(rendering)} returned no outcome for ${event.id}`);
   }
   // A rendering is synchronous for the same reason a hook is: the frame has no
   // place to await one, and a promise would settle after the run that called it.
@@ -332,11 +336,11 @@ function settleForward({ pack, event, decided, rendering, budget, t, receipts, p
   try {
     then = sent.then;
   } catch (error) {
-    refuse('bad_event', `${rendering.name ?? 'the rendering'} returned an outcome that could not be read: ${errorText(error)}`);
+    refuse('bad_event', `${renderingName(rendering)} returned an outcome that could not be read: ${errorText(error)}`);
   }
   if (typeof then === 'function') {
     Promise.resolve(sent).catch(() => {});
-    refuse('bad_event', `${rendering.name ?? 'the rendering'} returned a promise, and a rendering is synchronous`);
+    refuse('bad_event', `${renderingName(rendering)} returned a promise, and a rendering is synchronous`);
   }
   const outcome = deepFreeze(sent);
   runPackHooks(pack, HOOK.AFTER_FORWARD, { pipe, event, decided, outcome, tier });
