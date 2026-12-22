@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (sixty-second hardening pass staged after the sixty-first was promoted at #186 and recorded at #187, `2c220b4`: 770 tests, version 1.0.0, doctor PASS, sixty-one changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (sixty-second hardening pass promoted at #188, `00808b2`: 770 tests, version 1.0.0, doctor PASS, sixty-one changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -728,7 +728,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `docs/reference/classifiers.md` records the fifth tooth.
 - [x] `changelog.d/hardening-in-flight-cap.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the sixty-second hardening pass (2026-12-21)
+## 1.1.0 - the sixty-second hardening pass (2026-12-21, promoted at #188)
 - [x] The response cache refuses an etag carrying a control character at storage, and `withConditional` refuses it again before the wire, because a custom cache is a second door.
 - [x] The rule is one exported `UNSENDABLE` expression shared with the connector, rather than a second copy.
 - [x] `test/response-cache.test.mjs` covers storage, a response, and a custom cache.
