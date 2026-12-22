@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (thirty-eighth hardening pass staged after the thirty-seventh was promoted at #138 and recorded at #139, `7540c23`: 749 tests, version 1.0.0, doctor PASS, thirty-seven changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (thirty-eighth hardening pass promoted at #140, `fafdd55`: 749 tests, version 1.0.0, doctor PASS, thirty-seven changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -603,7 +603,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/pack-module.test.mjs` loads a `Symbol` id.
 - [x] `changelog.d/hardening-pack-id.md` carries the note; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the thirty-eighth hardening pass (2026-12-21)
+## 1.0.1 - the thirty-eighth hardening pass (2026-12-21, promoted at #140)
 - [x] `resolveRendering` checks a rendering name before using it as a property key.
 - [x] `test/tiers-renderings.test.mjs` holds a hostile name object.
 - [x] `changelog.d/hardening-rendering-name.md` carries the note; no 1.0.x tag is created in this pass.
