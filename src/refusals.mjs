@@ -1,4 +1,4 @@
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs';
 
 const spec = JSON.parse(
   readFileSync(new URL('../spec/refusals.json', import.meta.url), 'utf8'),
@@ -89,15 +89,33 @@ export function readJsonFile(path, code, options = {}) {
     refuse('bad_usage', `a file read limit is a positive whole number of bytes, got ${show(maxBytes)}`);
   }
   let bytes;
+  let fd;
   try {
-    const info = statSync(path);
+    // O_NONBLOCK keeps the open from parking on a FIFO that replaced a regular
+    // file after the stat, and the fstat below judges the descriptor that is
+    // actually read rather than the path that was named.
+    fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
+    const info = fstatSync(fd);
     if (!info.isFile()) {
       refuse(code, `${path}: not a regular file`);
     }
     if (info.size > maxBytes) {
       refuse(code, `${path}: ${info.size} bytes is larger than ${maxBytes}`);
     }
-    bytes = readFileSync(path);
+    const chunks = [];
+    const scratch = Buffer.allocUnsafe(Math.min(maxBytes + 1, 64 * 1024));
+    let total = 0;
+    while (total <= maxBytes) {
+      const room = Math.min(scratch.length, maxBytes + 1 - total);
+      const read = readSync(fd, scratch, 0, room, null);
+      if (read === 0) break;
+      chunks.push(Buffer.from(scratch.subarray(0, read)));
+      total += read;
+    }
+    if (total > maxBytes) {
+      refuse(code, `${path}: ${total} bytes is larger than ${maxBytes}`);
+    }
+    bytes = Buffer.concat(chunks, total);
   } catch (error) {
     if (error instanceof PipeRefusal) throw error;
     const why = error?.code === 'ENOENT'
@@ -108,6 +126,10 @@ export function readJsonFile(path, code, options = {}) {
           ? 'is not readable'
           : error?.message ?? 'cannot be read';
     refuse(code, `${path}: ${why}`);
+  } finally {
+    if (fd !== undefined) {
+      try { closeSync(fd); } catch { /* the read already has its answer */ }
+    }
   }
   try {
     return { bytes, value: JSON.parse(bytes.toString('utf8')) };

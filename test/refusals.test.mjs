@@ -92,3 +92,11 @@ test('a JSON file read refuses a path that is not a regular file', () => {
     (error) => error instanceof PipeRefusal && error.code === 'bad_usage' && /not a regular file/.test(error.detail),
   );
 });
+
+test('a JSON file read stops at its limit even when the size the stat reports is zero', () => {
+  if (!existsSync('/proc/self/cmdline')) return;
+  assert.throws(
+    () => readJsonFile('/proc/self/cmdline', 'bad_usage', { maxBytes: 1 }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_usage' && /larger than 1/.test(error.detail),
+  );
+});
