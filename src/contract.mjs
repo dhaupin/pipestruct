@@ -116,22 +116,44 @@ export function receipt(options = {}) {
 // id, its key, its class - and the effect is built from it, so an event a hook
 // or a pack can still write to is a record that can be rewritten after it was
 // made. That is the one thing the frame promises cannot happen, and a return
-// value was the only door it was watching. Bounded, because a payload can be
-// deep and a cycle cannot be walked twice.
-const FREEZE_DEPTH = 16;
-
-export function deepFreeze(value, depth = FREEZE_DEPTH, seen = new WeakSet()) {
+// value was the only door it was watching. The walk is iterative so a deep
+// payload cannot overflow the stack, and it has no depth cut because a nested
+// value the walk stopped short of is still writable.
+export function deepFreeze(value, depth = Infinity, seen = new WeakSet()) {
   if (value === null || typeof value !== 'object' || depth === 0) return value;
-  if (seen.has(value)) return value;
-  seen.add(value);
-  // Object.freeze throws on a typed array with elements, so an event payload
-  // that is one used to escape normalize as a TypeError. A payload is JSON and
-  // JSON has no typed array, so the refusal is the honest answer.
-  if (ArrayBuffer.isView(value)) {
-    refuse('bad_event', 'a typed array cannot be frozen, and a payload is a JSON value');
+  const stack = [{ node: value, remaining: depth }];
+  while (stack.length > 0) {
+    const { node, remaining } = stack.pop();
+    if (node === null || typeof node !== 'object' || remaining === 0 || seen.has(node)) continue;
+    seen.add(node);
+    // Object.freeze throws on a typed array with elements, so an event payload
+    // that is one used to escape normalize as a TypeError. A payload is JSON and
+    // JSON has no typed array, so the refusal is the honest answer.
+    if (ArrayBuffer.isView(node)) {
+      refuse('bad_event', 'a typed array cannot be frozen, and a payload is a JSON value');
+    }
+    let keys;
+    try {
+      keys = Object.keys(node);
+    } catch (error) {
+      refuse('bad_event', `a value the frame freezes could not be read: ${error?.message ?? error}`);
+    }
+    for (const key of keys) {
+      let child;
+      try {
+        child = node[key];
+      } catch (error) {
+        refuse('bad_event', `a value the frame freezes could not be read: ${error?.message ?? error}`);
+      }
+      if (child !== null && typeof child === 'object') stack.push({ node: child, remaining: remaining - 1 });
+    }
+    try {
+      Object.freeze(node);
+    } catch (error) {
+      refuse('bad_event', `a value the frame freezes could not be frozen: ${error?.message ?? error}`);
+    }
   }
-  for (const key of Object.keys(value)) deepFreeze(value[key], depth - 1, seen);
-  return Object.freeze(value);
+  return value;
 }
 
 export function isNonVerdict(verdict) {
