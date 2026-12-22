@@ -190,3 +190,10 @@ test('a classifier refuses a non-operation instead of reading it as a GET', () =
     assert.throws(() => engine.explain(operation), (error) => error.code === 'bad_event', String(operation));
   }
 });
+
+test('a throttle reader survives a response or clock it cannot read', () => {
+  assert.equal(backoffFromHeaders({ status: Symbol('429'), headers: { 'retry-after': '5' } }), null);
+  assert.equal(backoffFromHeaders({ status: 429, headers: { 'retry-after': '5' } }, Symbol('now')), 5);
+  assert.equal(backoffFromHeaders({ get status() { throw Symbol('status'); } }), null);
+  assert.equal(backoffFromHeaders({ status: 429, get headers() { throw Symbol('headers'); } }), null);
+});

@@ -123,7 +123,7 @@ The subject follows the rule that classified the operation, `when` included. A r
 
 `retry-after` is read in both forms the standard allows: delta-seconds, and an HTTP-date. A date is only honoured when it names a month, because `Date.parse` reads loose strings (`2015` is a year), and a reader that guessed at those would invent waits no forge sent. A date in the past is a one-second wait rather than a negative one.
 
-A throttle header is capped at an hour before it becomes a deferral, and `retryAfterAsked` carries the number the forge sent when it was larger. A proxy can put any number in `x-ratelimit-reset`, and a queue parked for as long as a header says is a queue that never runs.
+A throttle reader is a reader, not a place a response can throw: a status, a header table or a clock it cannot read answers `null` rather than a `TypeError`, and the header table has a null prototype so a `__proto__` header cannot hide the one that matters. A throttle header is capped at an hour before it becomes a deferral, and `retryAfterAsked` carries the number the forge sent when it was larger. A proxy can put any number in `x-ratelimit-reset`, and a queue parked for as long as a header says is a queue that never runs.
 
 `sendPlan(plan, transport, { budgets, subjects })` then takes a value per kind - `{ token, account, address }` - or a function that is handed the call. A single `subject` is still allowed, but only when every call in the plan shares that kind; one value answering for two rows is the engine guessing, so it refuses and says which two kinds it saw.
 

@@ -405,29 +405,57 @@ const MONTH = /(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/;
  */
 export function backoffFromHeaders(response = {}, now = Math.floor(Date.now() / 1000)) {
   // A response is input, and a caller can hand a throttle reader a null. That
-  // is "no throttle", not a TypeError out of the reader.
+  // is "no throttle", not a TypeError out of the reader. The same holds for a
+  // status, a header table or a clock that cannot be read: a transport is
+  // extension code, and a reader that throws is a stack where the frame
+  // promised a wait or nothing.
   if (!response || typeof response !== 'object') return null;
-  const status = Number(response.status);
+  let rawStatus;
+  let headers;
+  try {
+    rawStatus = response.status;
+    headers = response.headers;
+  } catch {
+    return null;
+  }
+  const status = typeof rawStatus === 'number'
+    ? rawStatus
+    : typeof rawStatus === 'string' && rawStatus.trim() !== ''
+      ? Number(rawStatus)
+      : NaN;
   if (status !== 403 && status !== 429 && status !== 503) return null;
-  const headers = response.headers && typeof response.headers === 'object' ? response.headers : {};
-  const lower = {};
-  for (const [name, value] of Object.entries(headers)) lower[String(name).toLowerCase()] = value;
+  let entries;
+  try {
+    entries = headers && typeof headers === 'object' ? Object.entries(headers) : [];
+  } catch {
+    return null;
+  }
+  // A null prototype keeps a header named `__proto__` from becoming the table's
+  // prototype and hiding the header that matters.
+  const lower = Object.create(null);
+  for (const [name, value] of entries) lower[String(name).toLowerCase()] = value;
   const pick = (name) => {
     const value = lower[name];
     return typeof value === 'string' || typeof value === 'number' ? String(value) : null;
   };
+  const nowNumber = typeof now === 'number'
+    ? now
+    : typeof now === 'string' && now.trim() !== ''
+      ? Number(now)
+      : NaN;
+  const seconds = Number.isFinite(nowNumber) ? nowNumber : Math.floor(Date.now() / 1000);
 
   const direct = pick('retry-after');
   if (direct !== null && /^\d+$/.test(direct.trim())) return Math.max(1, Number(direct.trim()));
   if (direct !== null && MONTH.test(direct)) {
     const at = Date.parse(direct);
-    if (Number.isFinite(at)) return Math.max(1, Math.ceil((at - Number(now) * 1000) / 1000));
+    if (Number.isFinite(at)) return Math.max(1, Math.ceil((at - seconds * 1000) / 1000));
   }
 
   const remaining = pick('x-ratelimit-remaining');
   const reset = pick('x-ratelimit-reset');
   if (remaining === '0' && reset !== null && /^\d+$/.test(reset.trim())) {
-    return Math.max(1, Number(reset.trim()) - Number(now));
+    return Math.max(1, Number(reset.trim()) - seconds);
   }
   return null;
 }
