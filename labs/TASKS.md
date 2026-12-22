@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (twenty-eighth hardening pass staged after the twenty-seventh was promoted at #118 and recorded at #119, `0de16d4`: 736 tests, version 1.0.0, doctor PASS, twenty-seven changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (twenty-eighth hardening pass promoted at #120, `85dda0e`: 736 tests, version 1.0.0, doctor PASS, twenty-seven changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -552,7 +552,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `fromJSON` checks a plan key and a plan seq, so `audit` compares a string and a whole number rather than a `Symbol`.
 - [x] `changelog.d/hardening-trace-plan-fields.md` carries the note; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the twenty-eighth hardening pass (2026-12-21)
+## 1.0.1 - the twenty-eighth hardening pass (2026-12-21, promoted at #120)
 - [x] `sendPlan` and `sendReads` check the clock, the max age and the backoff before a transport is called.
 - [x] `subjectRow` names a kind it cannot print through `show`.
 - [x] `changelog.d/hardening-connector-clock.md` carries the note; no 1.0.x tag is created in this pass.
