@@ -173,8 +173,8 @@ export function assertAgent(data, options = {}) {
   if (!Array.isArray(tools) || tools.length === 0) refuse('bad_manifest', `${name} names no tools`);
   const seen = new Set();
   for (const tool of tools) {
-    if (!AGENT_TOOLS.includes(tool)) refuse('bad_manifest', `${name} names tool "${tool}", which is not in spec/agent-tools.json`);
-    if (seen.has(tool)) refuse('bad_manifest', `${name} names ${tool} twice`);
+    if (!AGENT_TOOLS.includes(tool)) refuse('bad_manifest', `${name} names tool "${show(tool)}", which is not in spec/agent-tools.json`);
+    if (seen.has(tool)) refuse('bad_manifest', `${name} names ${show(tool)} twice`);
     seen.add(tool);
   }
 
@@ -182,7 +182,7 @@ export function assertAgent(data, options = {}) {
   if (!isString(model)) refuse('bad_manifest', `${name} has model ${show(own.model)}`);
   const permissionMode = own.permission_mode ?? 'confirm_risky';
   if (!PERMISSION_MODES.includes(permissionMode)) {
-    refuse('bad_manifest', `${name} has permission_mode "${permissionMode}", not one of ${PERMISSION_MODES.join(', ')}`);
+    refuse('bad_manifest', `${name} has permission_mode "${show(permissionMode)}", not one of ${PERMISSION_MODES.join(', ')}`);
   }
   if (own.color !== undefined && !isString(own.color)) refuse('bad_manifest', `${name} has color ${show(own.color)}`);
 
@@ -216,8 +216,8 @@ function assertGate(gate, name) {
   if (!Array.isArray(stages) || stages.length === 0) refuse('bad_manifest', `${name} gate names no stages`);
   const seenStages = new Set();
   for (const stage of stages) {
-    if (!STAGE_NAMES.includes(stage)) refuse('bad_manifest', `${name} gate names stage "${stage}", not one of the nine (${STAGE_NAMES.join(', ')})`);
-    if (seenStages.has(stage)) refuse('bad_manifest', `${name} gate names stage "${stage}" twice`);
+    if (!STAGE_NAMES.includes(stage)) refuse('bad_manifest', `${name} gate names stage "${show(stage)}", not one of the nine (${STAGE_NAMES.join(', ')})`);
+    if (seenStages.has(stage)) refuse('bad_manifest', `${name} gate names stage "${show(stage)}" twice`);
     seenStages.add(stage);
   }
 
