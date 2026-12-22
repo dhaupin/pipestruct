@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (eighty-third hardening pass staged after the eighty-second was promoted at #225 and recorded at #226, `91b1490`: 795 tests, version 1.0.0, doctor PASS, eighty-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (eighty-third hardening pass promoted at #227, `3fd4ecd`: 795 tests, version 1.0.0, doctor PASS, eighty-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -857,7 +857,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the cap shape.
 - [x] `changelog.d/hardening-in-flight-shape.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the eighty-third hardening pass (2026-12-21)
+## 1.1.0 - the eighty-third hardening pass (2026-12-21, promoted at #227)
 - [x] `connectors/github-rest/gate.js` imports `errorText`, so a budget or cap field that cannot be read is `bad_event`, not a `ReferenceError`.
 - [x] `readBudget` and `readInFlight` copy the fields once and every later call uses the copy.
 - [x] `test/subject-budget.test.mjs` and `test/in-flight.test.mjs` cover a throwing getter and a getter that changes after the gate.
