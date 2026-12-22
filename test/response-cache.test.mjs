@@ -247,6 +247,48 @@ test('a cached etag carrying a control character is refused at both doors', asyn
   assert.equal(sent, 0, 'a custom cache cannot smuggle a header into the wire');
 });
 
+test('a custom cache whose field cannot be read is bad_event, not a ReferenceError', async () => {
+  const hostile = { key: () => 'k', get: () => null, set: () => null };
+  Object.defineProperty(hostile, 'run', { get() { throw new Error('no run'); } });
+  await assert.rejects(
+    sendReads(readPlan('/repos/o/r/issues/7'), () => ({ status: 200 }), { cache: hostile, subject: token('ghp_1') }),
+    code('bad_event'),
+  );
+});
+
+test('a cache is read once, so a getter cannot change a method after the gate', async () => {
+  let reads = 0;
+  const flip = {
+    get key() {
+      reads += 1;
+      return reads === 1 ? () => 'k' : 5;
+    },
+    get: () => null,
+    set: () => null,
+    run: async (_key, load) => load(null),
+  };
+  const result = await sendReads(
+    readPlan('/repos/o/r/issues/7'),
+    () => ({ status: 200 }),
+    { cache: flip, subject: token('ghp_1') },
+  );
+  assert.equal(result.sent.length, 1);
+  assert.equal(reads, 1, 'the cache was read once');
+});
+
+test('a cached etag that is not a string is refused, not treated as conditional', async () => {
+  const custom = {
+    key: () => 'k',
+    get: () => ({ etag: 5 }),
+    set: () => null,
+    run: async (_key, load) => load(null),
+  };
+  await assert.rejects(
+    sendReads(readPlan('/repos/o/r/issues/7'), () => ({ status: 200 }), { cache: custom, subject: token('ghp_1') }),
+    code('bad_event'),
+  );
+});
+
 test('a cache key and an entry read own fields, and a key is checked on get and delete', () => {
   const cache = createResponseCache();
   assert.throws(
