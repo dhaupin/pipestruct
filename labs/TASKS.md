@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (twenty-third hardening pass staged after the twenty-second was promoted at #108 and recorded at #109, `7efc9d9`: 729 tests, version 1.0.0, doctor PASS, twenty-two changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (twenty-third hardening pass promoted at #110, `dc27161`: 729 tests, version 1.0.0, doctor PASS, twenty-two changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -529,7 +529,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] A trace entry must be a plan or a settle, and a plan action must be in the same vocabulary; `fromJSON` and `actionOf` both refuse the alternatives.
 - [x] `changelog.d/hardening-record-action.md` carries the note; no 1.0.x tag is created in this pass.
 
-## 1.0.1 - the twenty-third hardening pass (2026-12-21)
+## 1.0.1 - the twenty-third hardening pass (2026-12-21, promoted at #110)
 - [x] `registry.get` names an unknown id through `show`, so a null-prototype object is `revoked` and not a `TypeError` on the error path.
 - [x] `changelog.d/hardening-registry-id.md` carries the note; no 1.0.x tag is created in this pass.
 
