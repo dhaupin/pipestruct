@@ -166,6 +166,21 @@ export default {
   );
 });
 
+test('a sandboxed appliesTo fault names the predicate instead of becoming a protocol error', () => {
+  const packDir = makePack('pipe-applies-fault', `
+export default {
+  id: 'pipe-applies-fault',
+  appliesTo() { throw new Error('predicate broke'); },
+  decide() { return { verdict: 'HELD', action: 'forward', reason: 'ok' }; },
+};
+`);
+
+  assert.throws(
+    () => runWorker({ packDir, events: [event()], rendering: rendering(), budget: createBudget(10) }),
+    (error) => error instanceof PipeRefusal && error.code === 'worker_failed' && /pipe-applies-fault\.appliesTo: predicate broke/.test(error.detail),
+  );
+});
+
 test('a sandboxed decision with no named reason is refused too, not just a bad verdict', () => {
   const packDir = makePack('pipe-mute', `
 export default {

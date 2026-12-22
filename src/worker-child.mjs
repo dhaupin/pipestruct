@@ -74,6 +74,7 @@ const main = async () => {
   const pack = module.default;
   if (!pack || typeof pack.decide !== 'function') die('bad_manifest', `${packPath} has no decide()`);
 
+  const name = typeof pack.id === 'string' ? pack.id : show(pack.id ?? 'nothing');
   emit({ kind: 'ready', worker: 1, id: pack.id ?? null });
 
   for (const line of lines) {
@@ -86,7 +87,18 @@ const main = async () => {
     if (message?.kind !== 'event') die('worker_protocol', `unknown message ${message?.kind}`);
 
     const event = message.event;
-    if (pack.appliesTo && !pack.appliesTo(event)) {
+    let applicable = true;
+    try {
+      applicable = pack.appliesTo ? pack.appliesTo(event) : true;
+    } catch (error) {
+      if (error?.code) {
+        emit({ kind: 'refused', code: error.code, detail: error.detail ?? errorText(error) });
+        continue;
+      }
+      emit({ kind: 'refused', code: 'worker_failed', detail: `${name}.appliesTo: ${errorText(error)}` });
+      continue;
+    }
+    if (!applicable) {
       emit({ kind: 'decided', decision: { verdict: 'HELD', action: 'forward', reason: 'not applicable' } });
       continue;
     }
@@ -101,8 +113,7 @@ const main = async () => {
         emit({ kind: 'refused', code: error.code, detail: error.detail ?? errorText(error) });
         continue;
       }
-      const name = typeof pack.id === 'string' ? pack.id : show(pack.id ?? 'nothing');
-      emit({ kind: 'refused', code: 'worker_failed', detail: `${name}: ${errorText(error)}` });
+      emit({ kind: 'refused', code: 'worker_failed', detail: `${name}.decide: ${errorText(error)}` });
       continue;
     }
 
