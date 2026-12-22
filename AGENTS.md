@@ -169,7 +169,7 @@ The next pass asked the same question of the worker wire, the trace door, the li
 - A count in memory is refunded by every restart. Quota lives in `src/ledger.mjs` (`--ledger <file>` on `run`), and it fails closed: an unreadable ledger refuses rather than starting at zero. The label is durable too: a traveler document (`src/traveler.mjs`, `--traveler <file>`) carries the registry inside it, so the same file makes the same tenant. Revocation reaches a running process through `watchTraveler` (`src/traveler.mjs`), which the frame calls before every decision; the interval is the honest bound. What is still local is `stop(id)`, which does not edit the document, so a second process keeps its handle until the file says otherwise.
 
 ## Gates
-- `npm test` runs the suite, including the five properties.
+- `npm test` runs the suite, including the six properties.
 - `npm run check` runs `node --check` over every source file.
 - `npm run lint:packs` runs the manifest gate over the shipped packs.
 - `npm run lint:docs` runs the docs gates (frontmatter, links, style, fiction signatures, Jekyll filters).

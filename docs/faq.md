@@ -26,7 +26,7 @@ Not on its own. The `http` and `forge` renderings refuse while unarmed, refuse a
 
 ## Why a receipt instead of a log line?
 
-A log line is written when someone remembers. A receipt is written before the effect, exactly once per decision, and it names the verdict, the action, the reason, the outcome and the row that spent the call. `pipestruct audit` reads one offline and checks it against the five properties, so a receipt is evidence rather than a summary. [Records](/pipestruct/reference/records) has the shapes.
+A log line is written when someone remembers. A receipt is written before the effect, exactly once per decision, and it names the verdict, the action, the reason, the outcome and the row that spent the call. `pipestruct audit` reads one offline and checks it against the six properties, so a receipt is evidence rather than a summary. [Records](/pipestruct/reference/records) has the shapes.
 
 ## Do I have to write an adapter, a connector, a server or a service?
 
