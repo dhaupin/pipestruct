@@ -167,6 +167,9 @@ test('a pipe checks the collaborators it is handed, not just its pack and events
   assert.throws(() => runPipe({ ...base, mode: 'audit-please' }), code('bad_usage'));
   assert.throws(() => runPipe({ ...base, events: [{ id: 'e1', class: 'read' }], rendering: { dials: false, send: () => null } }), code('bad_event'));
   assert.throws(() => payloadJson({}, null), code('bad_usage'));
+  assert.throws(() => payloadJson(() => {}), code('bad_event'), 'a function is not a payload');
+  assert.throws(() => payloadJson(Symbol('x')), code('bad_event'), 'a symbol is not a payload');
+  assert.throws(() => payloadJson({ toJSON: () => undefined }), code('bad_event'), 'a toJSON that returns nothing is not a payload');
   assert.throws(() => writeJsonFile('/dev/null', undefined), code('bad_usage'));
 });
 

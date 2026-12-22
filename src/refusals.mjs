@@ -206,8 +206,17 @@ export function writeJsonFile(path, value, code = 'bad_usage') {
 export function payloadJson(payload, options = {}) {
   const { id = 'a payload', where = 'the wire' } = assertOptions(options, 'payloadJson');
   try {
-    return JSON.stringify(payload ?? null);
-  } catch {
+    const json = JSON.stringify(payload ?? null);
+    // `JSON.stringify` returns undefined for a function, a symbol, or an object
+    // whose toJSON returns one. That is not a serialized payload, and handing
+    // undefined to a wire or a byte count turns the refusal into a TypeError or
+    // a silently dropped field.
+    if (json === undefined) {
+      refuse('bad_event', `${typeof id === 'string' ? id : show(id)} carries a payload JSON cannot carry, so ${where} can neither carry it nor tell it from another write`);
+    }
+    return json;
+  } catch (error) {
+    if (error instanceof PipeRefusal) throw error;
     refuse('bad_event', `${typeof id === 'string' ? id : show(id)} carries a payload that cannot be serialized, so ${where} can neither carry it nor tell it from another write`);
   }
 }
