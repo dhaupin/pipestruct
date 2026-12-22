@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (forty-first hardening pass promoted at #146, `2c92835`: 753 tests, version 1.0.0, doctor PASS, forty changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (forty-second hardening pass staged after the forty-first was promoted at #146 and recorded at #147, `be09df0`: 754 tests, version 1.0.0, doctor PASS, forty-one changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -623,6 +623,11 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] Python and PHP resolve a non-string rendering name as `unknown_rendering`, matching the Node engine.
 - [x] `spec/conformance/cases/rendering-name-is-a-string.json` runs in all three engines.
 - [x] `changelog.d/hardening-port-rendering-name.md` carries the note; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the forty-second hardening pass (2026-12-21)
+- [x] A squash names a non-string key through `show` instead of interpolating it.
+- [x] `test/levers.test.mjs` squashes an event whose key is a `Symbol`.
+- [x] `changelog.d/hardening-squash-key-name.md` carries the note; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
