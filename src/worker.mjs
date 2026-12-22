@@ -24,6 +24,12 @@ function assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler }) 
     if (fabric && typeof traveler.assert !== 'function') {
       refuse('unknown_traveler', 'a worker traveler under a fabric has assert()');
     }
+    if (traveler.permissions !== undefined && (
+      !Array.isArray(traveler.permissions)
+      || traveler.permissions.some((permission) => typeof permission !== 'string' || permission.length === 0)
+    )) {
+      refuse('unknown_traveler', 'a worker traveler permissions is a list of names');
+    }
   }
 }
 

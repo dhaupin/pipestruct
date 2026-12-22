@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (thirteenth hardening pass promoted at #88, `a37531b`: 714 tests, version 1.0.0, doctor PASS, twelve changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (fourteenth hardening pass staged after the thirteenth was promoted at #88 and recorded at #89, `548303d`: 716 tests, version 1.0.0, doctor PASS, thirteen changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -488,6 +488,12 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 ## 1.0.1 - the thirteenth hardening pass (2026-12-21, promoted at #88)
 - [x] A JSON file read accepts a regular file only. A FIFO blocked the read forever and `/dev/zero` streamed without end, because the size check only ran when the path was a file. `readJsonFile` refuses any other path with the verb's own code, and `test/refusals.test.mjs` holds the device case.
 - [x] `changelog.d/hardening-regular-file-read.md` carries the notes; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the fourteenth hardening pass (2026-12-21)
+- [x] The Python read-only view is iterative, so a deep payload cannot exhaust the interpreter stack, and it keeps one proxy for a shared value. `test/port.test.mjs` walks two thousand levels.
+- [x] A value that names itself is refused as `bad_event`, because JSON has no cycle, and the same test holds the refusal.
+- [x] A worker traveler permissions is a list of non-empty names. A string or a bad entry was spread into the init and refused by the child as `worker_role`, so the parent refuses `unknown_traveler` before the process exists. `test/pack-module.test.mjs` holds the shapes.
+- [x] `changelog.d/hardening-readonly-and-traveler.md` carries the notes; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
