@@ -215,6 +215,9 @@ export function createFabric() {
     schema(declaration) {
       const { id, version = 1, required = [], fields = {} } = { ...assertShape(declaration, 'a schema') };
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_schema', 'a schema needs an id');
+      if (!Number.isInteger(version) || version < 1) {
+        refuse('unknown_schema', `${id}: a schema version is a positive whole number, got ${show(version)}`);
+      }
       const name = `${id}/${version}`;
       if (schemas.has(name)) refuse('duplicate_schema', name);
       assertList(required, `${name}.required`);
@@ -242,7 +245,7 @@ export function createFabric() {
 
     validate(declaration) {
       const { schema, value } = { ...assertShape(declaration, 'a validation') };
-      const name = String(schema);
+      const name = typeof schema === 'string' ? schema : show(schema);
       const shape = schemas.get(name);
       if (!shape) refuse('unknown_schema', name);
       if (value === null || typeof value !== 'object' || Array.isArray(value)) {

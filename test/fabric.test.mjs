@@ -241,6 +241,13 @@ test('a schema that contradicts itself or uses an unknown type is refused', () =
   );
   fabric.schema({ id: 'c', version: 1, fields: { x: 'string' } });
   assert.throws(() => fabric.schema({ id: 'c', version: 1, fields: { x: 'string' } }), code('duplicate_schema'));
+  for (const version of [0, -1, 1.5, '1', null]) {
+    assert.throws(() => fabric.schema({ id: 'versioned', version, fields: {} }), code('unknown_schema'));
+  }
+  assert.throws(
+    () => fabric.validate({ schema: Object.create(null), value: {} }),
+    code('unknown_schema'),
+  );
 });
 
 test('a schema checks own fields, not the prototype chain', () => {

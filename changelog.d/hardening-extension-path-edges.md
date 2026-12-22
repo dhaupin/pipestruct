@@ -1,0 +1,6 @@
+### Security
+
+- **A table answer, a table rule and a mash member's `appliesTo` are read from own fields** (`src/table.mjs`, `src/mash.mjs`, `test/table.test.mjs`, `test/mash.test.mjs`): a fallback or a decision supplied by a prototype was accepted as a declaration, and a member's inherited `appliesTo` could exclude it from a mash it should have decided. Both doors copy the object the caller wrote, and a rule's `when` is checked before it is copied.
+- **A cache key refuses a method or a path it cannot name** (`src/cache.mjs`, `test/response-cache.test.mjs`): `String(Object.create(null))` threw a `TypeError` in the key builder, and a Symbol cap did the same in the options door. Both are `bad_event` refusals with a printable detail now.
+- **A fabric schema version is a positive whole number** (`src/fabric.mjs`, `test/fabric.test.mjs`): `version: 0`, a fraction or a string was turned into a schema name without a check, and an unprintable schema name threw in `validate`. Both are `unknown_schema` refusals now.
+- **A pack entry or worker label that cannot be resolved is a refusal** (`src/surface.mjs`, `src/worker.mjs`): `realpathSync` sat outside the guard, so a path that existed but could not be resolved escaped as a stack. The resolution is inside the refusal path now.
