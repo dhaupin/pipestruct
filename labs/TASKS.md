@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (fourteenth hardening pass promoted at #90, `f86faa8`: 716 tests, version 1.0.0, doctor PASS, thirteen changelog fragments open, no 1.0.x tag)
+Last updated: 2026-12-21 (fifteenth hardening pass staged after the fourteenth was promoted at #90 and recorded at #91, `84cbadf`: 717 tests, version 1.0.0, doctor PASS, fourteen changelog fragments open, no 1.0.x tag)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -494,6 +494,10 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] A value that names itself is refused as `bad_event`, because JSON has no cycle, and the same test holds the refusal.
 - [x] A worker traveler permissions is a list of non-empty names. A string or a bad entry was spread into the init and refused by the child as `worker_role`, so the parent refuses `unknown_traveler` before the process exists. `test/pack-module.test.mjs` holds the shapes.
 - [x] `changelog.d/hardening-readonly-and-traveler.md` carries the notes; no 1.0.x tag is created in this pass.
+
+## 1.0.1 - the fifteenth hardening pass (2026-12-21)
+- [x] A JSON file read is bounded by the bytes it reads, not by the size the stat reported. A file that grew between the stat and the read was read in full; a `/proc` file reports zero and carries content. The read opens the descriptor, checks that descriptor, and stops one byte past `maxBytes`, with `O_NONBLOCK` so a FIFO that replaced a regular file cannot park the open. `test/refusals.test.mjs` holds the zero-size case.
+- [x] `changelog.d/hardening-bounded-read.md` carries the note; no 1.0.x tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
