@@ -59,6 +59,15 @@ test('refuse throws, so a caller cannot continue past a refusal', () => {
   assert.throws(() => refuse('bad_event', 'why'), (error) => error instanceof PipeRefusal && error.code === 'bad_event');
 });
 
+test('a refusal code that is not a string is named, not thrown', () => {
+  const symbol = new PipeRefusal(Symbol('code'));
+  assert.equal(symbol.code, 'unregistered_code');
+  assert.equal(symbol.registered, false);
+  assert.match(symbol.message, /Symbol\(code\)/);
+  const bigint = new PipeRefusal(10n, 'detail');
+  assert.match(bigint.message, /10n: detail/);
+});
+
 test('a detail that is not printable is still a refusal, not a TypeError', () => {
   const symbol = new PipeRefusal('bad_event', Symbol('why'));
   assert.equal(symbol.code, 'bad_event');
