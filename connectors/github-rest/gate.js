@@ -487,19 +487,39 @@ export async function sendReads(plan, transport, options = {}) {
   const rowFor = subjectRow({ subject, subjects });
   const sent = [];
   const deferred = [];
-  for (const entry of plan.reads) {
+  for (const candidate of plan.reads) {
+    // The read and its op are copied once. A getter that answered a valid id,
+    // method or path at validation and a different value at the transport used
+    // to key one read and dial another.
+    let entry;
+    try {
+      entry = { ...candidate };
+    } catch (error) {
+      refuse('bad_event', `a read could not be read: ${errorText(error)}`);
+    }
     if (!entry || typeof entry.id !== 'string' || entry.id.length === 0) {
       refuse('bad_event', 'every read needs an id');
     }
-    const method = entry.op?.method;
-    const path = entry.op?.path;
+    const op = entry.op;
+    if (!op || typeof op !== 'object' || Array.isArray(op)) {
+      refuse('bad_event', `${entry.id}: a read needs an op with a method and a path`);
+    }
+    let opCopy;
+    try {
+      opCopy = { ...op };
+    } catch (error) {
+      refuse('bad_event', `${entry.id}: the read op could not be read: ${errorText(error)}`);
+    }
+    const method = opCopy.method;
+    const path = opCopy.path;
     if (typeof method !== 'string' || typeof path !== 'string') {
       refuse('bad_event', `${entry.id}: a read needs an op with a method and a path`);
     }
-    const row = budget || cap || store ? rowFor(entry) : null;
+    const request = Object.freeze({ ...entry, op: Object.freeze(opCopy) });
+    const row = budget || cap || store ? rowFor(request) : null;
     const cacheKey = store ? store.key({ subject: row, method, path }) : null;
     if (store && (typeof cacheKey !== 'string' || cacheKey.length === 0)) {
-      refuse('bad_event', `${entry.id}: a cache key is a non-empty string`);
+      refuse('bad_event', `${request.id}: a cache key is a non-empty string`);
     }
     // The etag is read once, and only a string makes the read conditional. A
     // non-string used to be truthy at the budget door and absent from the
@@ -510,34 +530,34 @@ export async function sendReads(plan, transport, options = {}) {
       try {
         cachedEntry = store.get(cacheKey);
       } catch (error) {
-        refuse('bad_event', `${entry.id}: the cache entry could not be read: ${errorText(error)}`);
+        refuse('bad_event', `${request.id}: the cache entry could not be read: ${errorText(error)}`);
       }
       if (cachedEntry !== null && cachedEntry !== undefined) {
         try {
           cachedEtag = cachedEntry.etag ?? null;
         } catch (error) {
-          refuse('bad_event', `${entry.id}: the cache entry could not be read: ${errorText(error)}`);
+          refuse('bad_event', `${request.id}: the cache entry could not be read: ${errorText(error)}`);
         }
       }
       if (cachedEtag !== null && typeof cachedEtag !== 'string') {
-        refuse('bad_event', `${entry.id}: a cached etag is a string or null`);
+        refuse('bad_event', `${request.id}: a cached etag is a string or null`);
       }
     }
     const conditional = typeof cachedEtag === 'string' && cachedEtag.length > 0 ? cachedEtag : null;
     // A conditional read may be free, so a full row still lets it through. A
     // plain read will spend, so it is deferred until the window opens.
     if (budget && !conditional && budget.peek(row).exhausted) {
-      const wait = jitter(Math.max(1, Math.ceil(budget.windowMs / 1000)), { ratio: jitterRatio, seed: entry.id });
+      const wait = jitter(Math.max(1, Math.ceil(budget.windowMs / 1000)), { ratio: jitterRatio, seed: request.id });
       deferred.push(deferEvent(
-        { ...entry, retryAfterSeconds: wait, reason: 'budget' },
+        { ...request, retryAfterSeconds: wait, reason: 'budget' },
         { at, maxAgeMs: Math.max(maxAgeMs, wait * 1000) },
       ));
       continue;
     }
     if (cap && !cap.acquire(row)) {
-      const wait = jitter(cap.waitSeconds, { ratio: jitterRatio, seed: entry.id });
+      const wait = jitter(cap.waitSeconds, { ratio: jitterRatio, seed: request.id });
       deferred.push(deferEvent(
-        { ...entry, retryAfterSeconds: wait, reason: 'in-flight' },
+        { ...request, retryAfterSeconds: wait, reason: 'in-flight' },
         { at, maxAgeMs: Math.max(maxAgeMs, wait * 1000) },
       ));
       continue;
@@ -545,13 +565,13 @@ export async function sendReads(plan, transport, options = {}) {
     try {
       const load = async (cached) => ({
         cached,
-        response: await transport(withConditional(entry, cached?.etag)),
+        response: await transport(withConditional(request, cached?.etag)),
       });
       const { cached, response } = cacheKey ? await store.run(cacheKey, load) : await load(null);
       if (response?.status === 304) {
-        if (!cached) refuse('bad_event', `${entry.id}: the transport answered 304 to a request with no etag`);
+        if (!cached) refuse('bad_event', `${request.id}: the transport answered 304 to a request with no etag`);
         store.set(cacheKey, { etag: response.headers?.etag ?? cached.etag, body: cached.body, status: cached.status });
-        sent.push(Object.freeze({ ...entry, response: response ?? null, body: cached.body, revalidated: true }));
+        sent.push(Object.freeze({ ...request, response: response ?? null, body: cached.body, revalidated: true }));
         continue;
       }
       // A 304 is the only free answer. Anything else was a request the forge
@@ -559,7 +579,7 @@ export async function sendReads(plan, transport, options = {}) {
       // limit: `spend` would refuse the fact, and a count that refuses a call
       // the forge already answered undercounts the next window.
       if (budget) {
-        const price = entry.weight ?? 1;
+        const price = request.weight ?? 1;
         if (budget.record) budget.record(row, price);
         else budget.spend(row, price);
       }
@@ -568,13 +588,13 @@ export async function sendReads(plan, transport, options = {}) {
       }
       const wait = backoff(response ?? {}, Math.floor(at / 1000));
       if (wait === null) {
-        sent.push(Object.freeze({ ...entry, response: response ?? null, body: response?.body ?? null }));
+        sent.push(Object.freeze({ ...request, response: response ?? null, body: response?.body ?? null }));
         continue;
       }
       const clamped = wait > MAX_WAIT_SECONDS;
-      const seconds = Math.min(MAX_WAIT_SECONDS, jitter(clamped ? MAX_WAIT_SECONDS : wait, { ratio: jitterRatio, seed: entry.id }));
+      const seconds = Math.min(MAX_WAIT_SECONDS, jitter(clamped ? MAX_WAIT_SECONDS : wait, { ratio: jitterRatio, seed: request.id }));
       deferred.push(deferEvent(
-        { ...entry, retryAfterSeconds: seconds, ...(clamped ? { retryAfterAsked: wait } : {}) },
+        { ...request, retryAfterSeconds: seconds, ...(clamped ? { retryAfterAsked: wait } : {}) },
         { at, maxAgeMs: Math.max(maxAgeMs, seconds * 1000) },
       ));
     } finally {
