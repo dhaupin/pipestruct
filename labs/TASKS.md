@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (eighty-sixth hardening pass staged after the eighty-fifth was promoted at #231 and recorded at #232, `0012ab8`: 803 tests, version 1.0.0, doctor PASS, eighty-five changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (eighty-sixth hardening pass promoted at #233, `f16db75`: 803 tests, version 1.0.0, doctor PASS, eighty-five changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -878,7 +878,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the subject rule.
 - [x] `changelog.d/hardening-subject-read-once.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the eighty-sixth hardening pass (2026-12-21)
+## 1.1.0 - the eighty-sixth hardening pass (2026-12-21, promoted at #233)
 - [x] `connectors/github-rest/gate.js` copies a read and its op once before the cache key and the transport, so a getter cannot key one read and dial another.
 - [x] A read whose id, op or method cannot be read is `bad_event`, not a raw error.
 - [x] `test/response-cache.test.mjs` covers a changing id and method and a throwing id, op and method.
