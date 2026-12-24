@@ -247,6 +247,62 @@ test('a cached etag carrying a control character is refused at both doors', asyn
   assert.equal(sent, 0, 'a custom cache cannot smuggle a header into the wire');
 });
 
+test('a read and its op are copied once, so a getter cannot key one read and dial another', async () => {
+  let idReads = 0;
+  let methodReads = 0;
+  const entry = {
+    get id() {
+      idReads += 1;
+      return idReads === 1 ? 'r' : 'changed';
+    },
+    op: {
+      get method() {
+        methodReads += 1;
+        return methodReads === 1 ? 'GET' : 'POST';
+      },
+      path: '/repos/o/r/issues/7',
+    },
+  };
+  let seenMethod = null;
+  const cache = {
+    key: () => 'k',
+    get: () => null,
+    set: () => null,
+    run: async (_key, load) => load(null),
+  };
+  const result = await sendReads({ reads: [entry] }, (request) => {
+    seenMethod = request.op.method;
+    return { status: 200 };
+  }, { cache, subject: token('ghp_1') });
+  assert.equal(result.sent[0].id, 'r');
+  assert.equal(idReads, 1, 'the id was read once');
+  assert.equal(seenMethod, 'GET', 'the transport saw the method the cache keyed');
+  assert.equal(methodReads, 1, 'the method was read once');
+});
+
+test('a read whose id, op or method cannot be read is bad_event, not a raw error', async () => {
+  const noId = { op: { method: 'GET', path: '/repos/o/r/issues/7' } };
+  Object.defineProperty(noId, 'id', { get() { throw new Error('no id'); } });
+  await assert.rejects(
+    sendReads({ reads: [noId] }, () => ({ status: 200 }), {}),
+    code('bad_event'),
+  );
+
+  const noOp = { id: 'r' };
+  Object.defineProperty(noOp, 'op', { get() { throw new Error('no op'); } });
+  await assert.rejects(
+    sendReads({ reads: [noOp] }, () => ({ status: 200 }), {}),
+    code('bad_event'),
+  );
+
+  const noMethod = { id: 'r', op: { path: '/repos/o/r/issues/7' } };
+  Object.defineProperty(noMethod.op, 'method', { get() { throw new Error('no method'); } });
+  await assert.rejects(
+    sendReads({ reads: [noMethod] }, () => ({ status: 200 }), {}),
+    code('bad_event'),
+  );
+});
+
 test('a custom cache whose field cannot be read is bad_event, not a ReferenceError', async () => {
   const hostile = { key: () => 'k', get: () => null, set: () => null };
   Object.defineProperty(hostile, 'run', { get() { throw new Error('no run'); } });
