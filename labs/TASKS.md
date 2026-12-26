@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (one-hundred-twenty-first through one-hundred-thirtieth hardening passes staged after the one-hundred-twentieth was promoted at #265 and recorded at #266, `30c5e50`: 856 tests, version 1.0.0, doctor PASS, hundred and eight changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (one-hundred-twenty-first through one-hundred-thirtieth hardening passes promoted at #267, `8d9f7db`: 856 tests, version 1.0.0, doctor PASS, hundred and eight changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1019,7 +1019,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `src/records.mjs` freezes a fan-out body, which the hash names.
 - [x] Tests cover each object and `docs/reference/pipe-contract.md` and `runtime.md` record the rule; no tag is created.
 
-## 1.1.0 - hardening passes one-hundred-twenty-first through one-hundred-thirtieth (2026-12-21)
+## 1.1.0 - hardening passes one-hundred-twenty-first through one-hundred-thirtieth (2026-12-21, promoted at #267)
 - [x] `src/levers.mjs`: a squash result is deep-frozen, and `expiresAt` and `seq` are read once.
 - [x] `src/worker.mjs`: a non-zero exit after output is `worker_failed`, `ready` must be first, and `ready.id` must equal the manifest name.
 - [x] `ports/python/pipestruct/worker.py`: an event message without an event object is `worker_protocol`, and permissions must be a list of names.
