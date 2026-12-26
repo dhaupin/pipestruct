@@ -151,15 +151,27 @@ export function assertRecord(record) {
 // "forward" for a run that dropped an event is a receipt that lies. The order is
 // severity, not frequency: a drop outranks a defer, which outranks a degrade.
 export function actionOf(trace) {
-  if (!trace || typeof trace !== 'object' || !Array.isArray(trace.entries)
-    || trace.entries.some((entry) => !entry || typeof entry !== 'object' || Array.isArray(entry))) {
+  if (!trace || typeof trace !== 'object') {
+    refuse('trace_missing', 'an action is read from a trace with an entries list of objects');
+  }
+  // The list is read once. A stateful getter could otherwise answer a valid
+  // list to the shape check and a different list to the loop, and the receipt
+  // would name an action the caller's trace did not carry.
+  let entries;
+  try {
+    entries = trace.entries;
+  } catch (error) {
+    refuse('trace_missing', `an action could not read the entries list: ${show(error)}`);
+  }
+  if (!Array.isArray(entries)
+    || entries.some((entry) => !entry || typeof entry !== 'object' || Array.isArray(entry))) {
     refuse('trace_missing', 'an action is read from a trace with an entries list of objects');
   }
   const actions = new Set();
   // One pass: a plan names a decision, and a settle names what happened. A
   // forward that settled as a deferral never made the call, so a run whose
   // only forwards deferred is a deferral however the plans read.
-  for (const entry of trace.entries) {
+  for (const entry of entries) {
     if (entry.phase === 'plan') {
       if (!SEVERITY.includes(entry.action)) {
         refuse('trace_missing', `a plan action is one of ${SEVERITY.join(', ')}, got ${show(entry.action)}`);
