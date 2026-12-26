@@ -141,6 +141,17 @@ test('an event that ages out is named, not deleted', () => {
   assert.deepEqual(agedOut.map((event) => event.id), ['e1']);
 });
 
+test('an expiry returns frozen copies, so a caller cannot rewrite a queue entry through the result', () => {
+  const queued = { ...coalescible('e1', 'k', 1, { value: 'one' }), expiresAt: 100 };
+  const { live, agedOut } = expire([queued], 150);
+  const original = agedOut[0];
+  assert.equal(Object.isFrozen(agedOut), true);
+  assert.notEqual(original, queued);
+  queued.payload.value = 'two';
+  assert.equal(original.payload.value, 'one');
+  assert.deepEqual(live, []);
+});
+
 test('per key ordering catches a late arrival', () => {
   assert.equal(orderPerKey([coalescible('e1', 'k', 1), coalescible('e2', 'k', 2)]).ok, true);
   assert.equal(orderPerKey([coalescible('e1', 'k', 2), coalescible('e2', 'k', 1)]).ok, false);

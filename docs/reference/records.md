@@ -48,7 +48,7 @@ The verb does the translation and nothing else: no clock beyond the one stamp, n
 - `meta.action` is the **most severe** thing the run did, not the most frequent. A run that forwarded nine events and dropped one is a `drop`, because a receipt that says `forward` for a run that dropped an event is a receipt that lies. The order is `drop`, `defer`, `degrade`, `merge`, `forward`, and both `assertRecord` and `schemas/record.json` refuse an action outside it.
 - A forward that settled as a deferral counts as a `defer`, because the call did not happen. Pacing and the budget defer by name, and the settle entry carries `deferred: true`; a run whose only forwards deferred is a deferral, whatever the plans read.
 
-`assertRecord` is the gate: it refuses a bad id, a missing field, an extra field, an undated record and an empty `meta`. `test/records.test.mjs` is the proof.
+`assertRecord` is the gate: it refuses a bad id, a missing field, an extra field, an undated record and an empty `meta`. `test/records.test.mjs` is the proof. `assertRecord` reads the record's fields once, into a copy, before any check uses them. A stateful `kind` getter could otherwise answer `receipt` to one check and `origin` to the meta lookup, so the validator judged one record while the caller kept another.
 
 ## What maps, and what does not
 

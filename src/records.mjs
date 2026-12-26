@@ -81,55 +81,65 @@ const assertName = (label, value) => {
 
 export function assertRecord(record) {
   if (!record || typeof record !== 'object') refuse('schema_violation', 'a record is an object');
-  assertKeys(record, RECORD_KEYS, 'the record');
-  if (typeof record.kind !== 'string' || record.kind.length === 0) refuse('schema_violation', 'a record names its kind');
-  if (!Object.hasOwn(META_KEYS, record.kind)) {
-    refuse('schema_violation', `a ${record.kind} record has no shape here; the kinds are ${Object.keys(META_KEYS).join(', ')}`);
+  // A record is extension code's object too. Every field is read once, into a
+  // copy, before any check uses it: a stateful getter could otherwise answer
+  // `receipt` to the first check and `origin` to the meta lookup, and the
+  // validator would judge one record while the caller kept another.
+  let own;
+  try {
+    own = { ...record };
+  } catch (error) {
+    refuse('schema_violation', `a record could not be read: ${show(error)}`);
   }
-  if (typeof record.id !== 'string' || !RECORD_ID.test(record.id) || !record.id.endsWith(`:${record.kind}`)) {
-    refuse('schema_violation', `a ${record.kind} id is sha256:<hash>:${record.kind}, got ${show(record.id)}`);
+  assertKeys(own, RECORD_KEYS, 'the record');
+  if (typeof own.kind !== 'string' || own.kind.length === 0) refuse('schema_violation', 'a record names its kind');
+  if (!Object.hasOwn(META_KEYS, own.kind)) {
+    refuse('schema_violation', `a ${own.kind} record has no shape here; the kinds are ${Object.keys(META_KEYS).join(', ')}`);
   }
-  if (typeof record.subject !== 'string' || record.subject.length === 0) refuse('schema_violation', 'a record names its subject');
-  if (typeof record.producer !== 'string' || record.producer.length === 0) refuse('schema_violation', 'a record names its producer');
-  if (typeof record.at !== 'string' || Number.isNaN(Date.parse(record.at))) {
-    refuse('schema_violation', `a record is dated, got ${show(record.at)}`);
+  if (typeof own.id !== 'string' || !RECORD_ID.test(own.id) || !own.id.endsWith(`:${own.kind}`)) {
+    refuse('schema_violation', `a ${own.kind} id is sha256:<hash>:${own.kind}, got ${show(own.id)}`);
   }
-  assertKeys(record.payload, PAYLOAD_KEYS, 'the payload');
-  if (record.payload.mediaType !== undefined && typeof record.payload.mediaType !== 'string') {
+  if (typeof own.subject !== 'string' || own.subject.length === 0) refuse('schema_violation', 'a record names its subject');
+  if (typeof own.producer !== 'string' || own.producer.length === 0) refuse('schema_violation', 'a record names its producer');
+  if (typeof own.at !== 'string' || Number.isNaN(Date.parse(own.at))) {
+    refuse('schema_violation', `a record is dated, got ${show(own.at)}`);
+  }
+  assertKeys(own.payload, PAYLOAD_KEYS, 'the payload');
+  if (own.payload.mediaType !== undefined && typeof own.payload.mediaType !== 'string') {
     refuse('schema_violation', 'a payload mediaType is a string');
   }
-  if (typeof record.payload.sha256 !== 'string' || record.payload.sha256.length === 0) {
+  if (typeof own.payload.sha256 !== 'string' || own.payload.sha256.length === 0) {
     refuse('schema_violation', 'a payload names its sha256');
   }
-  if (typeof record.payload.location !== 'string' || record.payload.location.length === 0) {
+  if (typeof own.payload.location !== 'string' || own.payload.location.length === 0) {
     refuse('schema_violation', 'a payload names its location');
   }
-  const metaKeys = META_KEYS[record.kind];
-  assertKeys(record.meta, metaKeys, `the ${record.kind} meta`);
+  const metaKeys = META_KEYS[own.kind];
+  assertKeys(own.meta, metaKeys, `the ${own.kind} meta`);
   // The action is a closed severity vocabulary, and a receipt is the record
   // that names it. A string outside the set passed this validator while
   // schemas/record.json refused it, so the engine would emit a receipt its own
   // schema called invalid.
-  if (record.kind === 'receipt' && !SEVERITY.includes(record.meta.action)) {
-    refuse('schema_violation', `a receipt action is one of ${SEVERITY.join(', ')}, got ${show(record.meta.action)}`);
+  if (own.kind === 'receipt' && !SEVERITY.includes(own.meta.action)) {
+    refuse('schema_violation', `a receipt action is one of ${SEVERITY.join(', ')}, got ${show(own.meta.action)}`);
   }
-  if (record.kind === 'origin') assertObjects(record.meta, metaKeys, 'origin');
-  else if (record.kind === 'fanout') {
+  if (own.kind === 'origin') assertObjects(own.meta, metaKeys, 'origin');
+  else if (own.kind === 'fanout') {
     // A fan-out meta carries a number, so the string rule below does not apply.
     // Its action is the same closed severity vocabulary a receipt uses, and its
     // attempt count is a positive whole number, because zero attempts is a claim
     // with no evidence.
-    if (!SEVERITY.includes(record.meta.action)) {
-      refuse('schema_violation', `a fanout action is one of ${SEVERITY.join(', ')}, got ${show(record.meta.action)}`);
+    if (!SEVERITY.includes(own.meta.action)) {
+      refuse('schema_violation', `a fanout action is one of ${SEVERITY.join(', ')}, got ${show(own.meta.action)}`);
     }
-    if (!Number.isInteger(record.meta.attempts) || record.meta.attempts < 1) {
-      refuse('schema_violation', `a fanout names a positive whole number of attempts, got ${show(record.meta.attempts)}`);
+    if (!Number.isInteger(own.meta.attempts) || own.meta.attempts < 1) {
+      refuse('schema_violation', `a fanout names a positive whole number of attempts, got ${show(own.meta.attempts)}`);
     }
-    assertStrings(record.meta, ['moved', 'by'], 'fanout');
-  } else assertStrings(record.meta, metaKeys, record.kind);
-  if (record.refs !== undefined) {
-    if (!Array.isArray(record.refs)) refuse('schema_violation', 'refs is a list');
-    for (const ref of record.refs) {
+    assertStrings(own.meta, ['moved', 'by'], 'fanout');
+  } else assertStrings(own.meta, metaKeys, own.kind);
+  if (own.refs !== undefined) {
+    if (!Array.isArray(own.refs)) refuse('schema_violation', 'refs is a list');
+    for (const ref of own.refs) {
       assertKeys(ref, ['rel', 'id'], 'a ref');
       assertStrings(ref, ['rel', 'id'], 'ref');
     }

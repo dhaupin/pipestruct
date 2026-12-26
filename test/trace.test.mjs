@@ -156,10 +156,23 @@ test('the guard does not refuse a trace that can be audited', () => {
       { phase: 'settle', event: 'e1', outcome: { ok: true, rendering: 'virtual' } },
     ],
   };
-  assert.equal(fromJSON(trace), trace);
+  assert.deepEqual(fromJSON(trace), trace);
   assert.equal(audit(trace).verdict, 'HELD');
 });
 
+
+test('a trace input is copied once, so a stateful getter cannot answer the validator and the audit differently', () => {
+  let reads = 0;
+  const trace = {
+    get schema() { reads += 1; return reads === 1 ? TRACE_SCHEMA : 'trace: 2'; },
+    pipe: 'p',
+    entries: [],
+  };
+  const parsed = fromJSON(trace);
+  assert.equal(parsed.schema, TRACE_SCHEMA);
+  assert.equal(parsed.entries.length, 0);
+  assert.equal(reads, 1);
+});
 
 test('a trace is append-only, so a planned entry cannot be rewritten after the effect', () => {
   const trace = createTrace({ pipe: 'p', tier: 'staging' });
