@@ -247,6 +247,23 @@ test('an unchanged document costs nothing and lets the run finish', () => {
   assert.ok(result.receipts.every((item) => item.attribution.consumer === 'tenant-a'));
 });
 
+test('a guard reads the traveler permissions once, so a getter cannot hide a revoked grant', () => {
+  const { path } = scratch(document());
+  let reads = 0;
+  const traveler = {
+    id: 'tenant-a',
+    layer: 'packs',
+    objects: ['pipe:pipe-write-coalesce'],
+    get permissions() {
+      reads += 1;
+      return reads === 1 ? ['decide', 'dial'] : ['decide'];
+    },
+  };
+  const guard = watchTraveler({ traveler, path, intervalMs: 0 });
+  assert.throws(guard, code('not_granted'));
+  assert.equal(reads, 1);
+});
+
 test('a document the guard cannot read is refused every time, not just once', () => {
   const { path } = scratch(document());
   const { traveler } = loadTraveler(path);

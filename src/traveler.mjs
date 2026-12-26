@@ -141,10 +141,30 @@ export function loadTraveler(path) {
 // carries. That is the only direction that is honest.
 export function watchTraveler(options = {}) {
   const { traveler, path, intervalMs = 1000, clock = () => Date.now() } = assertOptions(options, 'watchTraveler');
-  if (!traveler || typeof traveler !== 'object' || typeof traveler.id !== 'string' || !traveler.id
-    || typeof traveler.layer !== 'string' || !Array.isArray(traveler.permissions) || !Array.isArray(traveler.objects)) {
+  if (!traveler || typeof traveler !== 'object') {
     refuse('unknown_traveler', 'a guard watches a traveler handle');
   }
+  // The handle is read once. A stateful permissions getter could otherwise
+  // answer a broad list to the shape check and a narrow one to the comparison,
+  // and a revoked grant would pass the guard unseen.
+  let travelerId;
+  let travelerLayer;
+  let permissions;
+  let objects;
+  try {
+    travelerId = traveler.id;
+    travelerLayer = traveler.layer;
+    permissions = traveler.permissions;
+    objects = traveler.objects;
+  } catch (error) {
+    refuse('unknown_traveler', `a guard could not read its traveler: ${errorText(error)}`);
+  }
+  if (typeof travelerId !== 'string' || !travelerId
+    || typeof travelerLayer !== 'string' || !Array.isArray(permissions) || !Array.isArray(objects)) {
+    refuse('unknown_traveler', 'a guard watches a traveler handle');
+  }
+  permissions = Object.freeze([...permissions]);
+  objects = Object.freeze([...objects]);
   if (typeof path !== 'string' || path.length === 0) refuse('bad_usage', 'a guard watches a file path');
   if (!Number.isInteger(intervalMs) || intervalMs < 0) refuse('bad_usage', 'a guard interval is a non-negative whole number of milliseconds');
   if (typeof clock !== 'function') refuse('bad_usage', 'a guard clock is a function');
@@ -174,17 +194,17 @@ export function watchTraveler(options = {}) {
     if (next === stamp) return;
 
     const document = loadTravelerDocument(path);
-    if (document.id !== traveler.id || document.layer !== traveler.layer) {
+    if (document.id !== travelerId || document.layer !== travelerLayer) {
       refuse('revoked', `${path}: the document now names ${document.id} in ${document.layer}`);
     }
 
     const reloaded = initTraveler(document).traveler;
-    for (const permission of traveler.permissions) {
+    for (const permission of permissions) {
       if (!reloaded.permissions.includes(permission)) {
-        refuse('not_granted', `${traveler.id} no longer holds ${permission}`);
+        refuse('not_granted', `${travelerId} no longer holds ${permission}`);
       }
     }
-    for (const objectKey of traveler.objects) {
+    for (const objectKey of objects) {
       if (!reloaded.objects.includes(objectKey)) {
         refuse('not_granted', `${traveler.id} no longer reaches ${objectKey}`);
       }

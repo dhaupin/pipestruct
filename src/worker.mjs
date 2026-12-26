@@ -24,13 +24,27 @@ function assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler }) 
     if (fabric && typeof traveler.assert !== 'function') {
       refuse('unknown_traveler', 'a worker traveler under a fabric has assert()');
     }
-    if (traveler.permissions !== undefined && (
-      !Array.isArray(traveler.permissions)
-      || traveler.permissions.some((permission) => typeof permission !== 'string' || permission.length === 0)
-    )) {
-      refuse('unknown_traveler', 'a worker traveler permissions is a list of names');
-    }
   }
+}
+
+// The init message is the child's whole authority, so its permissions are
+// copied once. Reading the handle at validation and again at the init let a
+// stateful getter show a permitted list to the gate and an empty one to the
+// child, which then decided with a role the parent never approved.
+function workerPermissions(traveler) {
+  if (!traveler) return Object.freeze([PERMISSION.OBSERVE, PERMISSION.DECIDE]);
+  let permissions;
+  try {
+    permissions = traveler.permissions;
+  } catch (error) {
+    refuse('unknown_traveler', `a worker traveler permissions could not be read: ${errorText(error)}`);
+  }
+  if (permissions === undefined) return Object.freeze([PERMISSION.OBSERVE, PERMISSION.DECIDE]);
+  if (!Array.isArray(permissions)
+    || permissions.some((permission) => typeof permission !== 'string' || permission.length === 0)) {
+    refuse('unknown_traveler', 'a worker traveler permissions is a list of names');
+  }
+  return Object.freeze([...permissions]);
 }
 
 // Run a pack out of process. The registry gate happens before the process
@@ -60,6 +74,7 @@ export function runWorker(options = {}) {
   if (typeof packDir !== 'string' || packDir.length === 0) refuse('bad_manifest', 'runWorker needs a pack directory');
   if (!Array.isArray(events)) refuse('bad_event', 'runWorker needs a list of events');
   assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler });
+  const permissions = workerPermissions(traveler);
   const manifestPath = join(packDir, 'pack.json');
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
   const manifest = readJsonFile(manifestPath, 'bad_manifest').value;
@@ -98,7 +113,7 @@ export function runWorker(options = {}) {
       kind: 'init',
       worker: 1,
       role: LAYER.PACKS,
-      permissions: traveler?.permissions ? [...traveler.permissions] : [PERMISSION.OBSERVE, PERMISSION.DECIDE],
+      permissions,
       pack: entry,
     },
     events: normalized,
@@ -244,6 +259,7 @@ export function runForeignWorker(options = {}) {
   }
   if (!Array.isArray(events)) refuse('bad_event', 'a foreign worker needs a list of events');
   assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler });
+  const permissions = workerPermissions(traveler);
   if (fabric) {
     if (!traveler) refuse('unknown_traveler', `pipe ${id} needs a traveler`);
     traveler.assert(PERMISSION.DECIDE, `pipe:${id}`);
@@ -256,7 +272,7 @@ export function runForeignWorker(options = {}) {
       kind: 'init',
       worker: 1,
       role: LAYER.PACKS,
-      permissions: traveler?.permissions ? [...traveler.permissions] : [PERMISSION.OBSERVE, PERMISSION.DECIDE],
+      permissions,
       // The label is the child's to interpret: a module path, a directory, an
       // environment name. The pipe id is only the name the parent checks.
       pack: label ?? id,
