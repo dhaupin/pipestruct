@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (one-hundred-ninth through one-hundred-twelfth hardening passes staged after the one-hundred-eighth was promoted at #263 and recorded at #264, `f5a1bd5`: 847 tests, version 1.0.0, doctor PASS, hundred and seven changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (one-hundred-ninth through one-hundred-twentieth hardening passes promoted at #265, `35a6e9c`: 847 tests, version 1.0.0, doctor PASS, hundred and seven changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1009,7 +1009,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/hooks.test.mjs` covers the frozen manifest.
 - [x] `docs/reference/pipe-contract.md` and two changelog fragments record the passes; no tag is created.
 
-## 1.1.0 - hardening passes one-hundred-ninth through one-hundred-twelfth (2026-12-21)
+## 1.1.0 - hardening passes one-hundred-ninth through one-hundred-twelfth (2026-12-21, promoted at #265)
 - [x] `src/stages.mjs` pins a cast member's id, layer, groups, permissions, objects, may and assert once; a stateful getter cannot leave a TypeError during narrowing.
 - [x] `src/contract.mjs` copies and freezes a receipt's attribution and outcome, so nested evidence cannot be relabelled.
 - [x] `src/harness.mjs` freezes a run's receipts and queue, so the result cannot be extended after the run.
