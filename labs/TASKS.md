@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (one-hundred-eighty-first through one-hundred-ninetieth hardening passes staged after #280, `19ef410`: 907 tests, version 1.0.0, doctor PASS, hundred and fifteen changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (one-hundred-eighty-first through one-hundred-ninetieth hardening passes promoted at #281, `650a705`: 907 tests, version 1.0.0, doctor PASS, hundred and fifteen changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1048,7 +1048,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 ## 1.1.0 - hardening passes one-hundred-fifty-first through one-hundred-sixtieth (2026-12-21, promoted at #275)
 ## 1.1.0 - hardening passes one-hundred-sixty-first through one-hundred-seventieth (2026-12-21, promoted at #277)
 ## 1.1.0 - hardening passes one-hundred-seventy-first through one-hundred-eightieth (2026-12-21, promoted at #279)
-## 1.1.0 - hardening passes one-hundred-eighty-first through one-hundred-ninetieth (2026-12-21)
+## 1.1.0 - hardening passes one-hundred-eighty-first through one-hundred-ninetieth (2026-12-21, promoted at #281)
 - [x] `src/refusals.mjs`: a write opens with `O_NOFOLLOW` and truncates only after the regular-file check.
 - [x] `src/ledger.mjs`: a lock held by a live pid is not broken as stale.
 - [x] `src/harness.mjs`, `services/token-bucket`: the budget is checked before the pace token, and `release` returns a token without crossing capacity.
