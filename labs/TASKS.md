@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (one-hundred-forty-first through one-hundred-fiftieth hardening passes staged after the one-hundred-fortieth was promoted at #269, `1419e8b`: 871 tests, version 1.0.0, doctor PASS, hundred and ten changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (one-hundred-forty-first through one-hundred-fiftieth hardening passes promoted at #271, `f625dc7`: 871 tests, version 1.0.0, doctor PASS, hundred and ten changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1036,7 +1036,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `src/refusals.mjs`: an options getter that throws is `bad_usage`.
 - [x] Tests cover each edge; `spec/SPEC.md` and `docs/reference/pipe-contract.md` record the rules; no tag is created.
 
-## 1.1.0 - hardening passes one-hundred-forty-first through one-hundred-fiftieth (2026-12-21)
+## 1.1.0 - hardening passes one-hundred-forty-first through one-hundred-fiftieth (2026-12-21, promoted at #271)
 - [x] `src/budget.mjs`: a reset with a null subject value is `bad_event` instead of clearing every row.
 - [x] `src/mash.mjs`, `src/renderings.mjs`, `src/table.mjs`, `src/trace.mjs`, `src/agent.mjs`, `src/fabric.mjs`: throwing declaration, option and lookup getters are the door's own refusal code.
 - [x] `src/copy.mjs`: a value the copy cannot read is `bad_event`; a revoked Proxy no longer leaks a `TypeError`.
