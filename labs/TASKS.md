@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (ninety-second hardening pass staged after the ninety-first was promoted at #243 and recorded at #244, `9f11c41`: 818 tests, version 1.0.0, doctor PASS, ninety-one changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (ninety-second hardening pass promoted at #245, `bcbf3a1`: 818 tests, version 1.0.0, doctor PASS, ninety-one changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -923,7 +923,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the rule.
 - [x] `changelog.d/hardening-cache-entry-copy.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the ninety-second hardening pass (2026-12-21)
+## 1.1.0 - the ninety-second hardening pass (2026-12-21, promoted at #245)
 - [x] `connectors/github-rest/gate.js` pins the cache entry read at `store.get` as both the validator and the 304 body, so `store.run` cannot substitute another entry.
 - [x] A 304 is refused unless the gate sent a non-empty validator.
 - [x] `sendPlan` and `sendReads` copy the transport response once and freeze its headers and body before backoff and the receipt read it.
