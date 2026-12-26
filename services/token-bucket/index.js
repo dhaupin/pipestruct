@@ -18,12 +18,25 @@ export function createTokenBucket(options = {}) {
   }
   if (typeof now !== 'function') refuse('bad_event', 'a bucket needs a clock function');
 
+  const readNow = () => {
+    let value;
+    try {
+      value = now();
+    } catch (error) {
+      refuse('bad_event', `a bucket clock could not be read: ${error?.message ?? String(error)}`);
+    }
+    if (!Number.isFinite(value)) {
+      refuse('bad_event', `a bucket clock is a finite number, got ${show(value)}`);
+    }
+    return value;
+  };
+
   let tokens = capacity;
-  let last = now();
+  let last = readNow();
   let timer = null;
 
   const refill = () => {
-    const at = now();
+    const at = readNow();
     const gained = ((at - last) / 1000) * refillPerSecond;
     if (gained > 0) {
       tokens = Math.min(capacity, tokens + gained);
@@ -38,7 +51,17 @@ export function createTokenBucket(options = {}) {
 
     start() {
       if (timer) return service;
-      timer = setInterval(refill, 1000);
+      // A background tick cannot throw into node's timer loop. If the clock
+      // fails the bucket stops rather than taking the process down, and the
+      // last token count stays honest.
+      timer = setInterval(() => {
+        try {
+          refill();
+        } catch {
+          clearInterval(timer);
+          timer = null;
+        }
+      }, 1000);
       timer.unref?.();
       return service;
     },

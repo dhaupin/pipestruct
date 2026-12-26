@@ -368,7 +368,10 @@ export function fanoutFor(options = {}) {
     const plans = trace.entries.filter((entry) => entry.phase === 'plan');
     const settles = trace.entries.filter((entry) => entry.phase === 'settle');
     const count = (name) => plans.filter((plan) => plan.action === name).length;
-    const settledDeferrals = settles.filter((settle) => settle.outcome?.deferred === true).length;
+    // A plan that deferred is not a forward, however it was planned. Counting
+    // plans alone reported one call as both forwarded and deferred.
+    const deferredEvents = new Set(settles.filter((settle) => settle.outcome?.deferred === true).map((settle) => settle.event));
+    const plannedDefer = new Set(plans.filter((plan) => plan.action === 'defer').map((plan) => plan.event));
     const last = plans[plans.length - 1]?.attribution;
     return {
       trace: { sha256: hash, location: path },
@@ -377,8 +380,8 @@ export function fanoutFor(options = {}) {
       mode: trace.mode ?? null,
       action: actionOf(trace),
       events: plans.length,
-      forwards: count('forward') + count('degrade'),
-      deferred: count('defer') + settledDeferrals,
+      forwards: plans.filter((plan) => (plan.action === 'forward' || plan.action === 'degrade') && !deferredEvents.has(plan.event)).length,
+      deferred: plannedDefer.size + [...deferredEvents].filter((event) => !plannedDefer.has(event)).length,
       dropped: count('drop'),
       merged: count('merge'),
       budget: Number.isInteger(trace.budget) ? trace.budget : null,

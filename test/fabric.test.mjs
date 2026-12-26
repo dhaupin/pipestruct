@@ -407,3 +407,12 @@ test('a fabric group declaration getter that throws is schema_violation', () => 
     (error) => error instanceof PipeRefusal && error.code === 'schema_violation',
   );
 });
+
+test('a fabric validation value whose field throws is schema_violation', () => {
+  const fabric = createFabric();
+  fabric.schema({ id: 'shape', fields: { name: 'string' } });
+  assert.throws(
+    () => fabric.validate({ schema: 'shape/1', value: new Proxy({ name: 'x' }, { get(target, key) { if (key === 'name') throw new Error('boom'); return target[key]; } }) }),
+    (error) => error instanceof PipeRefusal && error.code === 'schema_violation',
+  );
+});

@@ -55,6 +55,19 @@ export function planWrites(operations, options = {}) {
     if (!own || typeof own.id !== 'string' || own.id.length === 0) {
       refuse('bad_event', 'every operation needs an id');
     }
+    if (typeof own.method !== 'string' || own.method.length === 0) {
+      refuse('bad_event', `${own.id}: an operation needs a method`);
+    }
+    if (typeof own.path !== 'string' || own.path.length === 0) {
+      refuse('bad_event', `${own.id}: an operation needs a path`);
+    }
+    if (UNSENDABLE.test(own.method) || UNSENDABLE.test(own.path)) {
+      refuse('bad_event', `${own.id}: a method or path carrying a control character cannot become a request line`);
+    }
+    const seq = own.seq;
+    if (seq !== undefined && seq !== null && !Number.isInteger(seq)) {
+      refuse('bad_event', `${own.id}: a sequence is a whole number, got ${show(seq)}`);
+    }
     // A payload is a JSON wire, so the call carries the parsed wire copy, not
     // the caller's object. A classifier or a transport that mutates the
     // payload used to change the receipt after `payloadJson` had already named
@@ -89,6 +102,23 @@ export function planWrites(operations, options = {}) {
     if (!OP_CLASSES.includes(classified.class)) {
       refuse('bad_event', `${own.id}: the classifier returned class ${show(classified.class)}`);
     }
+    const key = classified.key ?? null;
+    if (key !== null && (typeof key !== 'string' || key.length === 0)) {
+      refuse('bad_event', `${own.id}: a classifier key is a non-empty string or nothing`);
+    }
+    if (classified.weight !== undefined && (!Number.isInteger(classified.weight) || classified.weight < 1)) {
+      refuse('bad_event', `${own.id}: a classifier weight is a positive whole number`);
+    }
+    if (classified.weighed !== undefined && typeof classified.weighed !== 'boolean') {
+      refuse('bad_event', `${own.id}: a classifier weighed flag is a boolean`);
+    }
+    if (classified.abort !== undefined && typeof classified.abort !== 'boolean') {
+      refuse('bad_event', `${own.id}: a classifier abort flag is a boolean`);
+    }
+    if (classified.subject !== undefined && classified.subject !== null
+      && (typeof classified.subject !== 'object' || Array.isArray(classified.subject))) {
+      refuse('bad_event', `${own.id}: a classifier subject is an object or null`);
+    }
     // A subject is per-call data too. A getter that answered `token` for the
     // first call and `account` for the second spent one plan from two rows, so
     // the answer is copied before any call can read it.
@@ -103,9 +133,9 @@ export function planWrites(operations, options = {}) {
       id: own.id,
       seq: Number.isInteger(own.seq) ? own.seq : index,
       class: classified.class,
-      key: classified.key,
+      key,
       why: classified.why,
-      op: Object.freeze({ method: String(own.method).toUpperCase(), path: own.path }),
+      op: Object.freeze({ method: own.method.toUpperCase(), path: own.path }),
       payload,
       payloadJson,
       weight: classified.weight ?? 1,
@@ -547,7 +577,15 @@ export async function sendPlan(plan, transport, options = {}) {
         continue;
       }
       const response = copyResponse(await transport(entry), entry.id);
-      const wait = backoff(response ?? {}, Math.floor(at / 1000));
+      let wait;
+      try {
+        wait = backoff(response ?? {}, Math.floor(at / 1000));
+      } catch (error) {
+        refuse('bad_event', `${entry.id}: a backoff function failed: ${errorText(error)}`);
+      }
+      if (wait !== null && (!Number.isFinite(wait) || wait <= 0)) {
+        refuse('bad_event', `${entry.id}: a backoff is a positive number of seconds or null, got ${show(wait)}`);
+      }
       if (wait === null) {
         sent.push(Object.freeze({ ...entry, response: response ?? null }));
         continue;
@@ -723,7 +761,15 @@ export async function sendReads(plan, transport, options = {}) {
       if (cacheKey && response && Number.isInteger(response.status) && response.status >= 200 && response.status < 300) {
         store.set(cacheKey, { etag: response.headers?.etag, body: response.body ?? null, status: response.status });
       }
-      const wait = backoff(response ?? {}, Math.floor(at / 1000));
+      let wait;
+      try {
+        wait = backoff(response ?? {}, Math.floor(at / 1000));
+      } catch (error) {
+        refuse('bad_event', `${request.id}: a backoff function failed: ${errorText(error)}`);
+      }
+      if (wait !== null && (!Number.isFinite(wait) || wait <= 0)) {
+        refuse('bad_event', `${request.id}: a backoff is a positive number of seconds or null, got ${show(wait)}`);
+      }
       if (wait === null) {
         sent.push(Object.freeze({ ...request, response: response ?? null, body: response?.body ?? null }));
         continue;

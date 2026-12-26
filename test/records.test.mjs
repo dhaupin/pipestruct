@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { ACTION } from '../src/contract.mjs';
-import { META_KEYS, RECORD_KEYS, actionOf, assertRecord, originFor, receiptFor, recipeFor, recordsFor, sha256 } from '../src/records.mjs';
+import { META_KEYS, RECORD_KEYS, actionOf, assertRecord, fanoutFor, originFor, receiptFor, recipeFor, recordsFor, sha256 } from '../src/records.mjs';
 import { createTrace } from '../src/trace.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -298,4 +298,14 @@ test('an origin meta whose field throws is schema_violation, not a TypeError', (
     }),
   };
   assert.throws(() => assertRecord(record), code('schema_violation'));
+});
+
+test('a fan-out counts a deferred forward as deferred, not as both', () => {
+  const path = traceFile(
+    [{ event: 'e1', action: 'forward', verdict: 'HELD', reason: 'allowed' }],
+    [['e1', { deferred: true, reason: 'budget exhausted, deferred', rendering: null }]],
+  );
+  const { body } = fanoutFor({ action: 'one-action', traces: [path], location: 'private/fanout.json' });
+  assert.equal(body.attempts[0].forwards, 0);
+  assert.equal(body.attempts[0].deferred, 1);
 });

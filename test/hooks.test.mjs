@@ -541,3 +541,10 @@ test('a hook registry is frozen, so run cannot be replaced after registration', 
   const hooks = createHooks();
   assert.throws(() => { hooks.run = () => true; }, TypeError);
 });
+
+test('a hook registration whose fields throw is hook_capability, not a TypeError', () => {
+  assert.throws(
+    () => createHooks().register(new Proxy({}, { ownKeys() { throw new Error('boom'); } })),
+    (error) => error instanceof PipeRefusal && error.code === 'hook_capability',
+  );
+});

@@ -151,6 +151,9 @@ test('a bucket refuses a configuration that is not a pace', () => {
     { refillPerSecond: NaN },
     { refillPerSecond: Infinity },
     { now: 5 },
+    { now: () => NaN },
+    { now: () => Infinity },
+    { now: () => { throw new Error('boom'); } },
   ]) {
     assert.throws(() => createTokenBucket(bad), (error) => error instanceof PipeRefusal && error.code === 'bad_event',
       `expected a refusal for ${JSON.stringify(bad)}`);

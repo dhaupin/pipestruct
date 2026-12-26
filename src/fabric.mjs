@@ -269,7 +269,13 @@ export function createFabric() {
       }
       for (const [field, type] of Object.entries(shape.fields)) {
         if (!Object.prototype.hasOwnProperty.call(value, field)) continue;
-        if (!matches(type, value[field])) {
+        let fieldValue;
+        try {
+          fieldValue = value[field];
+        } catch (error) {
+          refuse('schema_violation', `${name}: ${field} could not be read: ${show(error)}`);
+        }
+        if (!matches(type, fieldValue)) {
           refuse('schema_violation', `${name}: ${field} is not ${type}`);
         }
       }
@@ -280,8 +286,8 @@ export function createFabric() {
     // declaring by hand, so a shipped registry cannot arrive with a grant the
     // vocabulary does not allow.
     load(request) {
-      const { document } = { ...assertShape(request, 'a registry load') };
-      const ownDocument = { ...assertShape(document, 'registry document') };
+      const { document } = copyShape(request, 'a registry load');
+      const ownDocument = copyShape(document, 'registry document');
       const schemas = optionalList(ownDocument.schemas, 'the registry schemas');
       const objects = optionalList(ownDocument.objects, 'the registry objects');
       const groups = optionalList(ownDocument.groups, 'the registry groups');

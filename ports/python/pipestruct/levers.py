@@ -80,11 +80,18 @@ def coalesce(events):
     for event in events:
         if event["class"] != OP_CLASS["COALESCIBLE"]:
             refuse("bad_event", "%s is %s, not coalescible" % (event["id"], event["class"]))
-        if event["key"] in latest:
-            superseded.append(latest[event["key"]]["id"])
+        # A keyless write is its own group, named by its id. The JavaScript
+        # harness uses the same fallback, so the flush cannot disagree.
+        key = event.get("key")
+        if key is None:
+            key = event["id"]
+        if not isinstance(key, str) or not key:
+            refuse("bad_event", "%s has no merge key, so there is no group to coalesce" % event["id"])
+        if key in latest:
+            superseded.append(latest[key]["id"])
         else:
-            order.append(event["key"])
-        latest[event["key"]] = event
+            order.append(key)
+        latest[key] = event
     return {"merged": [latest[key] for key in order], "superseded": superseded}
 
 
@@ -112,8 +119,12 @@ def squash(events, ident=None):
 
 
 def defer_event(event, at=0, max_age_ms=None):
+    if not isinstance(event, dict):
+        refuse("bad_event", "a deferral names an event")
+    if not isinstance(at, int) or isinstance(at, bool):
+        refuse("bad_event", "a deferral clock is a whole number")
     if not isinstance(max_age_ms, int) or isinstance(max_age_ms, bool) or max_age_ms <= 0:
-        refuse("no_max_age", "%s was deferred with maxAgeMs=%s" % (event["id"], max_age_ms))
+        refuse("no_max_age", "%s was deferred with maxAgeMs=%s" % (event.get("id"), max_age_ms))
     queued = dict(event)
     queued["deferredAt"] = at
     queued["expiresAt"] = at + max_age_ms
