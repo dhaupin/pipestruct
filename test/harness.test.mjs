@@ -520,3 +520,10 @@ test('a rendering whose transport throws is transport_failed and keeps its recei
     tier: 'private',
   }), (error) => error.code === 'transport_failed');
 });
+
+test('an event whose fields throw is bad_event at normalize', () => {
+  assert.throws(
+    () => normalizeEvent(new Proxy({}, { ownKeys() { throw new Error('boom'); } })),
+    (error) => error.code === 'bad_event',
+  );
+});

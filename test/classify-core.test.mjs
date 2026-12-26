@@ -243,3 +243,11 @@ test('a provider callback that throws is bad_event, not a stack', () => {
     rules: [],
   }).subject({ method: 'PATCH', path: '/things/7' }));
 });
+
+test('a provider rule whose fields throw is bad_manifest, not a stack', () => {
+  const hostile = new Proxy({}, { ownKeys() { throw new Error('boom'); } });
+  assert.throws(
+    () => createClassifier({ id: 'hostile', rules: [hostile] }),
+    (error) => error.code === 'bad_manifest',
+  );
+});

@@ -1,5 +1,5 @@
 import { audit, fromJSON } from './trace.mjs';
-import { accessSync, constants, existsSync, readdirSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, lstatSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { LAYER_PERMISSIONS, OBJECT_KINDS, PERMISSIONS, createFabric } from './fabric.mjs';
@@ -250,13 +250,17 @@ const verbs = {
       // only as a directory that could hold one. A device or a FIFO would
       // accept the run and then block or fail after the events were decided,
       // which is the record arriving after the effect it was meant to witness.
-      if (existsSync(tracePath)) {
-        let info;
-        try {
-          info = statSync(tracePath);
-        } catch (error) {
-          refuse('bad_usage', `${tracePath}: ${errorText(error)}`);
-        }
+      // `lstat` rather than `existsSync`, because a dangling symlink is not
+      // "absent": `existsSync` follows the link, sees nothing, and lets the run
+      // happen only for the write at the end to refuse the link. The run's
+      // record must be placeable before its first decision.
+      let info = null;
+      try {
+        info = lstatSync(tracePath);
+      } catch (error) {
+        if (error?.code !== 'ENOENT') refuse('bad_usage', `${tracePath}: ${errorText(error)}`);
+      }
+      if (info) {
         if (info.isDirectory()) refuse('bad_usage', `${tracePath}: is a directory`);
         if (!info.isFile()) refuse('bad_usage', `${tracePath}: is not a regular file`);
         try {

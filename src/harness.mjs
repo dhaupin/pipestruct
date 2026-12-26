@@ -520,7 +520,12 @@ export function normalizeEvent(raw) {
   // prototype happens to answer. A copy of the own fields is the same rule the
   // options doors apply, and it keeps an inherited class or payload out of a
   // frozen record.
-  const own = { ...raw };
+  let own;
+  try {
+    own = { ...raw };
+  } catch (error) {
+    refuse('bad_event', `an event could not be read: ${errorText(error)}`);
+  }
   if (typeof own.id !== 'string' || own.id.length === 0) refuse('bad_event', 'event.id');
   if (typeof own.class !== 'string') refuse('bad_event', `${own.id} has no class`);
   if (!Object.values(OP_CLASS).includes(own.class)) {

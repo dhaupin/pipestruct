@@ -535,3 +535,38 @@ test('a throwing read transport is a transport_failed refusal', async () => {
     code('transport_failed'),
   );
 });
+
+test('a caller that joined after eviction still uses the flight 304', async () => {
+  const cache = createResponseCache();
+  const path = '/repos/o/r/issues/7';
+  const subject = token('ghp_1');
+  const plan = readPlan(path);
+  const key = cache.key({ subject, method: 'GET', path });
+  await sendReads(plan, () => ({ status: 200, headers: { etag: 'W/"v1"' }, body: { title: 'issue' } }), { cache, subject });
+
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  let started;
+  const began = new Promise((resolve) => { started = resolve; });
+  let calls = 0;
+  const transport = async (request) => {
+    calls += 1;
+    if (request.headers?.['if-none-match']) {
+      cache.delete(key);
+      started();
+      await held;
+      return { status: 304, headers: { etag: 'W/"v1"' } };
+    }
+    return { status: 200, headers: { etag: 'W/"v1"' }, body: { title: 'issue' } };
+  };
+
+  const first = sendReads(plan, transport, { cache, subject });
+  await began;
+  const second = sendReads(plan, transport, { cache, subject });
+  release();
+  const [one, two] = await Promise.all([first, second]);
+  assert.equal(calls, 1, 'the flight made one call');
+  assert.equal(one.sent[0].revalidated, true);
+  assert.equal(two.sent[0].revalidated, true, 'the joined caller used the flight validator');
+  assert.deepEqual(two.sent[0].body, { title: 'issue' });
+});

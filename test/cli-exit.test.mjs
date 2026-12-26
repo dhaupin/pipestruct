@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -337,6 +337,36 @@ test('a trace path that is not a regular file is refused before the run', (t) =>
     return;
   }
   const result = run('run', '--pack', pack, '--events', file('empty-fifo.json', '[]'), '--trace', fifo);
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stderr, /pipestruct_bad_usage/);
+  assert.match(result.stderr, /not a regular file/);
+});
+
+test('a trace path that is a symlink is refused before the run', (t) => {
+  const target = file('trace-target.json', 'keep me');
+  const link = join(scratch, 'trace-link.json');
+  try {
+    symlinkSync(target, link);
+  } catch {
+    t.skip('symlinks are not available');
+    return;
+  }
+  const result = run('run', '--pack', pack, '--events', file('empty-link.json', '[]'), '--trace', link);
+  assert.equal(result.status, 2, result.stderr);
+  assert.match(result.stderr, /pipestruct_bad_usage/);
+  assert.match(result.stderr, /not a regular file/);
+  assert.equal(readFileSync(target, 'utf8'), 'keep me', 'the link target was not touched');
+});
+
+test('a trace path that is a dangling symlink is refused before the run', (t) => {
+  const link = join(scratch, 'trace-dangling.json');
+  try {
+    symlinkSync(join(scratch, 'trace-absent-target.json'), link);
+  } catch {
+    t.skip('symlinks are not available');
+    return;
+  }
+  const result = run('run', '--pack', pack, '--events', file('empty-dangling.json', '[]'), '--trace', link);
   assert.equal(result.status, 2, result.stderr);
   assert.match(result.stderr, /pipestruct_bad_usage/);
   assert.match(result.stderr, /not a regular file/);

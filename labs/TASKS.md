@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (one-hundred-eighty-first through one-hundred-ninetieth hardening passes promoted at #281, `650a705`: 907 tests, version 1.0.0, doctor PASS, hundred and fifteen changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (one-hundred-ninety-first through two-hundredth hardening passes staged after #282, `2ba2773`: 917 tests, version 1.0.0, doctor PASS, hundred and sixteen changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1049,6 +1049,14 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 ## 1.1.0 - hardening passes one-hundred-sixty-first through one-hundred-seventieth (2026-12-21, promoted at #277)
 ## 1.1.0 - hardening passes one-hundred-seventy-first through one-hundred-eightieth (2026-12-21, promoted at #279)
 ## 1.1.0 - hardening passes one-hundred-eighty-first through one-hundred-ninetieth (2026-12-21, promoted at #281)
+## 1.1.0 - hardening passes one-hundred-ninety-first through two-hundredth (2026-12-21)
+- [x] `src/verbs.mjs`: a trace path is checked with `lstat`, so a link or dangling link is refused before the run.
+- [x] `connectors/github-rest/gate.js`: a joined cache flight validates a 304 against the flight's own entry.
+- [x] `src/worker.mjs`: a worker timeout of zero is refused, because zero disables the deadline.
+- [x] `src/harness.mjs`, `src/fabric.mjs`, `src/agent.mjs`, `src/classify.mjs`: extension fields are copied once and refused by name.
+- [x] `src/layers.mjs`: linked layer entries are walked or refused, nested strays are carried, and a linked root is resolved.
+- [x] Tests cover each edge; `spec/SPEC.md` and runtime docs record the rules; no tag is created.
+
 - [x] `src/refusals.mjs`: a write opens with `O_NOFOLLOW` and truncates only after the regular-file check.
 - [x] `src/ledger.mjs`: a lock held by a live pid is not broken as stale.
 - [x] `src/harness.mjs`, `services/token-bucket`: the budget is checked before the pace token, and `release` returns a token without crossing capacity.

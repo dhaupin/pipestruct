@@ -841,8 +841,14 @@ export async function sendReads(plan, transport, options = {}) {
         // this caller happened to read before joining the flight. A cache that
         // changed between `get` and `run` used to pair one validator with
         // another entry's body.
+        // The flight carries the entry its loader actually sent, which is
+        // what a second caller that joined after an eviction does not have.
+        // Requiring this caller's own `conditional` refused a legal 304 when
+        // the first caller was the one holding the etag.
         const validated = flight.cached;
-        if (!validated || !conditional) refuse('bad_event', `${request.id}: the transport answered 304 to a request with no etag`);
+        if (!validated || typeof validated.etag !== 'string' || validated.etag.length === 0) {
+          refuse('bad_event', `${request.id}: the transport answered 304 to a request with no etag`);
+        }
         try {
           store.set(cacheKey, { etag: response.headers?.etag ?? validated.etag, body: validated.body, status: validated.status });
         } catch (error) {
