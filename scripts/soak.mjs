@@ -137,7 +137,7 @@ for (let block = 0; block < blocks; block += 1) {
   // A block is a window. Every row turns over at its boundary, because a budget
   // that never resets is not a rate limit, it is a lifetime quota - and a gate
   // that never resets spends its week deferring work it already paid for.
-  budgets.reset({ kind: 'token', value: null });
+  budgets.resetAll();
   // Three tokens share the week, and each has its own row inside the window.
   const subject = { kind: 'token', value: TOKENS[block % TOKENS.length] };
   const { sent, deferred } = await sendPlan(plan, transport, {

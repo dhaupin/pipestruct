@@ -488,3 +488,12 @@ test('a reset with no subject value is refused instead of clearing every row', (
   );
   assert.equal(budgets.peek(token('a')).spent, 1, 'the other row still holds its spend');
 });
+
+test('a whole-table reset is explicit, so a window boundary is not a missing subject', () => {
+  const budgets = createSubjectBudgets({ limit: 5 });
+  budgets.spend(token('a'));
+  budgets.spend(token('b'));
+  assert.equal(budgets.resetAll(), true);
+  assert.equal(budgets.peek(token('a')).spent, 0);
+  assert.equal(budgets.peek(token('b')).spent, 0);
+});
