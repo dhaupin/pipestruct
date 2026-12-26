@@ -345,3 +345,14 @@ test('a backoff that throws or answers a non-wait is bad_event, not a TypeError'
     await assert.rejects(sendReads(planWrites([{ id: 'r', method: 'GET', path: `${R}/issues/7` }]), () => ({ status: 200 }), { backoff }), code('bad_event'));
   }
 });
+
+test('a hand-built plan is checked at the transport door, not only at the planner', async () => {
+  const codec = (expected) => (error) => error?.code === expected;
+  let calls = 0;
+  const transport = () => { calls += 1; return { status: 201 }; };
+  await assert.rejects(sendPlan({ calls: [{ id: 'x', op: { method: 'PATCH', path: '/a\r\nHost: evil' } }] }, transport), codec('bad_event'));
+  await assert.rejects(sendPlan({ calls: [{ id: 'h', op: { method: 'GET', path: '/a' }, headers: { 'x-test': 'a\r\nInjected: 1' } }] }, transport), codec('bad_event'));
+  await assert.rejects(sendPlan({ calls: [{ id: 'n', op: { method: 'GET', path: '/a' }, headers: { 'x:y': 'ok' } }] }, transport), codec('bad_event'));
+  await assert.rejects(sendReads({ reads: [{ id: 'r', op: { method: 'GET', path: '/a\nHost: evil' } }] }, transport), codec('bad_event'));
+  assert.equal(calls, 0, 'nothing reached the transport');
+});

@@ -110,7 +110,12 @@ export function initTraveler(document) {
   if (!document || typeof document !== 'object' || Array.isArray(document)) {
     refuse('schema_violation', 'a traveler document is an object');
   }
-  const ownDocument = { ...document };
+  let ownDocument;
+  try {
+    ownDocument = { ...document };
+  } catch (error) {
+    refuse('schema_violation', `a traveler document could not be read: ${errorText(error)}`);
+  }
   if (!ownDocument.registry || typeof ownDocument.registry !== 'object' || Array.isArray(ownDocument.registry)) {
     refuse('schema_violation', 'a traveler document carries a registry object');
   }
@@ -172,7 +177,12 @@ export function watchTraveler(options = {}) {
   let stamp = null;
 
   return function revalidate() {
-    const now = clock();
+    let now;
+    try {
+      now = clock();
+    } catch (error) {
+      refuse('bad_usage', `a guard clock could not be read: ${errorText(error)}`);
+    }
     if (typeof now !== 'number' || !Number.isFinite(now)) {
       refuse('bad_usage', `a guard clock returns a finite number, got ${show(now)}`);
     }

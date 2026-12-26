@@ -1,0 +1,10 @@
+### Security
+- **A ledger lock is owned by a token** (`src/ledger.mjs`): a holder whose lock was broken as stale after a long transaction used to unlink whatever lock was there, including one a second run had just acquired. That let a third run into a ledger a second run was writing. The lock now carries a pid and a random token and is released only by its owner.
+- **A conditional read pairs the body its validator belongs to** (`connectors/github-rest/gate.js`): two reads share a flight keyed by subject, method and path, not by etag. A cache entry that changed between `get` and `run` made a 304 for one etag return another entry's body. The flight now returns the cached body it actually validated.
+- **A cache flight is registered before its loader runs** (`src/cache.mjs`): the async body started synchronously, so a loader that asked for its own key saw no flight and recursed.
+- **A transport request is checked at the transport door** (`connectors/github-rest/gate.js`): a hand-built plan bypassed the planner and could carry a method, path or header with a control character, a header name with a colon, or a non-object op. It is `bad_event` before the transport is called. Header values are copied and frozen on reads too.
+- **A traveler clock and document are guarded** (`src/traveler.mjs`): a throwing clock is `bad_usage`; a document whose fields throw is `schema_violation`.
+- **The file rendering records a copy** (`src/renderings.mjs`): a caller mutating its payload after `send` cannot rewrite what the rendering kept.
+- **A trace without a tier replays at the default tier** (`src/verbs.mjs`) instead of failing as `unknown_tier`.
+- **Record payload and ref fields are read through guards** (`src/records.mjs`), so a throwing getter is `schema_violation`.
+- **Tests**: `test/ledger.test.mjs`, `test/response-cache.test.mjs`, `test/gate-conformance.test.mjs`, `test/traveler.test.mjs`, `test/tiers-renderings.test.mjs`, `test/replay.test.mjs`, `test/records.test.mjs`, `test/subject-budget.test.mjs`; `spec/SPEC.md` records the lock and flight rules.

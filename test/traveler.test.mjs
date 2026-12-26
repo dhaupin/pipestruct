@@ -349,3 +349,13 @@ test('a traveler document that is not a regular file is refused, not read', () =
   if (!existsSync('/dev/zero')) return;
   assert.throws(() => loadTravelerDocument('/dev/zero'), code('traveler_corrupt'));
 });
+
+test('a guard clock that throws is bad_usage, not a stack', () => {
+  const guard = watchTraveler({
+    traveler: { id: 'tenant-a', layer: 'packs', permissions: [], objects: [] },
+    path: join(tmpdir(), 'not-read-because-the-clock-throws.json'),
+    intervalMs: 0,
+    clock: () => { throw new Error('boom'); },
+  });
+  assert.throws(guard, code('bad_usage'));
+});

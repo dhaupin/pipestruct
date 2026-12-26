@@ -327,7 +327,11 @@ const verbs = {
         seq: entry.seq ?? index,
         payload: null,
       }));
-    const rendering = resolveRendering(renderings, 'virtual', { tier: trace.tier });
+    // A trace without a tier is legal input; the same document created here
+    // would carry private, so replay reads the same default rather than
+    // failing as unknown_tier.
+    const replayTier = trace.tier ?? 'private';
+    const rendering = resolveRendering(renderings, 'virtual', { tier: replayTier });
     const budget = createBudget(trace.budget ?? 100);
     const result = foreign
       ? runForeignWorker({
@@ -337,7 +341,7 @@ const verbs = {
         events,
         rendering,
         budget,
-        tier: trace.tier,
+        tier: replayTier,
         mode: 'simulate',
       })
       : runPipe({
@@ -345,7 +349,7 @@ const verbs = {
         events,
         rendering,
         budget,
-        tier: trace.tier,
+        tier: replayTier,
         // A replay is not a live run, and the record says which it was.
         mode: 'simulate',
       });

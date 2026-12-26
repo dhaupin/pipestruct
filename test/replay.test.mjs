@@ -38,3 +38,17 @@ test('a replay compares the whole decision, not only its action', async () => {
   const result = await verbTable.replay({ tracePath: traceFile('changed', changed), packDir });
   assert.equal(result.deterministic, false, 'the action agreed and the reason did not');
 });
+
+test('a trace without a tier replays at the default tier rather than refusing', async () => {
+  const pack = await loadPack(packDir);
+  const trace = runPipe({
+    pack,
+    events: [{ id: 'e1', key: 'k', class: 'serial', seq: 0, payload: { ok: true } }],
+    rendering: rendering(),
+    budget: createBudget(10),
+  }).trace;
+  const copy = structuredClone(trace);
+  delete copy.tier;
+  const result = await verbTable.replay({ tracePath: traceFile('no-tier', copy), packDir });
+  assert.equal(result.deterministic, true);
+});

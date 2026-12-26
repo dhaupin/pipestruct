@@ -310,3 +310,15 @@ test('a ledger file that is not a regular file is refused, not read', () => {
     code('ledger_corrupt'),
   );
 });
+
+test('a holder does not remove a lock that was broken and reacquired under it', () => {
+  const path = scratch();
+  const ledger = createFileLedger(path);
+  const lock = `${path}.lock`;
+  ledger.transaction(() => {
+    // The old holder's lock was broken as stale and another run acquired it.
+    writeFileSync(lock, 'other-holder');
+    return true;
+  });
+  assert.equal(readFileSync(lock, 'utf8'), 'other-holder', 'the finishing holder left the new lock alone');
+});

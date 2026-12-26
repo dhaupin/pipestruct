@@ -309,3 +309,13 @@ test('a fan-out counts a deferred forward as deferred, not as both', () => {
   assert.equal(body.attempts[0].forwards, 0);
   assert.equal(body.attempts[0].deferred, 1);
 });
+
+test('a record payload whose field throws is schema_violation', () => {
+  const payload = new Proxy({ sha256: 'x', location: 'y' }, {
+    get(target, key) { if (key === 'sha256') throw new Error('boom'); return target[key]; },
+  });
+  assert.throws(() => assertRecord({
+    id: 'sha256:abc:receipt', kind: 'receipt', subject: 's', producer: 'p',
+    at: new Date().toISOString(), payload, meta: { action: 'forward', moved: 'm', by: 'b' },
+  }), code('schema_violation'));
+});

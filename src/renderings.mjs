@@ -1,4 +1,5 @@
 import { assertOptions, errorText, payloadJson, refuse, show } from './refusals.mjs';
+import { copyFrozen } from './copy.mjs';
 import { assertRendering } from './tiers.mjs';
 
 // Virtual, file and srv never dial. http and forge do, so they are armed
@@ -35,7 +36,10 @@ export function createRenderings(options = {}) {
         if (typeof key !== 'string' || key.length === 0) {
           refuse('bad_event', 'the file rendering names its write with a key or an event id');
         }
-        files.set(key, event.payload);
+        // The map is the caller's, so the value it keeps is the copy. A later
+        // mutation of the event's payload cannot rewrite what the rendering
+        // recorded.
+        files.set(key, copyFrozen(event.payload));
         return { ok: true, rendering: 'file', key };
       },
     }),

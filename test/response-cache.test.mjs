@@ -497,3 +497,33 @@ test('a cache key refuses a subject with no value, because null is every tenant 
     code('bad_event'),
   );
 });
+
+test('a loader that asks for its own key joins the flight instead of recursing', async () => {
+  const cache = createResponseCache();
+  let nested;
+  const outer = cache.run('k', async () => {
+    nested = cache.run('k', async () => 'inner');
+    return 'outer';
+  });
+  assert.equal(await outer, 'outer');
+  assert.equal(await nested, 'outer');
+});
+
+test('a 304 keeps the body that the etag it validated belongs to', async () => {
+  const cache = createResponseCache();
+  const plan = readPlan('/repos/o/r/issues/7');
+  const key = cache.key({ subject: token('ghp_1'), method: 'GET', path: '/repos/o/r/issues/7' });
+  cache.set(key, { etag: 'A', body: { v: 'A' }, status: 200 });
+
+  let release;
+  const transport = () => new Promise((resolve) => { release = resolve; });
+  const first = sendReads(plan, transport, { cache, subject: token('ghp_1') });
+  await new Promise((resolve) => setImmediate(resolve));
+  cache.set(key, { etag: 'B', body: { v: 'B' }, status: 200 });
+  const second = sendReads(plan, transport, { cache, subject: token('ghp_1') });
+  release({ status: 304, headers: { etag: 'A' } });
+
+  const [a, b] = await Promise.all([first, second]);
+  assert.equal(a.sent[0].body.v, 'A');
+  assert.equal(b.sent[0].body.v, 'A', 'the 304 validated A, not the B body this caller read before joining');
+});
