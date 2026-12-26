@@ -66,8 +66,15 @@ export function resolveRendering(renderings, name, options = {}) {
   // A name is a property key, and an object that cannot become a primitive
   // throws out of `hasOwnProperty` before the refusal can name it.
   if (typeof name !== 'string' || name.length === 0) refuse('unknown_rendering', show(name));
-  if (!Object.prototype.hasOwnProperty.call(renderings, name)) refuse('unknown_rendering', show(name));
-  const rendering = renderings[name];
+  let hasName;
+  let rendering;
+  try {
+    hasName = Object.prototype.hasOwnProperty.call(renderings, name);
+    rendering = hasName ? renderings[name] : undefined;
+  } catch (error) {
+    refuse('unknown_rendering', `${show(name)} could not be read: ${errorText(error)}`);
+  }
+  if (!hasName) refuse('unknown_rendering', show(name));
   if (!rendering || typeof rendering !== 'object') refuse('unknown_rendering', show(name));
   let dials;
   let send;

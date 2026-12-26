@@ -1,0 +1,11 @@
+### Security
+- **A budget reset names its subject value** (`src/budget.mjs`): `reset({kind, value: null})` cleared every row instead of refusing, so one missing value refunded every quota.
+- **A mash options getter is guarded** (`src/mash.mjs`): a throwing own getter escaped as a `TypeError` before `bad_mash`.
+- **A rendering lookup is guarded** (`src/renderings.mjs`): a throwing property on a caller's renderings table escaped as a `TypeError` instead of `unknown_rendering`.
+- **A table declaration and its rules are guarded** (`src/table.mjs`): a throwing getter reached a spread as a `TypeError` instead of `bad_manifest`.
+- **A trace plan entry is guarded** (`src/trace.mjs`): a throwing entry getter was a `TypeError` rather than `bad_usage`.
+- **A copy of an unreadable value is `bad_event`** (`src/copy.mjs`): a Proxy could throw out of `Array.isArray`, `Object.keys` or a field read, so `copyFrozen` now refuses instead of leaking a stack. A revoked Proxy is covered too.
+- **A record key read is guarded** (`src/records.mjs`): a payload whose keys throw is `schema_violation`, not a `TypeError` out of `assertKeys`.
+- **An agent definition and gate are guarded** (`src/agent.mjs`): a throwing own field or gate field is `bad_manifest`.
+- **A fabric object declaration is guarded** (`src/fabric.mjs`): a throwing declaration getter is `schema_violation`.
+- **Tests**: `test/subject-budget.test.mjs`, `test/mash.test.mjs`, `test/tiers-renderings.test.mjs`, `test/table.test.mjs`, `test/trace.test.mjs`, `test/contract.test.mjs`, `test/records.test.mjs`, `test/agent-runtime.test.mjs` and `test/fabric.test.mjs`; `spec/SPEC.md` states the reset rule.

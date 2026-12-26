@@ -76,7 +76,13 @@ export function packFromTable(declaration) {
   if (!declaration || typeof declaration !== 'object' || Array.isArray(declaration)) {
     refuse('bad_manifest', 'a table pack is an object carrying an id, rules and a fallback');
   }
-  const { id, title = null, properties = [], rules, fallback: rawFallback } = { ...declaration };
+  let own;
+  try {
+    own = { ...declaration };
+  } catch (error) {
+    refuse('bad_manifest', `a table declaration could not be read: ${show(error)}`);
+  }
+  const { id, title = null, properties = [], rules, fallback: rawFallback } = own;
   if (!Array.isArray(properties)) refuse('bad_manifest', `${id}: properties must be an array`);
   if (typeof id !== 'string' || id.length === 0) refuse('bad_manifest', 'a table pack needs an id');
   if (!Array.isArray(rules)) refuse('bad_manifest', `${id}: rules must be an array`);
@@ -90,7 +96,12 @@ export function packFromTable(declaration) {
     if (!rawRule || typeof rawRule !== 'object' || Array.isArray(rawRule)) {
       refuse('bad_manifest', `${id}: rule ${index} is not an object`);
     }
-    const rule = { ...rawRule };
+    let rule;
+    try {
+      rule = { ...rawRule };
+    } catch (error) {
+      refuse('bad_manifest', `${id}: rule ${index} could not be read: ${show(error)}`);
+    }
     assertWhen(`${id}: rule ${index} when`, rule.when);
     const when = copyFrozen({ ...rule.when });
     const hasThen = rule.then !== undefined;

@@ -160,3 +160,11 @@ test('a renderings table is frozen, so a virtual rendering cannot be swapped for
   assert.throws(() => { renderings.virtual = renderings.http; }, TypeError);
   assert.throws(() => { renderings.virtual.dials = true; }, TypeError);
 });
+
+test('a rendering lookup whose property throws is unknown_rendering, not a TypeError', () => {
+  const renderings = { get http() { throw new Error('boom'); } };
+  assert.throws(
+    () => resolveRendering(renderings, 'http'),
+    (error) => error instanceof PipeRefusal && error.code === 'unknown_rendering',
+  );
+});

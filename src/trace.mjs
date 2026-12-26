@@ -31,7 +31,13 @@ export function createTrace(options = {}) {
       // The trace is append-only. The entry and everything nested in it is
       // copied before it is stored, so a caller that keeps the object it
       // planned with cannot rewrite the record after the effect it names.
-      entries.push(copyFrozen({ phase: 'plan', ...entry }));
+      let own;
+      try {
+        own = { phase: 'plan', ...entry };
+      } catch (error) {
+        refuse('bad_usage', `a trace plan entry could not be read: ${show(error)}`);
+      }
+      entries.push(copyFrozen(own));
     },
     settle(event, outcome) {
       entries.push(copyFrozen({ phase: 'settle', event, outcome }));

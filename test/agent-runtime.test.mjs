@@ -144,3 +144,19 @@ test('an agent refusal names an unprintable agent or classifier without throwing
     (error) => code('bad_manifest')(error) && /Symbol\(classifier\)/.test(error.detail),
   );
 });
+
+test('an agent definition or gate whose fields throw is bad_manifest, not a TypeError', () => {
+  assert.throws(
+    () => assertAgent(new Proxy({}, { ownKeys() { throw new Error('boom'); } })),
+    (error) => error?.code === 'bad_manifest',
+  );
+  assert.throws(
+    () => assertAgent({
+      name: 'once',
+      description: 'a definition',
+      tools: ['terminal'],
+      gate: new Proxy({}, { ownKeys() { throw new Error('boom'); } }),
+    }),
+    (error) => error?.code === 'bad_manifest',
+  );
+});

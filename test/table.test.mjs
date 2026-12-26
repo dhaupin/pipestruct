@@ -219,3 +219,18 @@ test('a table pack is frozen, so decide cannot be replaced after load', () => {
   const loaded = pack();
   assert.throws(() => { loaded.decide = () => ({ verdict: 'HELD', action: 'drop', reason: 'forged' }); }, TypeError);
 });
+
+test('a table declaration getter that throws is bad_manifest, not a TypeError', () => {
+  assert.throws(
+    () => packFromTable({ get id() { throw new Error('boom'); } }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_manifest',
+  );
+  assert.throws(
+    () => packFromTable({
+      id: 'rules-once',
+      fallback: { verdict: 'HELD', action: 'forward', reason: 'r' },
+      rules: [new Proxy({}, { ownKeys() { throw new Error('boom'); } })],
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_manifest',
+  );
+});

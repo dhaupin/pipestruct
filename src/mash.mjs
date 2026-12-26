@@ -19,7 +19,13 @@ export function mash(packs, options = {}) {
   if (options === null || typeof options !== 'object' || Array.isArray(options)) {
     refuse('bad_mash', 'a mash takes an options object');
   }
-  const { id } = { ...options };
+  let own;
+  try {
+    own = { ...options };
+  } catch (error) {
+    refuse('bad_mash', `a mash options could not be read: ${errorText(error)}`);
+  }
+  const { id } = own;
   if (id !== undefined && (typeof id !== 'string' || id.length === 0)) {
     refuse('bad_mash', 'a mash id is a non-empty string');
   }

@@ -155,8 +155,14 @@ export function assertAgent(data, options = {}) {
   if (!data || typeof data !== 'object') refuse('bad_manifest', 'an agent definition needs front matter');
   // The schema is closed over the fields the caller wrote, not over whatever
   // its prototype happens to answer. A copy of the own fields makes an
-  // inherited `name` or `gate` a missing field rather than a free pass.
-  const own = { ...data };
+  // inherited `name` or `gate` a missing field rather than a free pass, and a
+  // getter that throws is a refusal rather than a TypeError from the reader.
+  let own;
+  try {
+    own = { ...data };
+  } catch (error) {
+    refuse('bad_manifest', `an agent definition could not be read: ${show(error)}`);
+  }
   for (const key of Object.keys(own)) {
     if (!AGENT_FIELDS.includes(key)) refuse('bad_manifest', `agent field "${key}" is not in the schema (${AGENT_FIELDS.join(', ')})`);
   }
@@ -203,7 +209,12 @@ export function assertAgent(data, options = {}) {
 function assertGate(gate, name) {
   if (gate === undefined || gate === null) return null;
   if (typeof gate !== 'object' || Array.isArray(gate)) refuse('bad_manifest', `${name} has a gate that is not a map`);
-  const own = { ...gate };
+  let own;
+  try {
+    own = { ...gate };
+  } catch (error) {
+    refuse('bad_manifest', `${name} gate could not be read: ${show(error)}`);
+  }
   for (const key of Object.keys(own)) {
     if (!GATE_FIELDS.includes(key)) refuse('bad_manifest', `${name} gate field "${key}" is not in the schema (${GATE_FIELDS.join(', ')})`);
   }

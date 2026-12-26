@@ -393,3 +393,10 @@ test('a fabric is frozen, so its grants cannot be replaced after creation', () =
   const fabric = createFabric();
   assert.throws(() => { fabric.init = () => ({ id: 'forged' }); }, TypeError);
 });
+
+test('a fabric object declaration getter that throws is schema_violation, not a TypeError', () => {
+  assert.throws(
+    () => createFabric().object(new Proxy({}, { ownKeys() { throw new Error('boom'); } })),
+    (error) => error instanceof PipeRefusal && error.code === 'schema_violation',
+  );
+});
