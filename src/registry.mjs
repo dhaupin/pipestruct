@@ -13,15 +13,24 @@ export function createRegistry() {
       const { id, tier = 'staging', budget = 100 } = assertOptions(options, 'registry.provision');
       if (typeof id !== 'string' || id.length === 0) refuse('bad_usage', 'instance id');
       if (instances.has(id)) refuse('bad_usage', `instance ${id} already exists`);
-      const instance = {
+      let armedKey = null;
+      const instance = Object.freeze({
         id,
         tier: assertTier(tier),
         budget: createBudget(budget),
         state: new Map(),
         queue: [],
         traces: [],
-        armedKey: null,
-      };
+        // The key is mutable while the instance exists, but the identity and
+        // the budget are not. Freezing the record stopped a caller replacing
+        // the tier after provisioning; the accessor keeps arm and revoke working.
+        get armedKey() {
+          return armedKey;
+        },
+        set armedKey(value) {
+          armedKey = value;
+        },
+      });
       instances.set(id, instance);
       return { ok: true, verb: 'provision', id, tier: instance.tier, budget: instance.budget.limit };
     },
@@ -80,5 +89,5 @@ export function createRegistry() {
     },
   };
 
-  return registry;
+  return Object.freeze(registry);
 }

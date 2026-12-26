@@ -158,4 +158,5 @@ test('a rendering still counts the bytes of a payload JSON can carry', async () 
 test('a renderings table is frozen, so a virtual rendering cannot be swapped for a dialing one', () => {
   const renderings = createRenderings();
   assert.throws(() => { renderings.virtual = renderings.http; }, TypeError);
+  assert.throws(() => { renderings.virtual.dials = true; }, TypeError);
 });

@@ -77,6 +77,21 @@ export function createTenants(options = {}) {
   if (!tenants || typeof tenants !== 'object' || Array.isArray(tenants)) {
     refuse('bad_tenant', 'the tenant table is an object keyed by tenant id');
   }
+  // A clock is extension input, so every read is bounded. A throw or a
+  // non-finite answer became a raw rejection out of `credential` on the fast
+  // path, after a credential had already been minted.
+  const clockNow = () => {
+    let value;
+    try {
+      value = now();
+    } catch (error) {
+      refuse('bad_tenant', `a tenant table clock could not be read: ${errorText(error)}`);
+    }
+    if (!Number.isFinite(value)) {
+      refuse('bad_tenant', `a tenant table clock is a finite number, got ${show(value)}`);
+    }
+    return value;
+  };
   const rows = new Map();
   for (const [id, row] of Object.entries(tenants)) {
     rows.set(id, checkRow(id, row, mint));
@@ -131,7 +146,7 @@ export function createTenants(options = {}) {
       // caller that asks while it is running, so a burst of requests at the
       // moment a token expires mints once rather than once per request.
       async credential() {
-        if (current && (current.expiresAt === null || current.expiresAt - now() > REMAINING_MS)) {
+        if (current && (current.expiresAt === null || current.expiresAt - clockNow() > REMAINING_MS)) {
           return current.token;
         }
         if (inFlight) return inFlight;
@@ -142,7 +157,7 @@ export function createTenants(options = {}) {
               refuse('credential_unavailable', `${row.id}: mint returned no credential`);
             }
             const token = checkToken(minted.token, row.id);
-            if (!Number.isFinite(minted.expiresAt) || minted.expiresAt <= now()) {
+            if (!Number.isFinite(minted.expiresAt) || minted.expiresAt <= clockNow()) {
               refuse('credential_unavailable', `${row.id}: mint returned a credential that is already expired`);
             }
             current = { token, expiresAt: minted.expiresAt };

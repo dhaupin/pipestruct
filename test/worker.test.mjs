@@ -133,7 +133,7 @@ export default {
   },
 };
 `);
-  const events = [{ id: 'e1', key: 'k', class: 'serial', seq: '7', payload: { ok: true } }];
+  const events = [{ id: 'e1', key: 'k', class: 'serial', seq: 7, payload: { ok: true } }];
   const decide = ({ event }) => ({
     verdict: 'HELD',
     action: event.seq === 0 ? 'forward' : 'drop',

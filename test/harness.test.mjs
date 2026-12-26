@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { ACTION, OP_CLASS, VERDICT } from '../src/contract.mjs';
 import { createBudget } from '../src/levers.mjs';
 import { createRenderings, resolveRendering } from '../src/renderings.mjs';
-import { runPipe } from '../src/harness.mjs';
+import { normalizeEvent, runPipe } from '../src/harness.mjs';
 import { PipeRefusal } from '../src/refusals.mjs';
 import { audit } from '../src/trace.mjs';
 import coalescePack from '../packs/public/pipe-write-coalesce/index.js';
@@ -452,4 +452,47 @@ test('a nested value the freeze cannot read is a refusal, not a stack', () => {
     }),
     (error) => error instanceof PipeRefusal && error.code === 'bad_event' && /could not be read/.test(error.detail),
   );
+});
+
+test('a sequence that is present but not a whole number is refused, not defaulted', () => {
+  assert.throws(
+    () => normalizeEvent({ id: 'e1', class: OP_CLASS.SERIAL, seq: '1' }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_event' && /seq/.test(error.detail),
+  );
+});
+
+test('a trace is read once, so its plan cannot pass the shape check and change the call', () => {
+  let reads = 0;
+  const trace = {
+    get plan() {
+      reads += 1;
+      return reads === 1 ? () => {} : null;
+    },
+    settle() {},
+    toJSON() { return { schema: 'trace: 1', pipe: 'p', entries: [] }; },
+  };
+  runPipe({
+    pack: { id: 'trace-once', decide: () => ({ verdict: 'HELD', action: 'forward', reason: 'r' }) },
+    events: [{ id: 'e1', class: OP_CLASS.SERIAL, seq: 0 }],
+    rendering: virtual(),
+    budget: createBudget(1),
+    trace,
+  });
+  assert.equal(reads, 1);
+});
+
+test('a stage phase is read once, even when the stage is a caller-made shape', () => {
+  let phaseReads = 0;
+  const stage = {
+    name: 'request/before',
+    lifecycle: 'request',
+    get phase() {
+      phaseReads += 1;
+      return 'during';
+    },
+    step() {},
+    traveler: null,
+  };
+  runPipe({ pack: { id: 'stage-once', decide: () => ({ verdict: 'HELD', action: 'forward', reason: 'r' }) }, events: [], rendering: virtual(), budget: createBudget(1), stage });
+  assert.equal(phaseReads, 1);
 });

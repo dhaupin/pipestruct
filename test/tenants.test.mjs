@@ -178,3 +178,19 @@ test('a token the connector cannot send is refused there too, not written into a
   assert.equal(request.headers.authorization, 'Bearer ghp_ok');
   assert.equal(github.build({ event: event() }).headers.authorization, undefined);
 });
+
+test('a tenant clock is read through a bounded door, so a throwing clock is a refusal', async () => {
+  let calls = 0;
+  const table = createTenants({
+    tenants: { acme: { installation: 7 } },
+    mint: async () => ({ token: 'ghp_minted', expiresAt: 2000 }),
+    now: () => {
+      calls += 1;
+      if (calls === 1) return 1000;
+      throw new Error('clock broke');
+    },
+  });
+  const handle = table.for('acme');
+  assert.equal(await handle.credential(), 'ghp_minted');
+  await assert.rejects(handle.credential(), refusal('bad_tenant'));
+});

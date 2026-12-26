@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (one-hundred-twenty-first through one-hundred-thirtieth hardening passes promoted at #267, `8d9f7db`: 856 tests, version 1.0.0, doctor PASS, hundred and eight changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (one-hundred-thirty-first through one-hundred-fortieth hardening passes staged after the one-hundred-thirtieth was promoted at #267, `8d9f7db`: 862 tests, version 1.0.0, doctor PASS, hundred and nine changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1026,6 +1026,15 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `src/worker-child.mjs`: a pack entry's id, decide and appliesTo are read once, and a non-string id is announced through `show`.
 - [x] `src/harness.mjs`: mixed merge modes for one key are `bad_decision` at plan time.
 - [x] Tests cover each edge; `spec/worker.md` and `docs/reference/pipe-contract.md` record the wire rules; no tag is created.
+
+## 1.1.0 - hardening passes one-hundred-thirty-first through one-hundred-fortieth (2026-12-21)
+- [x] `src/registry.mjs`: a provisioned instance and the table are frozen; the armed key moves through an accessor.
+- [x] `src/tenants.mjs`: a throwing or non-finite clock is `bad_tenant` instead of a raw rejection.
+- [x] `src/harness.mjs`: a present non-integer `seq` is `bad_event`, and a stage and a trace are read once.
+- [x] `src/stages.mjs`, `src/trace.mjs`, `src/renderings.mjs`: a done summary, audit findings and each rendering object are frozen.
+- [x] `src/worker.mjs`: a worker spec's command is a frozen copy.
+- [x] `src/refusals.mjs`: an options getter that throws is `bad_usage`.
+- [x] Tests cover each edge; `spec/SPEC.md` and `docs/reference/pipe-contract.md` record the rules; no tag is created.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

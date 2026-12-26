@@ -322,7 +322,9 @@ test('a worker.json label is a path inside the pack, and the spec is an object',
   write('[]');
   assert.throws(() => readWorkerSpec(dir), bad);
   write({ command: ['python3', 'worker.py'], label: 'rules.json' });
-  assert.equal(readWorkerSpec(dir).label, join(dir, 'rules.json'));
+  const workerSpec = readWorkerSpec(dir);
+  assert.equal(workerSpec.label, join(dir, 'rules.json'));
+  assert.throws(() => { workerSpec.command.push('--forged'); }, TypeError);
 });
 
 test('a worker command and label are argv, not an injection point', () => {

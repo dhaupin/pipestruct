@@ -345,5 +345,5 @@ export function readWorkerSpec(dir) {
   }
   // Without a label the child receives the directory itself; with one, the
   // label is confined to the same directory the pack lives in.
-  return { command, label: spec.label ? confineLabel(dir, spec.label, path) : dir };
+  return Object.freeze({ command: Object.freeze([...command]), label: spec.label ? confineLabel(dir, spec.label, path) : dir });
 }

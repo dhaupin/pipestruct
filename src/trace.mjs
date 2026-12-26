@@ -246,11 +246,11 @@ export function audit(trace) {
     lastSeq.set(plan.key, plan.seq);
   }
 
-  return {
+  return Object.freeze({
     ok: findings.length === 0,
     verdict: findings.length ? VERDICT.LEAKED : VERDICT.HELD,
-    findings,
-  };
+    findings: Object.freeze(findings.map((item) => Object.freeze({ ...item }))),
+  });
 }
 
 function finding(property, event, detail) {

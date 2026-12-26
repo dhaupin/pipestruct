@@ -294,3 +294,12 @@ test('a caller value that cannot be printed is still a refusal', () => {
   assert.throws(() => windowMs(weird), code('bad_manifest'));
   assert.throws(() => subjectKey({ kind: weird, value: null }), code('bad_event'));
 });
+
+test('an options getter that throws is a refusal, not a TypeError', () => {
+  const options = {
+    get lifecycle() {
+      throw new Error('boom');
+    },
+  };
+  assert.throws(() => createStage(options), code('bad_usage'));
+});

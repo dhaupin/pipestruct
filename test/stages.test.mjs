@@ -67,6 +67,8 @@ test('a stage receipt is sealed, so a caller cannot rewrite what the stage recor
   const done = stage.done();
   assert.throws(() => { done.receipts.push({ stage: 'ci/after', step: 'fake', ok: true }); }, TypeError);
   assert.throws(() => { done.receipts[0].ok = false; }, TypeError);
+  assert.throws(() => { done.ok = false; }, TypeError);
+  assert.throws(() => { done.steps.push('fake'); }, TypeError);
   assert.deepEqual(stage.receipts().map((receipt) => receipt.step), ['one']);
 });
 
