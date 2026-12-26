@@ -570,3 +570,47 @@ test('a caller that joined after eviction still uses the flight 304', async () =
   assert.equal(two.sent[0].revalidated, true, 'the joined caller used the flight validator');
   assert.deepEqual(two.sent[0].body, { title: 'issue' });
 });
+
+test('a failed cache store does not evict the entry it was replacing', () => {
+  const cache = createResponseCache({ maxEntries: 1 });
+  const key = cache.key({ subject: token('ghp_1'), method: 'GET', path: '/repos/o/r/issues/7' });
+  cache.set(key, { etag: 'W/"v1"', body: { title: 'issue' } });
+  const hostile = new Proxy({}, { ownKeys() { throw new Error('boom'); } });
+  assert.throws(() => cache.set(key, { etag: 'W/"v2"', body: hostile }), (error) => error.code === 'bad_event');
+  assert.equal(cache.get(key).etag, 'W/"v1"', 'the previous entry survived the failed store');
+});
+
+test('a custom cache flight with a throwing body is bad_event, not a stack', async () => {
+  const cache = {
+    key: () => 'k',
+    get: () => ({ etag: 'W/"v1"' }),
+    set: () => {},
+    run: async () => ({
+      cached: { etag: 'W/"v1"', status: 200, body: new Proxy({}, { ownKeys() { throw new Error('boom'); } }) },
+      response: { status: 304, headers: { etag: 'W/"v1"' } },
+    }),
+  };
+  await assert.rejects(
+    sendReads(readPlan('/repos/o/r/issues/7'), () => ({ status: 200 }), { cache, subject: token('ghp_1') }),
+    code('bad_event'),
+  );
+});
+
+test('a custom cache flight that returns no response is bad_event, not a stack', async () => {
+  const cache = { key: () => 'k', get: () => null, set: () => {}, run: async () => null };
+  await assert.rejects(
+    sendReads(readPlan('/repos/o/r/issues/7'), () => ({ status: 200 }), { cache, subject: token('ghp_1') }),
+    code('bad_event'),
+  );
+});
+
+test('a custom cache flight with a throwing response is bad_event, not a stack', async () => {
+  const cache = {
+    key: () => 'k', get: () => null, set: () => {},
+    run: async () => ({ cached: null, get response() { throw new Error('boom'); } }),
+  };
+  await assert.rejects(
+    sendReads(readPlan('/repos/o/r/issues/7'), () => ({ status: 200 }), { cache, subject: token('ghp_1') }),
+    code('bad_event'),
+  );
+});

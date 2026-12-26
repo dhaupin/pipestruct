@@ -314,3 +314,14 @@ test('an options getter that throws is a refusal, not a TypeError', () => {
   };
   assert.throws(() => createStage(options), code('bad_usage'));
 });
+
+test('readJsonFile can refuse a symlink while the default still follows one', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-read-link-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const target = join(dir, 'target.json');
+  const link = join(dir, 'link.json');
+  writeFileSync(target, '{"ok":true}');
+  symlinkSync(target, link);
+  assert.deepEqual(readJsonFile(link, 'bad_event').value, { ok: true });
+  assert.throws(() => readJsonFile(link, 'bad_event', { noFollow: true }), code('bad_event'));
+});

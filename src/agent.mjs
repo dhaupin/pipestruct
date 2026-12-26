@@ -265,7 +265,7 @@ function assertGate(gate, name) {
  * @param {string} path
  */
 export function agentFromFile(path) {
-  const text = readTextFile(path, 'bad_usage');
+  const text = readTextFile(path, 'bad_usage', { noFollow: true });
   const { data, body } = parseFrontMatter(text);
   const agent = assertAgent(data, { body });
   // One identity, not two. A file whose name disagrees with its `name` is how a

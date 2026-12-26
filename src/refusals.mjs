@@ -112,17 +112,18 @@ function readBoundedBytes(path, code, options, label) {
   if (typeof path !== 'string' || path.length === 0) {
     refuse('bad_usage', 'a file path must be a non-empty string');
   }
-  const { maxBytes = MAX_JSON_BYTES } = assertOptions(options, label);
+  const { maxBytes = MAX_JSON_BYTES, noFollow = false } = assertOptions(options, label);
   if (!Number.isInteger(maxBytes) || maxBytes < 1) {
     refuse('bad_usage', `a file read limit is a positive whole number of bytes, got ${show(maxBytes)}`);
   }
+  if (typeof noFollow !== 'boolean') refuse('bad_usage', 'a file read noFollow is true or false');
   let bytes;
   let fd;
   try {
     // O_NONBLOCK keeps the open from parking on a FIFO that replaced a regular
     // file after the stat, and the fstat below judges the descriptor that is
     // actually read rather than the path that was named.
-    fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
+    fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK | (noFollow ? (constants.O_NOFOLLOW ?? 0) : 0));
     const info = fstatSync(fd);
     if (!info.isFile()) {
       refuse(code, `${path}: not a regular file`);
@@ -152,7 +153,9 @@ function readBoundedBytes(path, code, options, label) {
         ? 'is a directory'
         : error?.code === 'EACCES'
           ? 'is not readable'
-          : error?.message ?? 'cannot be read';
+          : error?.code === 'ELOOP'
+            ? 'is a symbolic link, and this file must be a regular file'
+            : error?.message ?? 'cannot be read';
     refuse(code, `${path}: ${why}`);
   } finally {
     if (fd !== undefined) {

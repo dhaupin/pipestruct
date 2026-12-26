@@ -50,7 +50,8 @@ This is a capability boundary, not a memory sandbox: the child runs as the same 
 | an action outside the vocabulary | `worker_protocol`, naming the value |
 | a line that is not JSON | `worker_protocol` |
 | a line that is JSON but not an object (`null`, a number, a string, an array) | `worker_protocol`, naming the line, in both directions |
-| a first line that is not `ready` | `worker_protocol` |
+| a first line that is not `ready` | `worker_protocol`, unless the first line is the child's own `refused` |
+| a kind other than `ready`, `decided`, `refused` or `done`, or any message after `done` | `worker_protocol` |
 | more `decided` lines than `event` lines | `worker_protocol`, with both counts |
 | `ready` with another id, no id or an empty id | `worker_mismatch` |
 | `ready` with another worker version | `worker_protocol` |

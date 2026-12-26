@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -177,4 +177,23 @@ test('a worker timeout of zero is refused, because zero disables the timeout', (
     () => runWorker({ packDir: '/nonexistent-pack', events: [], timeoutMs: 0 }),
     (error) => error.code === 'bad_usage',
   );
+});
+
+test('a manifest that is a symlink is refused, because the manifest is authority', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'pipestruct-manifest-link-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dir = join(root, 'pipe-tmp');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'index.mjs'), PIPE);
+  const outside = join(root, 'manifest.json');
+  writeFileSync(outside, JSON.stringify({
+    schemaVersion: 1, name: 'pipe-tmp', description: 'a pack manifest reached through a link', version: '1.0.0', entry: 'index.mjs',
+  }));
+  try {
+    symlinkSync(outside, join(dir, 'pack.json'));
+  } catch {
+    t.skip('symlinks are not available');
+    return;
+  }
+  await refusesAsync(loadPack(dir), 'bad_manifest');
 });

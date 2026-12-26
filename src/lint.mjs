@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, join, resolve, sep } from 'node:path';
 import { errorText, readJsonFile } from './refusals.mjs';
 import { scanSurface, moduleEntryProblem } from './surface.mjs';
@@ -13,12 +13,15 @@ export function lintPacks(root) {
   const verdicts = [];
   const refusals = [];
   const seen = new Map();
-  const dirs = findPackDirs(root);
+  const broken = [];
+  const dirs = findPackDirs(root, [], 0, broken);
 
   if (dirs.length === 0) {
     refusals.push({ code: 'pipestruct_bad_manifest', detail: `no packs tree at ${root}` });
+    for (const detail of broken) refusals.push({ code: 'pipestruct_bad_manifest', detail });
     return { ok: false, verdicts, refusals };
   }
+  for (const detail of broken) refusals.push({ code: 'pipestruct_bad_manifest', detail });
 
   for (const dir of dirs.sort()) {
     const name = basename(dir);
@@ -26,7 +29,7 @@ export function lintPacks(root) {
 
     let manifest;
     try {
-      manifest = readJsonFile(manifestPath, 'bad_manifest').value;
+      manifest = readJsonFile(manifestPath, 'bad_manifest', { noFollow: true }).value;
     } catch (error) {
       refusals.push({ code: 'pipestruct_bad_manifest', detail: `${name}: ${errorText(error)}` });
       continue;
@@ -125,7 +128,7 @@ export function lintPacks(root) {
 
 // A packs tree groups packs by disclosure tier, so the walk descends until it
 // finds a directory that holds a manifest. That directory is the pack.
-function findPackDirs(root, found = [], depth = 0) {
+function findPackDirs(root, found = [], depth = 0, broken = []) {
   if (depth > 4) return found;
   let entries;
   try {
@@ -139,9 +142,25 @@ function findPackDirs(root, found = [], depth = 0) {
   }
   for (const entry of entries) {
     // A linked pack is a pack: skipping the link would leave it unlinted while
-    // the loader refused it, which is the drift this walk exists to avoid.
+    // the loader refused it, which is the drift this walk exists to avoid. A
+    // link that resolves to a file or to nothing is the same drift in the
+    // other direction: the loader refused it and the lint said the tree was
+    // clean.
+    if (entry.isSymbolicLink()) {
+      let target;
+      try {
+        target = statSync(join(root, entry.name));
+      } catch {
+        broken.push(`${join(root, entry.name)} is a link to nothing`);
+        continue;
+      }
+      if (!target.isDirectory()) {
+        broken.push(`${join(root, entry.name)} is a link to a file, not a pack`);
+        continue;
+      }
+    }
     if (entry.isDirectory() || entry.isSymbolicLink()) {
-      findPackDirs(join(root, entry.name), found, depth + 1);
+      findPackDirs(join(root, entry.name), found, depth + 1, broken);
     }
   }
   return found;

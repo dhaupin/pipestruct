@@ -835,7 +835,24 @@ export async function sendReads(plan, transport, options = {}) {
       } else {
         flight = await load(null);
       }
-      const response = flight.response;
+      // A custom cache's `run` is extension-shaped: it can return null, a
+      // primitive or an object whose response getter throws. Reading that
+      // shape here was a stack in the parent after the flight had already
+      // happened, so the flight and its response cross the same copy door as
+      // every other cache and transport value.
+      if (!flight || typeof flight !== 'object' || Array.isArray(flight)) {
+        refuse('bad_event', `${request.id}: a cache flight is an object`);
+      }
+      let rawResponse;
+      try {
+        rawResponse = flight.response;
+      } catch (error) {
+        refuse('bad_event', `${request.id}: a flight response could not be read: ${errorText(error)}`);
+      }
+      const response = copyResponse(rawResponse, request.id);
+      if (response === null || typeof response !== 'object' || Array.isArray(response)) {
+        refuse('bad_event', `${request.id}: a cache flight carries a response object`);
+      }
       if (response?.status === 304) {
         // A 304 validates the etag that the loader actually sent, not the etag
         // this caller happened to read before joining the flight. A cache that
@@ -845,17 +862,32 @@ export async function sendReads(plan, transport, options = {}) {
         // what a second caller that joined after an eviction does not have.
         // Requiring this caller's own `conditional` refused a legal 304 when
         // the first caller was the one holding the etag.
-        const validated = flight.cached;
+        // A custom cache's `run` can hand back any object, and reading its
+        // fields later would be a stack after the 304 was already accepted.
+        // The flight's entry is copied and read once, like every other cache
+        // door here.
+        let validated;
+        try {
+          validated = flight.cached ? { ...flight.cached } : null;
+        } catch (error) {
+          refuse('bad_event', `${request.id}: the flight cache entry could not be read: ${errorText(error)}`);
+        }
         if (!validated || typeof validated.etag !== 'string' || validated.etag.length === 0) {
           refuse('bad_event', `${request.id}: the transport answered 304 to a request with no etag`);
         }
+        let body;
         try {
-          store.set(cacheKey, { etag: response.headers?.etag ?? validated.etag, body: validated.body, status: validated.status });
+          body = copyFrozen(validated.body ?? null);
+        } catch (error) {
+          refuse('bad_event', `${request.id}: the cached body could not be read: ${errorText(error)}`);
+        }
+        try {
+          store.set(cacheKey, { etag: response.headers?.etag ?? validated.etag, body, status: validated.status });
         } catch (error) {
           if (isRefusal(error)) throw error;
           refuse('bad_event', `${request.id}: the cache could not be updated: ${errorText(error)}`);
         }
-        sent.push(Object.freeze({ ...request, response: response ?? null, body: validated.body, revalidated: true }));
+        sent.push(Object.freeze({ ...request, response: response ?? null, body, revalidated: true }));
         continue;
       }
       // A 304 is the only free answer. Anything else was a request the forge

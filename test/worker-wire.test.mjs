@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -457,12 +457,96 @@ test('an event whose payload JSON cannot carry is refused before the child start
   }
 });
 
-test('a worker.json that is not a regular file is refused, not read', () => {
+test('a worker.json that is a link is refused, not read', () => {
   if (!existsSync('/dev/zero')) return;
   const dir = mkdtempSync(join(tmpdir(), 'pipestruct-worker-spec-device-'));
   symlinkSync('/dev/zero', join(dir, 'worker.json'));
   assert.throws(
     () => readWorkerSpec(dir),
-    (error) => error instanceof PipeRefusal && error.code === 'bad_manifest' && /not a regular file/.test(error.detail),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_manifest' && /symbolic link/.test(error.detail),
+  );
+});
+
+test('a decision before ready is worker_protocol even when a refusal follows', () => {
+  const script = `
+const lines = require('node:fs').readFileSync(0, 'utf8').split('\\n').filter((line) => line.trim());
+process.stdout.write(JSON.stringify({ kind: 'decided', decision: { verdict: 'HELD', action: 'forward', reason: 'before ready' } }) + '\\n');
+process.stdout.write(JSON.stringify({ kind: 'refused', code: 'bad_manifest', detail: 'late refusal' }) + '\\n');
+`;
+  assert.throws(
+    () => runForeignWorker({
+      id: 'wire-demo',
+      command: ['node', '-e', script],
+      events: [events[0]],
+      rendering: rendering(),
+      budget: createBudget(2),
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'worker_protocol',
+  );
+});
+
+test('a worker message kind the wire does not define is worker_protocol', () => {
+  const script = `
+const lines = require('node:fs').readFileSync(0, 'utf8').split('\\n').filter((line) => line.trim());
+process.stdout.write(JSON.stringify({ kind: 'ready', worker: 1, id: 'wire-demo' }) + '\\n');
+process.stdout.write(JSON.stringify({ kind: 'log', detail: 'a private message' }) + '\\n');
+`;
+  assert.throws(
+    () => runForeignWorker({
+      id: 'wire-demo',
+      command: ['node', '-e', script],
+      events: [events[0]],
+      rendering: rendering(),
+      budget: createBudget(2),
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'worker_protocol',
+  );
+});
+
+test('a worker label that is a dangling link is refused before the child exists', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-worker-label-link-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, 'pack.json'), JSON.stringify({
+    schemaVersion: 1, name: 'wire-demo', description: 'a pack whose worker label is a link', version: '1.0.0', entry: 'index.mjs',
+  }));
+  writeFileSync(join(dir, 'index.mjs'), 'export default {};\n');
+  writeFileSync(join(dir, 'worker.json'), JSON.stringify({ command: ['node', '-e', 'process.exit(0)'], label: 'gone.json' }));
+  try {
+    symlinkSync(join(dir, 'outside.json'), join(dir, 'gone.json'));
+  } catch {
+    t.skip('symlinks are not available');
+    return;
+  }
+  assert.throws(
+    () => readWorkerSpec(dir),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_manifest' && /link to nothing/.test(error.detail),
+  );
+});
+
+test('a child that exits non-zero with only whitespace is worker_failed', () => {
+  const script = "process.stdout.write('\\n'); process.exit(3);";
+  assert.throws(
+    () => runForeignWorker({
+      id: 'wire-demo',
+      command: ['node', '-e', script],
+      events: [events[0]],
+      rendering: rendering(),
+      budget: createBudget(2),
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'worker_failed',
+  );
+});
+
+test('a sparse worker permission list is refused before the child is spawned', () => {
+  assert.throws(
+    () => runForeignWorker({
+      id: 'wire-demo',
+      command: ['node', '-e', 'process.exit(0)'],
+      events: [events[0]],
+      rendering: rendering(),
+      budget: createBudget(2),
+      traveler: { id: 'sparse', permissions: new Array(2) },
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'unknown_traveler',
   );
 });

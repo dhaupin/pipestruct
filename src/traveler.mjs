@@ -80,7 +80,7 @@ export function loadTravelerDocument(path) {
   // The same bounded regular-file read as every other JSON door: a traveler
   // document is input, and a FIFO or a device named as one must not park or
   // stream the process that is trying to check its own authority.
-  const parsed = readJsonFile(path, 'traveler_corrupt').value;
+  const parsed = readJsonFile(path, 'traveler_corrupt', { noFollow: true }).value;
   if (parsed?.traveler !== TRAVELER_SCHEMA) {
     const found = parsed?.traveler === undefined ? 'nothing' : show(parsed.traveler);
     refuse('traveler_corrupt', `${path}: expected ${TRAVELER_SCHEMA}, got ${found}`);
