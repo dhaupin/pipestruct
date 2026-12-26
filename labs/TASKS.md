@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (eighty-seventh hardening pass promoted at #235, `ac775f1`: 806 tests, version 1.0.0, doctor PASS, eighty-six changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (eighty-eighth hardening pass staged after the eighty-seventh was promoted at #235 and recorded at #236, `eb1de6e`: 809 tests, version 1.0.0, doctor PASS, eighty-seven changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -891,6 +891,14 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/subject-budget.test.mjs` covers a changing weight, a changing id, a missing id, and a throwing weight.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the call copy.
 - [x] `changelog.d/hardening-call-copy.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the eighty-eighth hardening pass (2026-12-21)
+- [x] `connectors/github-rest/gate.js` copies each `planWrites` operation and the classifier answer once, so a getter cannot classify one write and record another.
+- [x] `sendPlan` copies and freezes each call's `op` and `headers`, so a transport cannot rewrite the receipt after the spend.
+- [x] An unreadable operation, classifier answer, op or headers is `bad_event`.
+- [x] `test/subject-budget.test.mjs` covers a changing id and method, a throwing id and classifier class, and frozen op and headers.
+- [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the rule.
+- [x] `changelog.d/hardening-plan-operation-copy.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
