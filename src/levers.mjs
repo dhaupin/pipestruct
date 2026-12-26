@@ -145,7 +145,10 @@ export function coalesce(events) {
   const latest = new Map();
   const superseded = [];
 
-  for (const event of events) {
+  for (const rawEvent of events) {
+    // The event is read once into a copy, so a stateful getter cannot pass the
+    // class check and then name a different group below.
+    const event = copyFrozen(rawEvent);
     if (event.class !== OP_CLASS.COALESCIBLE) {
       refuse('bad_event', `${show(event.id)} is ${show(event.class)}, not coalescible`);
     }
@@ -173,10 +176,17 @@ export function coalesce(events) {
 export function squash(events, options = {}) {
   assertEvents(events, 'squash');
   const { id } = assertOptions(options, 'squash');
+  if (id !== undefined && id !== null && (typeof id !== 'string' || id.length === 0)) {
+    refuse('bad_usage', `a squash id is a non-empty string, got ${show(id)}`);
+  }
   const merged = [];
   const absorbed = [];
+  // A squash names the merged event by the last input, so the inputs are read
+  // once into copies. A stateful getter could otherwise answer one class to the
+  // check and another to the comparison below.
+  const inputs = events.map((event) => copyFrozen(event));
 
-  for (const event of events) {
+  for (const event of inputs) {
     if (event.class === OP_CLASS.SERIAL) refuse('squash_refused', event.id);
     if (event.class !== OP_CLASS.SQUASHABLE) {
       refuse('bad_event', `${show(event.id)} is ${show(event.class)}, not squashable`);
@@ -184,9 +194,9 @@ export function squash(events, options = {}) {
     absorbed.push(event.id);
   }
 
-  if (events.length === 0) return Object.freeze({ merged: Object.freeze(merged), absorbed: Object.freeze(absorbed) });
+  if (inputs.length === 0) return Object.freeze({ merged: Object.freeze(merged), absorbed: Object.freeze(absorbed) });
 
-  const last = events[events.length - 1];
+  const last = inputs[inputs.length - 1];
   const name = last.key ?? last.id;
   // The merged event is evidence, so it crosses the same copy the other levers
   // use. Freezing only the outer array left `merged[0]` writable, and a shallow
@@ -198,7 +208,7 @@ export function squash(events, options = {}) {
     op: last.op && typeof last.op === 'object' && !Array.isArray(last.op)
       ? last.op
       : last.op,
-    payload: events.flatMap((event) => event.payload ?? []),
+    payload: inputs.flatMap((event) => event.payload ?? []),
     squashedFrom: [...absorbed],
   }));
 
@@ -213,7 +223,7 @@ export function pace(events, options = {}) {
   if (!Number.isInteger(intervalMs) || intervalMs < 0) refuse('bad_event', 'a pace interval is a non-negative whole number of milliseconds');
   if (!Number.isInteger(startAt)) refuse('bad_event', 'a pace start is a whole number of milliseconds');
   return Object.freeze(events.map((event, index) => copyFrozen({
-    ...event,
+    ...copyFrozen(event),
     at: startAt + index * intervalMs,
   })));
 }
@@ -227,7 +237,7 @@ export function deferEvent(event, options = {}) {
   if (!Number.isInteger(maxAgeMs) || maxAgeMs <= 0) {
     refuse('no_max_age', `${show(event.id)} was deferred with maxAgeMs=${show(maxAgeMs)}`);
   }
-  return copyFrozen({ ...event, deferredAt: at, expiresAt: at + maxAgeMs });
+  return copyFrozen({ ...copyFrozen(event), deferredAt: at, expiresAt: at + maxAgeMs });
 }
 
 export function expire(queue, at) {

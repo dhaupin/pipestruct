@@ -400,3 +400,10 @@ test('a fabric object declaration getter that throws is schema_violation, not a 
     (error) => error instanceof PipeRefusal && error.code === 'schema_violation',
   );
 });
+
+test('a fabric group declaration getter that throws is schema_violation', () => {
+  assert.throws(
+    () => createFabric().group(new Proxy({}, { ownKeys() { throw new Error('boom'); } })),
+    (error) => error instanceof PipeRefusal && error.code === 'schema_violation',
+  );
+});

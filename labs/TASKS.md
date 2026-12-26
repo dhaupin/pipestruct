@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (one-hundred-forty-first through one-hundred-fiftieth hardening passes and the resetAll follow-up promoted at #273, `2340f17`: 872 tests, version 1.0.0, doctor PASS, hundred and eleven changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (one-hundred-fifty-first through one-hundred-sixtieth hardening passes staged after the resetAll follow-up was promoted at #273, `2340f17`: 881 tests, version 1.0.0, doctor PASS, hundred and twelve changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1044,6 +1044,13 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] Tests cover each edge; `spec/SPEC.md` and `docs/reference/pipe-contract.md` record the rules; no tag is created.
 
 - [x] Follow-up: `resetAll()` is the named whole-table clear, the soak uses it, and a null subject reset remains `bad_event`.
+
+## 1.1.0 - hardening passes one-hundred-fifty-first through one-hundred-sixtieth (2026-12-21)
+- [x] `src/levers.mjs`: a squash id is a non-empty string, and squash, coalesce, pace and deferral read each event once.
+- [x] `src/table.mjs`, `src/classify.mjs`, `src/fabric.mjs`: event, manifest, operation and declaration getters are the door's refusal code.
+- [x] `src/layers.mjs`: an unreadable layer source is a finding, not a stack.
+- [x] `src/records.mjs`, `src/agent.mjs`: record meta and agent gate reads are guarded.
+- [x] Tests cover each edge; `spec/SPEC.md` and `docs/reference/pipe-contract.md` record the rules; no tag is created.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

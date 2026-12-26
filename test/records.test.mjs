@@ -281,3 +281,21 @@ test('a record payload whose keys cannot be read is schema_violation, not a Type
     (error) => error?.code === 'schema_violation',
   );
 });
+
+test('an origin meta whose field throws is schema_violation, not a TypeError', () => {
+  const record = {
+    id: 'sha256:abc:origin',
+    kind: 'origin',
+    subject: 'pipe-write-coalesce',
+    producer: 'pipestruct',
+    at: '2026-12-21T00:00:00.000Z',
+    payload: { sha256: 'abc', location: 'private/origin.json' },
+    meta: new Proxy({ forge: {}, recipe: {}, inputs: {}, outputs: {} }, {
+      get(target, key) {
+        if (key === 'forge') throw new Error('boom');
+        return target[key];
+      },
+    }),
+  };
+  assert.throws(() => assertRecord(record), code('schema_violation'));
+});

@@ -153,7 +153,19 @@ export function lintLayers(root) {
     }
 
     for (const entry of entries) {
-      const bad = forbiddenIn({ layer, source: readFileSync(join(entry.dir, 'index.js'), 'utf8') });
+      let source;
+      try {
+        source = readFileSync(join(entry.dir, 'index.js'), 'utf8');
+      } catch (error) {
+        findings.push({
+          code: 'layer_capability',
+          layer,
+          id: entry.id,
+          detail: `${layer}/${entry.id}/index.js could not be read: ${error?.code ?? error?.message ?? 'unknown'}`,
+        });
+        continue;
+      }
+      const bad = forbiddenIn({ layer, source });
       if (bad.length) findings.push({ code: 'layer_capability', layer, id: entry.id, specifiers: bad });
     }
   }
@@ -189,7 +201,13 @@ export function lintCore(root) {
   const findings = [];
 
   for (const file of readdirSync(coreDir).filter((name) => name.endsWith('.mjs'))) {
-    const source = readFileSync(join(coreDir, file), 'utf8');
+    let source;
+    try {
+      source = readFileSync(join(coreDir, file), 'utf8');
+    } catch (error) {
+      findings.push({ code: 'layer_capability', file: `src/${file}`, detail: `src/${file} could not be read: ${error?.code ?? error?.message ?? 'unknown'}` });
+      continue;
+    }
     for (const match of source.matchAll(/(?:from\s+|import\(\s*)['"]([^'"]+)['"]/g)) {
       const specifier = match[1];
       if (!specifier.startsWith('.')) continue;

@@ -209,3 +209,15 @@ test('a throttle reader survives a response or clock it cannot read', () => {
   assert.equal(backoffFromHeaders({ get status() { throw Symbol('status'); } }), null);
   assert.equal(backoffFromHeaders({ status: 429, get headers() { throw Symbol('headers'); } }), null);
 });
+
+test('a classifier manifest or operation whose fields throw is a refusal, not a TypeError', () => {
+  assert.throws(
+    () => createClassifier(new Proxy({}, { ownKeys() { throw new Error('boom'); } })),
+    (error) => error.code === 'bad_manifest',
+  );
+  const engine = createClassifier({ id: 'operation-once', rules: [] });
+  assert.throws(
+    () => engine.classify({ get method() { throw new Error('boom'); } }),
+    (error) => error.code === 'bad_event',
+  );
+});
