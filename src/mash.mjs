@@ -66,7 +66,7 @@ export function mash(packs, options = {}) {
     }
   };
 
-  return {
+  return Object.freeze({
     id: name,
     title: `a mash of ${members.length}`,
     // The members are carried, not hidden. The harness asserts each one
@@ -155,5 +155,5 @@ export function mash(packs, options = {}) {
           .filter(([, fn]) => fn),
       ),
     ),
-  };
+  });
 }

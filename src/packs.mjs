@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { copyFrozen } from './copy.mjs';
 import { errorText, readJsonFile, refuse, show } from './refusals.mjs';
 import { isHook } from './hooks.mjs';
 import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
@@ -114,7 +115,7 @@ export async function loadPack(dir) {
   return {
     ...entry,
     id: entry.id ?? manifest.name,
-    manifest,
+    manifest: copyFrozen(manifest),
     hooks: { ...hooks, ...bound },
   };
 }

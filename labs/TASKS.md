@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (one-hundred-fifth and one-hundred-sixth hardening passes promoted at #261, `78de906`: 835 tests, version 1.0.0, doctor PASS, hundred and four changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (one-hundred-seventh and one-hundred-eighth hardening passes staged after the one-hundred-sixth was promoted at #261 and recorded at #262, `d4ea32f`: 837 tests, version 1.0.0, doctor PASS, hundred and six changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1000,6 +1000,14 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `src/harness.mjs` reads a traveler's id and assert once into a frozen handle, so the id that passed the gate is the id every receipt attributes.
 - [x] `test/harness.test.mjs` covers the traveler id getter.
 - [x] `docs/reference/runtime.md`, `docs/reference/pipe-contract.md` and two changelog fragments record the passes; no tag is created.
+
+## 1.1.0 - the one-hundred-seventh hardening pass (2026-12-21)
+- [x] `src/mash.mjs` freezes the composed mash, so a caller cannot replace `decide` or `members` after the engine validated the composition.
+- [x] `test/mash.test.mjs` covers the frozen composition.
+## 1.1.0 - the one-hundred-eighth hardening pass (2026-12-21)
+- [x] `src/packs.mjs` returns a frozen copy of a loaded pack's manifest, so the file's claims cannot be rewritten through the pack handle.
+- [x] `test/hooks.test.mjs` covers the frozen manifest.
+- [x] `docs/reference/pipe-contract.md` and two changelog fragments record the passes; no tag is created.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
