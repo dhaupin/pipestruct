@@ -6,6 +6,7 @@ import { SUBJECT, SUBJECTS, subjectKey, createSubjectBudgets } from '../src/budg
 import { githubRest } from '../classifiers/github-rest.mjs';
 import { stripeRest } from '../classifiers/stripe.mjs';
 import { planWrites, sendPlan, sendReads } from '../connectors/github-rest/gate.js';
+import { OP_CLASS } from '../src/contract.mjs';
 import { isRefusal } from '../src/refusals.mjs';
 
 const token = (value) => ({ kind: SUBJECT.TOKEN, value });
@@ -131,6 +132,39 @@ test('a plan operation or classifier answer that cannot be read is bad_event', (
     () => planWrites([{ id: 'a', method: 'POST', path: '/x' }], { classifier }),
     (error) => isRefusal(error) && error.code === 'bad_event',
   );
+});
+
+test('a per-call subject is copied once, so one plan cannot spend from two rows', () => {
+  let kindReads = 0;
+  const subject = {
+    get kind() {
+      kindReads += 1;
+      return kindReads === 1 ? SUBJECT.TOKEN : SUBJECT.ACCOUNT;
+    },
+    value: 'v',
+  };
+  const classifier = {
+    classify: () => ({ class: OP_CLASS.SERIAL, key: null, why: 'serial', subject }),
+  };
+  const plan = planWrites([
+    { id: 'a', method: 'POST', path: '/x' },
+    { id: 'b', method: 'POST', path: '/y' },
+  ], { classifier });
+  assert.equal(kindReads, 1, 'the subject was copied once');
+  assert.equal(plan.calls[0].subject.kind, SUBJECT.TOKEN);
+  assert.equal(plan.calls[1].subject.kind, SUBJECT.TOKEN);
+  assert.equal(Object.isFrozen(plan.calls[0].subject), true);
+});
+
+test('a sendPlan call freezes a custom payload, while the caller keeps its object', async () => {
+  const payload = { nested: { value: 1 } };
+  await sendPlan({ calls: [{ id: 'c', payload }] }, (call) => {
+    assert.equal(Object.isFrozen(call.payload), true);
+    assert.equal(Object.isFrozen(call.payload.nested), true);
+    assert.throws(() => { call.payload.nested.value = 2; }, TypeError);
+    return { status: 201 };
+  }, {});
+  assert.equal(payload.nested.value, 1, 'the caller payload was not frozen or changed');
 });
 
 test('a plan payload is a frozen JSON copy, so a classifier or transport cannot rewrite it', async () => {

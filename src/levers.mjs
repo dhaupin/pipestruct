@@ -186,7 +186,12 @@ export function squash(events, options = {}) {
     id: id ?? `squash:${typeof name === 'string' ? name : show(name)}`,
     key: last.key ?? null,
     class: OP_CLASS.SQUASHABLE,
-    op: last.op,
+    // A lever returns data a caller may keep, so it does not hand back the op
+    // object it was given. The last op names the merged call, and a later
+    // mutation of the input must not rewrite it.
+    op: last.op && typeof last.op === 'object' && !Array.isArray(last.op)
+      ? Object.freeze({ ...last.op })
+      : last.op,
     payload: events.flatMap((event) => event.payload ?? []),
     squashedFrom: absorbed,
   });

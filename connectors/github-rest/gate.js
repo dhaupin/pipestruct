@@ -30,6 +30,17 @@ export function planWrites(operations, options = {}) {
     refuse('bad_event', 'planWrites needs a classifier with classify()');
   }
 
+  // One copy per subject object, not one per event: the same subject object is
+  // handed to every operation a classifier recognizes, and a getter that
+  // answered a different kind for the second read spent one plan from two rows.
+  const subjectCopies = new WeakMap();
+  const frozenSubject = (value) => {
+    if (value === null || typeof value !== 'object') return value;
+    if (subjectCopies.has(value)) return subjectCopies.get(value);
+    const copy = copyFrozen(value);
+    subjectCopies.set(value, copy);
+    return copy;
+  };
   const events = operations.map((operation, index) => {
     // The operation and the classifier's answer are copied once. A getter that
     // answered one id, method or class at the check and another in the event
@@ -77,6 +88,16 @@ export function planWrites(operations, options = {}) {
     if (!OP_CLASSES.includes(classified.class)) {
       refuse('bad_event', `${own.id}: the classifier returned class ${show(classified.class)}`);
     }
+    // A subject is per-call data too. A getter that answered `token` for the
+    // first call and `account` for the second spent one plan from two rows, so
+    // the answer is copied before any call can read it.
+    let subject;
+    try {
+      subject = frozenSubject(classified.subject ?? null);
+    } catch (error) {
+      if (isRefusal(error)) throw error;
+      refuse('bad_event', `${own.id}: the subject could not be copied: ${errorText(error)}`);
+    }
     return Object.freeze({
       id: own.id,
       seq: Number.isInteger(own.seq) ? own.seq : index,
@@ -89,7 +110,7 @@ export function planWrites(operations, options = {}) {
       weight: classified.weight ?? 1,
       weighed: classified.weighed === true,
       abort: classified.abort ?? false,
-      subject: classified.subject ?? null,
+      subject,
       immutableKey: classified.immutableKey ?? null,
     });
   });
@@ -203,6 +224,25 @@ function deepFreeze(value) {
   if (value === null || typeof value !== 'object') return value;
   for (const key of Object.keys(value)) deepFreeze(value[key]);
   return Object.freeze(value);
+}
+
+// A nested object is copied before it is frozen, because the caller still owns
+// the object it handed to the gate. A cycle would make `deepFreeze` recurse
+// forever, so the copy remembers what it has already seen.
+function copyFrozen(value, seen = new WeakMap()) {
+  if (value === null || typeof value !== 'object') return value;
+  if (seen.has(value)) return seen.get(value);
+  const copy = Array.isArray(value) ? [] : {};
+  seen.set(value, copy);
+  for (const key of Object.keys(value)) {
+    Object.defineProperty(copy, key, {
+      value: copyFrozen(value[key], seen),
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return Object.freeze(copy);
 }
 
 function samePayload(a, b) {
@@ -468,6 +508,13 @@ export async function sendPlan(plan, transport, options = {}) {
         raw.headers = Object.freeze({ ...raw.headers });
       } catch (error) {
         refuse('bad_event', `${raw.id}: the call headers could not be read: ${errorText(error)}`);
+      }
+    }
+    if (raw.payload !== undefined && raw.payload !== null && typeof raw.payload === 'object') {
+      try {
+        raw.payload = copyFrozen(raw.payload);
+      } catch (error) {
+        refuse('bad_event', `${raw.id}: the call payload could not be read: ${errorText(error)}`);
       }
     }
     const entry = Object.freeze(raw);

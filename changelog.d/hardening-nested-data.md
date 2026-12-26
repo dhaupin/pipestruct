@@ -1,0 +1,5 @@
+### Security
+- **A per-call subject is copied once per object and frozen** (`connectors/github-rest/gate.js`): a classifier that returned the same subject object for every operation handed each call a mutable object. A `kind` getter could answer `token` for the first call and `account` for the second, so one plan spent from two rows. The plan keeps one frozen copy per subject object.
+- **A `sendPlan` payload is copied and deep frozen**: `sendPlan` froze `op` and `headers` but not `payload`, so a custom plan could hand it an object a transport rewrote after the spend. The copy leaves the caller's object untouched.
+- **`squash` copies and freezes the op**: the lever returned `last.op` by reference, so a caller that mutated the input after the squash rewrote the merged call.
+- **Tests**: `test/subject-budget.test.mjs` covers a shared subject whose kind changes, and a custom payload frozen without touching the caller object. `test/levers.test.mjs` covers a squash whose input op is mutated after the call.
