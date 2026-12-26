@@ -1,4 +1,4 @@
-import { closeSync, constants, fstatSync, openSync, readFileSync, readSync, writeSync } from 'node:fs';
+import { closeSync, constants, fstatSync, ftruncateSync, openSync, readFileSync, readSync, writeSync } from 'node:fs';
 
 const spec = JSON.parse(
   readFileSync(new URL('../spec/refusals.json', import.meta.url), 'utf8'),
@@ -189,9 +189,19 @@ export function writeBytesFile(path, bytes, code = 'bad_usage') {
     // FIFO with no reader, so a receipt, a body or a trace could hang the CLI
     // after the decision was already made. O_NONBLOCK makes the open answer,
     // and fstat judges the descriptor that will be written.
-    fd = openSync(path, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NONBLOCK, 0o666);
+    // O_NOFOLLOW keeps a write from following a symlink to somewhere the
+    // caller did not name, and the truncate happens only after fstat has said
+    // the descriptor is a regular file. O_TRUNC used to truncate before that
+    // check, so a path that was a FIFO or a device could lose its contents and
+    // only then be refused.
+    fd = openSync(
+      path,
+      constants.O_WRONLY | constants.O_CREAT | constants.O_NONBLOCK | (constants.O_NOFOLLOW ?? 0),
+      0o666,
+    );
     const info = fstatSync(fd);
     if (!info.isFile()) refuse(code, `${path}: not a regular file`);
+    ftruncateSync(fd, 0);
     const buffer = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
     let offset = 0;
     while (offset < buffer.length) {

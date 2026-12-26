@@ -5,6 +5,7 @@ import { ACTION, OP_CLASS, VERDICT } from '../src/contract.mjs';
 import { createBudget } from '../src/levers.mjs';
 import { createRenderings, resolveRendering } from '../src/renderings.mjs';
 import { normalizeEvent, runPipe } from '../src/harness.mjs';
+import { createTokenBucket } from '../services/token-bucket/index.js';
 import { PipeRefusal } from '../src/refusals.mjs';
 import { audit } from '../src/trace.mjs';
 import coalescePack from '../packs/public/pipe-write-coalesce/index.js';
@@ -495,4 +496,27 @@ test('a stage phase is read once, even when the stage is a caller-made shape', (
   };
   runPipe({ pack: { id: 'stage-once', decide: () => ({ verdict: 'HELD', action: 'forward', reason: 'r' }) }, events: [], rendering: virtual(), budget: createBudget(1), stage });
   assert.equal(phaseReads, 1);
+});
+
+test('a full budget defers before taking a pace token', () => {
+  const bucket = createTokenBucket({ capacity: 1, refillPerSecond: 0, now: () => 0 });
+  const result = runPipe({
+    pack: { id: 'forward', decide: ({ event }) => ({ verdict: 'HELD', action: 'forward', reason: 'ok', key: event.key }) },
+    events: [{ id: 'e1', key: 'k', class: 'serial', seq: 0, payload: {} }],
+    rendering: { name: 'http', dials: true, send: () => ({ ok: true }) },
+    budget: createBudget(0),
+    pace: bucket,
+  });
+  assert.equal(bucket.tokens, 1, 'the call that did not happen kept its pace token');
+  assert.equal(result.receipts[0].action, 'defer');
+  assert.equal(result.receipts[0].reason, 'budget exhausted, deferred');
+});
+
+test('a rendering whose transport throws is transport_failed and keeps its receipt path', () => {
+  assert.throws(() => runPipe({
+    pack: { id: 'forward', decide: ({ event }) => ({ verdict: 'HELD', action: 'forward', reason: 'ok', key: event.key }) },
+    events: [{ id: 'e1', key: 'k', class: 'serial', seq: 0, payload: {} }],
+    rendering: { name: 'http', dials: true, send: () => { throw new Error('wire down'); } },
+    tier: 'private',
+  }), (error) => error.code === 'transport_failed');
 });

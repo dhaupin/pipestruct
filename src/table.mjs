@@ -49,7 +49,12 @@ const assertAnswer = (label, answer) => {
   if (!answer || typeof answer !== 'object' || Array.isArray(answer)) {
     refuse('bad_manifest', `${label} is an object`);
   }
-  const own = { ...answer };
+  let own;
+  try {
+    own = { ...answer };
+  } catch (error) {
+    refuse('bad_manifest', `${label} could not be read: ${show(error)}`);
+  }
   for (const field of ['verdict', 'action', 'reason']) {
     if (typeof own[field] !== 'string' || own[field].length === 0) {
       refuse('bad_manifest', `${label}.${field} must be a non-empty string`);
@@ -62,7 +67,12 @@ const assertAnswer = (label, answer) => {
     if (typeof own.extra !== 'object' || Array.isArray(own.extra)) {
       refuse('bad_manifest', `${label}.extra must be an object or null`);
     }
-    const extra = { ...own.extra };
+    let extra;
+    try {
+      extra = { ...own.extra };
+    } catch (error) {
+      refuse('bad_manifest', `${label}.extra could not be read: ${show(error)}`);
+    }
     own.extra = extra;
     const mode = extra.mergeMode;
     if (mode !== undefined && mode !== null && mode !== 'coalesce' && mode !== 'squash') {
@@ -102,8 +112,16 @@ export function packFromTable(declaration) {
     } catch (error) {
       refuse('bad_manifest', `${id}: rule ${index} could not be read: ${show(error)}`);
     }
-    assertWhen(`${id}: rule ${index} when`, rule.when);
-    const when = copyFrozen({ ...rule.when });
+    // A `when` is a nested object in extension data, so it is copied once
+    // before the frame reads its fields. A getter that throws is a manifest,
+    // not an engine TypeError.
+    let when;
+    try {
+      when = copyFrozen(rule.when);
+    } catch (error) {
+      refuse('bad_manifest', `${id}: rule ${index} when could not be read: ${show(error)}`);
+    }
+    assertWhen(`${id}: rule ${index} when`, when);
     const hasThen = rule.then !== undefined;
     const hasRefuse = rule.refuse !== undefined;
     if (hasThen === hasRefuse) {

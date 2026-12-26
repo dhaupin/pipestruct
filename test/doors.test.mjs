@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -230,6 +230,17 @@ process.exit(4);`;
   const regular = join(dir, 'out.json');
   writeBytesFile(regular, 'ok');
   assert.equal(readFileSync(regular, 'utf8'), 'ok');
+});
+
+test('a write does not follow a symlink and truncate the file it names', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-link-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const target = join(dir, 'target.txt');
+  const link = join(dir, 'link.txt');
+  writeFileSync(target, 'keep me');
+  symlinkSync(target, link);
+  assert.throws(() => writeBytesFile(link, 'replacement'), code('bad_usage'));
+  assert.equal(readFileSync(target, 'utf8'), 'keep me', 'the link target was not truncated');
 });
 
 test('a file door refuses a path that is not a non-empty string', () => {

@@ -6,6 +6,7 @@
     "unarmed_rendering": "a rendering that dials was requested without an armed key",
     "unknown_rendering": "the rendering name is not in the table",
     "unimplemented_transport": "the rendering is armed but no transport was injected, so nothing may dial",
+    "transport_failed": "the injected transport threw instead of answering",
     "unknown_pack": "no pack answers to that id",
     "bad_manifest": "a pack manifest failed the SPEC v1 shape",
     "duplicate_pack_id": "two packs claim the same id",

@@ -1,6 +1,6 @@
 import { ACTION, OP_CLASS, VERDICT, assertDecision, decision, deepFreeze, receipt } from './contract.mjs';
 import { coalesce, createBudget, deferEvent, squash } from './levers.mjs';
-import { assertOptions, refuse, show, errorText } from './refusals.mjs';
+import { assertOptions, isRefusal, refuse, show, errorText } from './refusals.mjs';
 import { assertTraceMode, createTrace } from './trace.mjs';
 import { HOOK, packHooks, runHook, runPackHooks } from './hooks.mjs';
 import { PERMISSION } from './fabric.mjs';
@@ -408,9 +408,38 @@ const renderingName = (rendering) => (typeof rendering.name === 'string'
   ? rendering.name
   : rendering.name == null ? 'the rendering' : show(rendering.name));
 
+function budgetExhausted(budget) {
+  let exhausted;
+  try {
+    exhausted = budget.exhausted;
+  } catch (error) {
+    refuse('bad_event', `a budget exhausted flag could not be read: ${errorText(error)}`);
+  }
+  if (typeof exhausted !== 'boolean') refuse('bad_event', 'a budget exhausted flag is true or false');
+  return exhausted;
+}
+
 function settleForward({ pack, event, decided, rendering, budget, t, receipts, pipe, at, hooks = null, tier = null, pace = null, traveler = null }) {
-  // Pacing is the outside world's limit and the budget is the frame's own, so
-  // pacing is asked first: a call that never happens must not spend a budget.
+  // A call that never happens must not spend a pace token any more than it
+  // must spend a budget. The budget is checked before the bucket, so a full
+  // quota defers without taking the outside world's token.
+  const defer = (bounded) => {
+    t.settle(event.id, { deferred: true, reason: bounded.reason });
+    receipts.push(receipt({ pipe, event, decided: bounded, at, attribution: attributeFor({ traveler, pack, budget }) }));
+    return { deferred: true, maxAgeMs: bounded.extra.maxAgeMs };
+  };
+  const budgetBounded = () => decision({
+    verdict: VERDICT.BOUNDED,
+    action: ACTION.DEFER,
+    reason: 'budget exhausted, deferred',
+    key: event.key ?? null,
+    extra: { maxAgeMs: 60_000 },
+  });
+
+  if (rendering.dials && pace && budgetExhausted(budget)) {
+    return defer(budgetBounded());
+  }
+  // Pacing is the outside world's limit and the budget is the frame's own.
   // The frame never sleeps and never retries. It defers, by name.
   if (rendering.dials && pace && !pace.take(1)) {
     const paced = decision({
@@ -420,30 +449,39 @@ function settleForward({ pack, event, decided, rendering, budget, t, receipts, p
       key: event.key ?? null,
       extra: { maxAgeMs: 30_000 },
     });
-    t.settle(event.id, { deferred: true, reason: paced.reason });
-    receipts.push(receipt({ pipe, event, decided: paced, at, attribution: attributeFor({ traveler, pack, budget }) }));
-    return { deferred: true, maxAgeMs: paced.extra.maxAgeMs };
+    return defer(paced);
   }
 
-  if (!budget.spend(1)) {
-    // Budget exhaustion defers with a named reason. It never drops silently.
-    const bounded = decision({
-      verdict: VERDICT.BOUNDED,
-      action: ACTION.DEFER,
-      reason: 'budget exhausted, deferred',
-      key: event.key ?? null,
-      extra: { maxAgeMs: 60_000 },
-    });
-    t.settle(event.id, { deferred: true, reason: bounded.reason });
-    receipts.push(receipt({ pipe, event, decided: bounded, at, attribution: attributeFor({ traveler, pack, budget }) }));
-    return { deferred: true, maxAgeMs: bounded.extra.maxAgeMs };
+  let spent = false;
+  try {
+    spent = budget.spend(1);
+  } catch (error) {
+    // The token was taken for a call that will not happen.
+    if (rendering.dials && pace && typeof pace.release === 'function') {
+      try { pace.release(1); } catch { /* the original budget failure outranks the refund */ }
+    }
+    throw error;
+  }
+  if (!spent) {
+    // A budget that filled between the preflight and the spend is the same
+    // answer, and the pace token is returned when the pace can return one.
+    if (rendering.dials && pace && typeof pace.release === 'function') {
+      try { pace.release(1); } catch { /* the deferral is still the answer */ }
+    }
+    return defer(budgetBounded());
   }
 
   // The outcome is the effect's own record, and it is what the trace settles
   // and the receipt names. Frozen before a hook sees it, for the same reason
   // the event is: an observer that can rewrite it can report a call that did
   // not happen, or a status the wire never returned.
-  const sent = rendering.send(event);
+  let sent;
+  try {
+    sent = rendering.send(event);
+  } catch (error) {
+    if (isRefusal(error)) throw error;
+    refuse('transport_failed', `${renderingName(rendering)} could not send ${event.id}: ${errorText(error)}`);
+  }
   if (!sent || typeof sent !== 'object' || Array.isArray(sent)) {
     refuse('bad_event', `${renderingName(rendering)} returned no outcome for ${event.id}`);
   }

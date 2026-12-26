@@ -154,3 +154,10 @@ test('jitter never lifts a throttle wait above the one-hour cap', async () => {
   assert.equal(deferred[0].retryAfterAsked, 99999999999 - 1700000000);
   assert.ok(deferred[0].retryAfterSeconds <= 3600, `wait ${deferred[0].retryAfterSeconds} is capped`);
 });
+
+test('a throwing transport is a transport_failed refusal, not a bare throw', async () => {
+  await assert.rejects(
+    sendPlan(plan(1), () => { throw new Error('wire down'); }, { subject: token('ghp_1') }),
+    code('transport_failed'),
+  );
+});

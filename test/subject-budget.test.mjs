@@ -499,3 +499,14 @@ test('a whole-table reset is explicit, so a window boundary is not a missing sub
   assert.equal(budgets.peek(token('a')).spent, 0);
   assert.equal(budgets.peek(token('b')).spent, 0);
 });
+
+test('a subject whose fields throw is bad_event at both budget doors', () => {
+  const hostile = new Proxy({ kind: 'token', value: 'ghp_1' }, {
+    ownKeys() { throw new Error('boom'); },
+  });
+  assert.throws(() => subjectKey(hostile), (error) => isRefusal(error) && error.code === 'bad_event');
+  assert.throws(
+    () => createSubjectBudgets({ limit: 1 }).spend(hostile, 1),
+    (error) => isRefusal(error) && error.code === 'bad_event',
+  );
+});

@@ -232,12 +232,18 @@ export function pace(events, options = {}) {
 // carries one, and an event that ages out is a finding, not a deletion.
 export function deferEvent(event, options = {}) {
   if (!event || typeof event !== 'object' || Array.isArray(event)) refuse('bad_event', 'a deferral names an event');
+  let own;
+  try {
+    own = copyFrozen(event);
+  } catch (error) {
+    refuse('bad_event', 'a deferral event could not be copied');
+  }
   const { at = 0, maxAgeMs } = assertOptions(options, 'deferEvent');
   if (!Number.isInteger(at)) refuse('bad_event', 'a deferral clock is a whole number');
   if (!Number.isInteger(maxAgeMs) || maxAgeMs <= 0) {
-    refuse('no_max_age', `${show(event.id)} was deferred with maxAgeMs=${show(maxAgeMs)}`);
+    refuse('no_max_age', `${show(own.id)} was deferred with maxAgeMs=${show(maxAgeMs)}`);
   }
-  return copyFrozen({ ...copyFrozen(event), deferredAt: at, expiresAt: at + maxAgeMs });
+  return copyFrozen({ ...own, deferredAt: at, expiresAt: at + maxAgeMs });
 }
 
 export function expire(queue, at) {
@@ -245,12 +251,13 @@ export function expire(queue, at) {
   if (!Number.isInteger(at)) refuse('bad_event', 'an expiry clock is a whole number');
   const live = [];
   const agedOut = [];
-  for (const event of queue) {
+  for (const rawEvent of queue) {
     // A deferral without a deadline is the black hole `deferEvent` refuses to
     // create. Reading `at >= undefined` kept it live forever instead of saying
-    // the queue was not a deferral queue. The deadline is read once, so a
-    // stateful getter cannot pass the shape check and then answer a different
-    // number to the comparison.
+    // the queue was not a deferral queue. The event and its deadline are read
+    // once, so a stateful getter cannot pass the shape check and then answer a
+    // different number to the comparison.
+    const event = copyFrozen(rawEvent);
     let expiresAt;
     try {
       expiresAt = event.expiresAt;
@@ -278,12 +285,13 @@ export function expire(queue, at) {
 export function orderPerKey(events) {
   assertEvents(events, 'orderPerKey');
   const lastByKey = new Map();
-  for (const event of events) {
+  for (const rawEvent of events) {
     // A missing sequence made `undefined < undefined` false, so a queue that
     // carried no order at all was reported as ordered. A sequence is the fact
     // the check is about, and a non-integer one is refused rather than guessed.
-    // It is read once: a getter that answered an integer here and a string to
-    // the comparison could hide a late arrival or invent one.
+    // The event is copied once, so a getter cannot answer one sequence and a
+    // different key.
+    const event = copyFrozen(rawEvent);
     let seq;
     try {
       seq = event.seq;
@@ -294,6 +302,9 @@ export function orderPerKey(events) {
       refuse('bad_event', `${show(event.id)} has no seq, so its order cannot be checked`);
     }
     const key = event.key ?? event.id;
+    if (typeof key !== 'string' || key.length === 0) {
+      refuse('bad_event', `${show(event.id)} has no key, so its order cannot be grouped`);
+    }
     const previous = lastByKey.get(key);
     if (previous !== undefined && seq < previous) {
       return { ok: false, key, seq, previous };

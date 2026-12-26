@@ -627,7 +627,14 @@ export async function sendPlan(plan, transport, options = {}) {
         ));
         continue;
       }
-      const response = copyResponse(await transport(entry), entry.id);
+      let rawResponse;
+      try {
+        rawResponse = await transport(entry);
+      } catch (error) {
+        if (isRefusal(error)) throw error;
+        refuse('transport_failed', `${entry.id}: the transport threw: ${errorText(error)}`);
+      }
+      const response = copyResponse(rawResponse, entry.id);
       let wait;
       try {
         wait = backoff(response ?? {}, Math.floor(at / 1000));
@@ -807,10 +814,16 @@ export async function sendReads(plan, transport, options = {}) {
       // them, so the gate does not let one name the request and the other name
       // the receipt. `run` gets the loader; it does not get to choose the entry
       // the gate already read.
-      const load = async () => ({
-        cached,
-        response: copyResponse(await transport(withConditional(request, cached?.etag)), request.id),
-      });
+      const load = async () => {
+        let rawResponse;
+        try {
+          rawResponse = await transport(withConditional(request, cached?.etag));
+        } catch (error) {
+          if (isRefusal(error)) throw error;
+          refuse('transport_failed', `${request.id}: the transport threw: ${errorText(error)}`);
+        }
+        return { cached, response: copyResponse(rawResponse, request.id) };
+      };
       let flight;
       if (cacheKey) {
         try {

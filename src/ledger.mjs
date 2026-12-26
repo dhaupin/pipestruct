@@ -58,9 +58,27 @@ function acquire(lock, { waitMs, staleMs }) {
       if (error.code !== 'EEXIST') refuse('ledger_unwritable', `${lock}: ${error.code ?? errorText(error)}`);
     }
     // A holder that died leaves its lock behind, and a lock nobody may break
-    // is a ledger bricked by one crash.
+    // is a ledger bricked by one crash. A lock whose pid is still alive is not
+    // stale however old its mtime is, because a slow transaction outliving the
+    // window is the one case where breaking it corrupts a live ledger.
+    let heldByLive = false;
     try {
-      if (Date.now() - statSync(lock).mtimeMs > staleMs) {
+      const content = readFileSync(lock, 'utf8');
+      const pid = Number.parseInt(String(content).split(':')[0], 10);
+      if (Number.isInteger(pid) && pid > 0) {
+        try {
+          process.kill(pid, 0);
+          heldByLive = true;
+        } catch (error) {
+          heldByLive = error.code !== 'ESRCH';
+        }
+      }
+    } catch {
+      // unreadable content is the old lock shape or a damaged file; the mtime
+      // window still decides, and the deadline still bounds the wait.
+    }
+    try {
+      if (!heldByLive && Date.now() - statSync(lock).mtimeMs > staleMs) {
         unlinkSync(lock);
         continue;
       }

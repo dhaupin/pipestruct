@@ -221,3 +221,25 @@ test('a classifier manifest or operation whose fields throw is a refusal, not a 
     (error) => error.code === 'bad_event',
   );
 });
+
+test('a provider callback that throws is bad_event, not a stack', () => {
+  const boom = () => { throw new Error('provider boom'); };
+  const manifest = (over = {}) => ({ id: 'provider-call', rules: [rule(over)] });
+  const refuses = (fn) => assert.throws(fn, (error) => error.code === 'bad_event');
+
+  refuses(() => createClassifier(manifest({ weight: boom })).classify({ method: 'PATCH', path: '/things/7' }));
+  refuses(() => createClassifier(manifest({ when: boom })).classify({ method: 'PATCH', path: '/things/7' }));
+  refuses(() => createClassifier(manifest({ key: boom })).classify({ method: 'PATCH', path: '/things/7' }));
+  refuses(() => createClassifier({
+    id: 'declared-boom', declaredKey: boom, reads: ['GET'], rules: [],
+  }).classify({ method: 'POST', path: '/things' }));
+  refuses(() => createClassifier({
+    id: 'immutable-boom',
+    rules: [rule({ class: OP_CLASS.SERIAL, immutableKey: boom })],
+  }).classify({ method: 'PATCH', path: '/things/7' }));
+  refuses(() => createClassifier({
+    id: 'subject-boom',
+    subject: { kind: 'token', from: boom },
+    rules: [],
+  }).subject({ method: 'PATCH', path: '/things/7' }));
+});
