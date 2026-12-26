@@ -108,9 +108,12 @@ export function createStage(options = {}) {
   const narrow = (member) => Object.freeze({
     id: member.id,
     layer: member.layer,
-    groups: member.groups,
+    // The narrowed handle advertises what it holds, so the lists are copies
+    // too. Keeping the member's arrays let a caller mutate the handle's
+    // declared groups or objects after the stage was built.
+    groups: Object.freeze([...member.groups]),
     permissions: Object.freeze(member.permissions.filter((permission) => allowed.includes(permission))),
-    objects: member.objects,
+    objects: Object.freeze([...member.objects]),
     may(permission, objectKey) {
       if (!allowed.includes(permission)) return false;
       return member.may(permission, objectKey);
@@ -150,12 +153,12 @@ export function createStage(options = {}) {
         result = fn({ stage, fabric, traveler: narrowed[0] ?? null, travelers: narrowed });
       } catch (error) {
         if (isRefusal(error)) {
-          receipts.push({ stage: name, step: id, ok: false, code: error.code, detail: error.detail });
+          receipts.push(Object.freeze({ stage: name, step: id, ok: false, code: error.code, detail: error.detail }));
           // The stage refusal names the step and the reason it stopped, so a
           // caller reads one line rather than a stack of nested codes.
           refuse('stage_refused', `${name} stopped at ${id}: ${error.code}${error.detail ? ` (${error.detail})` : ''}`);
         }
-        receipts.push({ stage: name, step: id, ok: false, code: 'threw', detail: errorText(error) });
+        receipts.push(Object.freeze({ stage: name, step: id, ok: false, code: 'threw', detail: errorText(error) }));
         refuse('stage_refused', `${name} broke at ${id}: ${errorText(error)}`);
       }
 
@@ -172,7 +175,7 @@ export function createStage(options = {}) {
       if (result !== undefined) refuse('stage_rewrite', `${id} at ${name} returned a value`);
 
       ran.add(id);
-      receipts.push({ stage: name, step: id, ok: true });
+      receipts.push(Object.freeze({ stage: name, step: id, ok: true }));
       return stage;
     },
 
@@ -187,11 +190,11 @@ export function createStage(options = {}) {
         gate,
         may: allowed,
         steps: [...ran],
-        receipts,
+        receipts: Object.freeze([...receipts]),
       };
     },
 
-    receipts: () => [...receipts],
+    receipts: () => Object.freeze([...receipts]),
   };
 
   return stage;

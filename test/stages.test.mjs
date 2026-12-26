@@ -42,6 +42,32 @@ test('an async step is refused for being async, and its rejection is disowned', 
   await new Promise((resolve) => setImmediate(resolve));
 });
 
+test('a stage receipt is sealed, so a caller cannot rewrite what the stage recorded', () => {
+  const stage = createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.AFTER });
+  stage.step({ id: 'one', fn: () => {} });
+  const done = stage.done();
+  assert.throws(() => { done.receipts.push({ stage: 'ci/after', step: 'fake', ok: true }); }, TypeError);
+  assert.throws(() => { done.receipts[0].ok = false; }, TypeError);
+  assert.deepEqual(stage.receipts().map((receipt) => receipt.step), ['one']);
+});
+
+test('a narrowed traveler copies the groups and objects it advertises', () => {
+  const member = {
+    id: 'member',
+    layer: LAYER.PACKS,
+    groups: ['granted'],
+    permissions: [PERMISSION.OBSERVE],
+    objects: ['pipe:p'],
+    may: () => true,
+    assert: () => true,
+  };
+  const stage = createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.AFTER, travelers: [member] });
+  member.groups.push('later');
+  member.objects.push('secret:s');
+  assert.deepEqual(stage.travelers[0].groups, ['granted']);
+  assert.deepEqual(stage.travelers[0].objects, ['pipe:p']);
+});
+
 test('steps run in order and the receipts record each one', () => {
   const stage = createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE });
   const seen = [];

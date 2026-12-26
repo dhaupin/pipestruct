@@ -104,6 +104,6 @@ const result = runPipe({ pack, events, rendering, stage });   // the stage's nar
 
 Not a scheduler. It does not run itself, it does not know when CI starts, and it does not poll. Something else decides that a lifecycle is beginning and calls the stage.
 
-Not persistent. The receipts live in memory for the length of the call. Writing them somewhere durable is the trace question, and the trace is already the format to write.
+A stage's receipts are sealed at the moment they are recorded. `done()` and `receipts()` return frozen copies, and each receipt is frozen, so a caller cannot rewrite what the stage observed after the fact. A narrowed traveler also copies the groups and objects it advertises, because keeping the member's array let the handle's declared authority change after the stage was built. Not persistent. The receipts live in memory for the length of the call. Writing them somewhere durable is the trace question, and the trace is already the format to write.
 
 Not a replacement for the pipeline. It is the envelope around a pipeline that makes the before able to stop it and the after unable to change it.

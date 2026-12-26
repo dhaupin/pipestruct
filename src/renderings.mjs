@@ -1,4 +1,4 @@
-import { assertOptions, payloadJson, refuse, show } from './refusals.mjs';
+import { assertOptions, errorText, payloadJson, refuse, show } from './refusals.mjs';
 import { assertRendering } from './tiers.mjs';
 
 // Virtual, file and srv never dial. http and forge do, so they are armed
@@ -68,12 +68,23 @@ export function resolveRendering(renderings, name, options = {}) {
   if (typeof name !== 'string' || name.length === 0) refuse('unknown_rendering', show(name));
   if (!Object.prototype.hasOwnProperty.call(renderings, name)) refuse('unknown_rendering', show(name));
   const rendering = renderings[name];
-  if (!rendering || typeof rendering !== 'object' || typeof rendering.send !== 'function') {
-    refuse('unknown_rendering', show(name));
+  if (!rendering || typeof rendering !== 'object') refuse('unknown_rendering', show(name));
+  let dials;
+  let send;
+  try {
+    dials = rendering.dials;
+    send = rendering.send;
+  } catch (error) {
+    refuse('unknown_rendering', `${name}: ${errorText(error)}`);
   }
-  assertRendering(tier, name, { dials: rendering.dials });
-  if (rendering.dials && !armedKey) refuse('unarmed_rendering', name);
-  return rendering;
+  if (typeof send !== 'function') refuse('unknown_rendering', show(name));
+  // `dials` is read once and the copy is what the caller gets. A stateful
+  // getter could otherwise answer `false` to the staging gate and `true` to
+  // the unarmed check, and an armed staging run would receive a rendering the
+  // tier forbids.
+  assertRendering(tier, name, { dials });
+  if (dials && !armedKey) refuse('unarmed_rendering', name);
+  return Object.freeze({ name, dials, send });
 }
 
 export const DIALING_RENDERINGS = Object.freeze(['http', 'forge']);

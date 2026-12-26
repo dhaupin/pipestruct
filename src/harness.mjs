@@ -93,9 +93,27 @@ export function runPipe(options = {}) {
   assertTier(tier);
   assertTraceMode(mode);
   if (!Number.isInteger(at)) refuse('bad_usage', 'runPipe needs a whole-number start clock');
-  if (!rendering || typeof rendering !== 'object' || typeof rendering.send !== 'function' || typeof rendering.dials !== 'boolean') {
+  if (!rendering || typeof rendering !== 'object') {
     refuse('bad_usage', 'runPipe needs a rendering with send() and dials');
   }
+  // A rendering is read once, into a copy the whole run uses. A stateful
+  // `send` getter could otherwise pass this check and then hand the effect a
+  // value that is not a function, while a stateful `dials` could pass the
+  // stage gate and then dial in a before phase.
+  let renderingNameValue;
+  let renderingDials;
+  let renderingSend;
+  try {
+    renderingNameValue = rendering.name;
+    renderingDials = rendering.dials;
+    renderingSend = rendering.send;
+  } catch (error) {
+    refuse('bad_usage', `a rendering could not be read: ${errorText(error)}`);
+  }
+  if (typeof renderingSend !== 'function' || typeof renderingDials !== 'boolean') {
+    refuse('bad_usage', 'runPipe needs a rendering with send() and dials');
+  }
+  rendering = Object.freeze({ name: renderingNameValue, dials: renderingDials, send: renderingSend });
   if (decider !== null && typeof decider !== 'function') refuse('bad_usage', 'a decider is a function');
   if (hooks !== null && (typeof hooks !== 'object' || typeof hooks.run !== 'function')) {
     refuse('bad_usage', 'runPipe needs hooks with run()');
