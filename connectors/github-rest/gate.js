@@ -684,10 +684,26 @@ export async function sendReads(plan, transport, options = {}) {
       continue;
     }
     try {
-      const load = async (cached) => ({
-        cached,
-        response: await transport(withConditional(request, cached?.etag)),
-      });
+      const load = async (cachedEntry) => {
+        // A cache is a custom object and `run` decides what it hands back. The
+        // entry is copied once, so a body or status getter cannot answer the
+        // store with one value and the receipt with another.
+        let cached = null;
+        if (cachedEntry !== null && cachedEntry !== undefined) {
+          if (typeof cachedEntry !== 'object' || Array.isArray(cachedEntry)) {
+            refuse('bad_event', `${request.id}: a cache entry is an object`);
+          }
+          try {
+            cached = Object.freeze({ ...cachedEntry });
+          } catch (error) {
+            refuse('bad_event', `${request.id}: the cache entry could not be read: ${errorText(error)}`);
+          }
+        }
+        return {
+          cached,
+          response: await transport(withConditional(request, cached?.etag)),
+        };
+      };
       const { cached, response } = cacheKey ? await store.run(cacheKey, load) : await load(null);
       if (response?.status === 304) {
         if (!cached) refuse('bad_event', `${request.id}: the transport answered 304 to a request with no etag`);

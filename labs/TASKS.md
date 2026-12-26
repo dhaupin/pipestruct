@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (ninetieth hardening pass promoted at #241, `e60d56c`: 814 tests, version 1.0.0, doctor PASS, eighty-nine changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (ninety-first hardening pass staged after the ninetieth was promoted at #241 and recorded at #242, `d726870`: 815 tests, version 1.0.0, doctor PASS, ninety changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -915,6 +915,13 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/subject-budget.test.mjs` and `test/levers.test.mjs` cover the three paths.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the rules.
 - [x] `changelog.d/hardening-nested-data.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the ninety-first hardening pass (2026-12-21)
+- [x] `connectors/github-rest/gate.js` copies each cache entry once before the store and the 304 receipt read its body and status.
+- [x] A non-object cache entry is `bad_event` rather than a spread of whatever the cache returned.
+- [x] `test/response-cache.test.mjs` drives a cache entry whose body and status getters change on every read.
+- [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the rule.
+- [x] `changelog.d/hardening-cache-entry-copy.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
