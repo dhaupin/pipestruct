@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (one-hundred-fifty-first through one-hundred-sixtieth hardening passes staged after the resetAll follow-up was promoted at #273, `2340f17`: 881 tests, version 1.0.0, doctor PASS, hundred and twelve changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (one-hundred-fifty-first through one-hundred-sixtieth hardening passes promoted at #275, `1119eec`: 881 tests, version 1.0.0, doctor PASS, hundred and twelve changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1045,7 +1045,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 
 - [x] Follow-up: `resetAll()` is the named whole-table clear, the soak uses it, and a null subject reset remains `bad_event`.
 
-## 1.1.0 - hardening passes one-hundred-fifty-first through one-hundred-sixtieth (2026-12-21)
+## 1.1.0 - hardening passes one-hundred-fifty-first through one-hundred-sixtieth (2026-12-21, promoted at #275)
 - [x] `src/levers.mjs`: a squash id is a non-empty string, and squash, coalesce, pace and deferral read each event once.
 - [x] `src/table.mjs`, `src/classify.mjs`, `src/fabric.mjs`: event, manifest, operation and declaration getters are the door's refusal code.
 - [x] `src/layers.mjs`: an unreadable layer source is a finding, not a stack.
