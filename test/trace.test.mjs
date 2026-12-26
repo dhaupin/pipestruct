@@ -199,3 +199,9 @@ test('a trace names a real tier and carries a whole-number budget', () => {
   assert.throws(() => createTrace({ pipe: 'p', mode: 'audit-please' }), (error) => error instanceof PipeRefusal && error.code === 'bad_usage');
   assert.throws(() => fromJSON({ ...trace, mode: 'audit-please' }), (error) => error instanceof PipeRefusal && error.code === 'bad_usage');
 });
+
+test('a trace handle is frozen, so plan and settle cannot be replaced', () => {
+  const trace = createTrace({ pipe: 'p' });
+  assert.throws(() => { trace.plan = () => {}; }, TypeError);
+  assert.throws(() => { trace.settle = () => {}; }, TypeError);
+});

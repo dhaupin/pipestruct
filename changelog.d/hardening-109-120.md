@@ -1,0 +1,14 @@
+### Security
+- **A stage reads a cast member once** (`src/stages.mjs`): its permissions passed the shape check and were read again for narrowing, so a getter could leave a TypeError where a refusal was promised.
+- **A receipt copies its nested attribution and outcome** (`src/contract.mjs`): the row was frozen and the blocks inside it were not, so a consumer could relabel who spent or what a rendering did.
+- **A run result is frozen** (`src/harness.mjs`): the receipts and queue arrays could be extended after the run, changing what the result said it did.
+- **A loaded pack is frozen** (`src/packs.mjs`): its id, decide and hooks could be replaced after validation.
+- **A validated record is the copy** (`src/records.mjs`): `assertRecord` validated a copy and returned the original, so a stateful getter answered the validator and every later reader.
+- **A fabric is frozen** (`src/fabric.mjs`): grants and methods could be replaced after creation.
+- **A trace handle is frozen** (`src/trace.mjs`): plan and settle could be replaced after the trace was created.
+- **A stage is frozen** (`src/stages.mjs`): step, done and receipts could be replaced after the stage was built.
+- **A table pack is frozen** (`src/table.mjs`): decide could be replaced after load.
+- **A renderings table is frozen** (`src/renderings.mjs`): a virtual rendering could be swapped for a dialing one.
+- **A hook registry is frozen** (`src/hooks.mjs`): run and register could be replaced after registration.
+- **A fan-out body is frozen** (`src/records.mjs`): its attempts could be rewritten after the hash that names it.
+- **Tests**: `test/stages.test.mjs`, `test/contract.test.mjs`, `test/harness.test.mjs`, `test/hooks.test.mjs`, `test/records.test.mjs`, `test/fabric.test.mjs`, `test/trace.test.mjs`, `test/table.test.mjs`, `test/tiers-renderings.test.mjs` and `test/fanout.test.mjs`.

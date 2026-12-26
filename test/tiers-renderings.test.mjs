@@ -154,3 +154,8 @@ test('a rendering still counts the bytes of a payload JSON can carry', async () 
   // this same payload as 18, so one event list recorded two sizes.
   assert.equal(createRenderings().virtual.send({ id: 'accent', payload: { title: 'é' } }).bytes, 14);
 });
+
+test('a renderings table is frozen, so a virtual rendering cannot be swapped for a dialing one', () => {
+  const renderings = createRenderings();
+  assert.throws(() => { renderings.virtual = renderings.http; }, TypeError);
+});

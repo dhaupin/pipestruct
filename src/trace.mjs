@@ -23,7 +23,7 @@ export function createTrace(options = {}) {
     refuse('bad_usage', `a trace budget is a non-negative whole number of calls, got ${show(budget)}`);
   }
   const entries = [];
-  return {
+  return Object.freeze({
     pipe,
     tier,
     mode,
@@ -45,7 +45,7 @@ export function createTrace(options = {}) {
       // settle time.
       return Object.freeze({ schema: TRACE_SCHEMA, pipe, tier, mode, budget, entries: Object.freeze([...entries]) });
     },
-  };
+  });
 }
 
 // A trace file is input a caller names, and the marker is not the shape: a

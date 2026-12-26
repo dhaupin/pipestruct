@@ -112,12 +112,15 @@ export async function loadPack(dir) {
     bound[point] = exported;
   }
 
-  return {
+  // A loaded pack is a handle the frame hands around, so its fields are not
+  // writable after the loader validated them. The entry's own fields are
+  // already copied; the wrapper owns the rest.
+  return Object.freeze({
     ...entry,
     id: entry.id ?? manifest.name,
     manifest: copyFrozen(manifest),
-    hooks: { ...hooks, ...bound },
-  };
+    hooks: Object.freeze({ ...hooks, ...bound }),
+  });
 }
 
 // A caller may name the packs it wants, and a name is one directory in the

@@ -115,7 +115,7 @@ export function packFromTable(declaration) {
     });
   }
 
-  return {
+  return Object.freeze({
     id,
     title,
     // A caller may keep the declaration it loaded, so the property list and
@@ -153,5 +153,5 @@ export function packFromTable(declaration) {
         extra: fallback.extra ?? null,
       });
     },
-  };
+  });
 }

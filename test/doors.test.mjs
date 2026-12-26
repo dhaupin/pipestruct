@@ -60,7 +60,7 @@ test('a record payload, meta or ref that is null is a schema violation', () => {
     payload: { sha256: 'abc', mediaType: 'application/json', location: '/tmp/t.json' },
     meta: { action: 'forward', moved: 'abc', by: 'pipestruct' },
   };
-  assert.equal(assertRecord(base), base);
+  assert.equal(assertRecord(base).kind, 'receipt');
   assert.throws(() => assertRecord({ ...base, payload: null }), code('schema_violation'));
   assert.throws(() => assertRecord({ ...base, meta: null }), code('schema_violation'));
   assert.throws(() => assertRecord({ ...base, refs: [null] }), code('schema_violation'));

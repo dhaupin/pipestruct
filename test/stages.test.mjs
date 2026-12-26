@@ -17,6 +17,25 @@ import { decision } from '../src/contract.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const code = (expected) => (error) => error instanceof PipeRefusal && error.code === expected;
 
+test('a stage reads a cast member once, so its permissions cannot pass as a list and change after the check', () => {
+  let reads = 0;
+  const member = {
+    id: 'cast-once',
+    layer: 'packs',
+    groups: [],
+    get permissions() {
+      reads += 1;
+      return reads === 1 ? [PERMISSION.OBSERVE, PERMISSION.DECIDE] : null;
+    },
+    objects: [],
+    may: () => true,
+    assert: () => true,
+  };
+  const stage = createStage({ lifecycle: LIFECYCLE.CI, phase: PHASE.BEFORE, traveler: member });
+  assert.deepEqual(stage.travelers[0].permissions, [PERMISSION.OBSERVE, PERMISSION.DECIDE]);
+  assert.equal(reads, 1);
+});
+
 test('nine stages, and an after may never decide', () => {
   assert.equal(STAGE_NAMES.length, 9);
   for (const name of STAGE_NAMES) {

@@ -331,7 +331,16 @@ export function runPipe(options = {}) {
     clock += 1;
   }
 
-  return { receipts, trace: t.toJSON(), state, queue };
+  // The run result is evidence. A caller that keeps the list and pushes a
+  // receipt after the fact would change what the run says it did, so the
+  // receipt and queue lists are frozen copies. The state map stays live because
+  // a caller uses it to continue a run, not to rewrite its record.
+  return Object.freeze({
+    receipts: Object.freeze([...receipts]),
+    trace: t.toJSON(),
+    state,
+    queue: Object.freeze([...queue]),
+  });
   } catch (error) {
     // A hook may record a refusal, and may not replace one. A failure inside
     // the hook is swallowed here so the original refusal is what a caller sees.

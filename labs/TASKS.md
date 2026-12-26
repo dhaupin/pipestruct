@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (one-hundred-seventh and one-hundred-eighth hardening passes promoted at #263, `1e629f5`: 837 tests, version 1.0.0, doctor PASS, hundred and six changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (one-hundred-ninth through one-hundred-twelfth hardening passes staged after the one-hundred-eighth was promoted at #263 and recorded at #264, `f5a1bd5`: 847 tests, version 1.0.0, doctor PASS, hundred and seven changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1008,6 +1008,16 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `src/packs.mjs` returns a frozen copy of a loaded pack's manifest, so the file's claims cannot be rewritten through the pack handle.
 - [x] `test/hooks.test.mjs` covers the frozen manifest.
 - [x] `docs/reference/pipe-contract.md` and two changelog fragments record the passes; no tag is created.
+
+## 1.1.0 - hardening passes one-hundred-ninth through one-hundred-twelfth (2026-12-21)
+- [x] `src/stages.mjs` pins a cast member's id, layer, groups, permissions, objects, may and assert once; a stateful getter cannot leave a TypeError during narrowing.
+- [x] `src/contract.mjs` copies and freezes a receipt's attribution and outcome, so nested evidence cannot be relabelled.
+- [x] `src/harness.mjs` freezes a run's receipts and queue, so the result cannot be extended after the run.
+- [x] `src/packs.mjs` freezes a loaded pack's id, decide, manifest and hooks.
+- [x] `src/records.mjs` returns the validated record copy instead of the original.
+- [x] `src/fabric.mjs`, `src/trace.mjs`, `src/stages.mjs`, `src/table.mjs`, `src/renderings.mjs` and `src/hooks.mjs` freeze their returned handles.
+- [x] `src/records.mjs` freezes a fan-out body, which the hash names.
+- [x] Tests cover each object and `docs/reference/pipe-contract.md` and `runtime.md` record the rule; no tag is created.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
