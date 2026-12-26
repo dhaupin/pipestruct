@@ -245,7 +245,13 @@ export function expire(queue, at) {
     if (at >= event.expiresAt) agedOut.push(event);
     else live.push(event);
   }
-  return { live, agedOut };
+  // The caller may keep the queue, so an expiry returns its own frozen copies
+  // of the events that stayed and the events that aged out. Returning the
+  // input references let a queue entry be rewritten through the result.
+  return Object.freeze({
+    live: Object.freeze(live.map((event) => copyFrozen(event))),
+    agedOut: Object.freeze(agedOut.map((event) => copyFrozen(event))),
+  });
 }
 
 // Per key, the forwarded order must match the arrival order. A force push is

@@ -55,6 +55,27 @@ test('the record shape is closed: an extra key is refused, a missing one is refu
   assert.throws(() => assertRecord({ ...record, payload: inherited }), code('schema_violation'));
 });
 
+test('a record is read once, so a getter cannot answer receipt to one check and origin to the next', () => {
+  let reads = 0;
+  const record = {
+    id: 'sha256:abc:receipt',
+    subject: 'p',
+    producer: 'x',
+    at: new Date().toISOString(),
+    payload: { sha256: 'abc', mediaType: 'application/json', location: 'trace.json' },
+    meta: { action: 'forward', moved: 'abc', by: 'x' },
+  };
+  Object.defineProperty(record, 'kind', {
+    enumerable: true,
+    get() {
+      reads += 1;
+      return reads === 1 ? 'receipt' : 'origin';
+    },
+  });
+  assert.equal(assertRecord(record), record);
+  assert.equal(reads, 1);
+});
+
 test('the action a receipt names is the most severe thing the run did', () => {
   const trace = (actions) => ({ entries: actions.map((action) => ({ phase: 'plan', action })) });
   assert.equal(actionOf(trace([ACTION.FORWARD, ACTION.FORWARD])), 'forward');

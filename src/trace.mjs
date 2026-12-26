@@ -55,25 +55,36 @@ export function createTrace(options = {}) {
 // reason. Everything downstream reads `entries` and the fields of each one, so
 // the door checks that much and no more.
 export function fromJSON(json) {
-  if (!json || json.schema !== TRACE_SCHEMA) {
-    refuse('trace_missing', `expected ${TRACE_SCHEMA}, got ${show(json?.schema)}`);
+  // A trace is input, and every reader of it groups by entries and fields. The
+  // document is copied once and frozen, then every check reads the copy. A
+  // stateful getter could otherwise answer the marker to this door and a
+  // different document to `audit`, and the record would be judged against a
+  // shape the caller did not keep.
+  let own;
+  try {
+    own = copyFrozen(json);
+  } catch (error) {
+    refuse('trace_missing', `${TRACE_SCHEMA} could not be read: ${show(error)}`);
+  }
+  if (!own || own.schema !== TRACE_SCHEMA) {
+    refuse('trace_missing', `expected ${TRACE_SCHEMA}, got ${show(own?.schema)}`);
   }
   // The pipe is the trace's subject, and a receipt names it. A number or a
   // boolean here would be coerced into "7" or "true" by `String`, which is a
   // record naming a pipe nobody wrote; the file is the bug, so it is refused at
   // the same door that checks the marker.
-  if (typeof json.pipe !== 'string' || json.pipe.length === 0) {
-    refuse('trace_missing', `${TRACE_SCHEMA} names its pipe, and this one has ${describe(json.pipe)}`);
+  if (typeof own.pipe !== 'string' || own.pipe.length === 0) {
+    refuse('trace_missing', `${TRACE_SCHEMA} names its pipe, and this one has ${describe(own.pipe)}`);
   }
-  if (json.tier !== undefined) assertTier(json.tier);
-  if (json.mode !== undefined) assertTraceMode(json.mode);
-  if (json.budget !== undefined && json.budget !== null && (!Number.isInteger(json.budget) || json.budget < 0)) {
-    refuse('trace_missing', `${TRACE_SCHEMA} carries a non-negative whole-number budget, and this one has ${describe(json.budget)}`);
+  if (own.tier !== undefined) assertTier(own.tier);
+  if (own.mode !== undefined) assertTraceMode(own.mode);
+  if (own.budget !== undefined && own.budget !== null && (!Number.isInteger(own.budget) || own.budget < 0)) {
+    refuse('trace_missing', `${TRACE_SCHEMA} carries a non-negative whole-number budget, and this one has ${describe(own.budget)}`);
   }
-  if (!Array.isArray(json.entries)) {
-    refuse('trace_missing', `${TRACE_SCHEMA} carries an entries list, and this one has ${describe(json.entries)}`);
+  if (!Array.isArray(own.entries)) {
+    refuse('trace_missing', `${TRACE_SCHEMA} carries an entries list, and this one has ${describe(own.entries)}`);
   }
-  for (const entry of json.entries) {
+  for (const entry of own.entries) {
     if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
       refuse('trace_missing', `an entry in the trace is ${describe(entry)}, and an entry is an object with a phase`);
     }
@@ -106,7 +117,7 @@ export function fromJSON(json) {
       refuse('trace_missing', `a plan seq is a whole number, and this one has ${describe(entry.seq)}`);
     }
   }
-  return json;
+  return own;
 }
 
 const describe = (value) =>
