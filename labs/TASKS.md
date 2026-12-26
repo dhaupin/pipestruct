@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (ninety-sixth through ninety-eighth hardening passes staged after the ninety-fifth was promoted at #251 and recorded at #252, `ed73c03`: 826 tests, version 1.0.0, doctor PASS, ninety-seven changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (ninety-sixth through ninety-eighth hardening passes promoted at #253, `1e87cd2`: 826 tests, version 1.0.0, doctor PASS, ninety-seven changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -952,15 +952,15 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `docs/reference/classifiers.md`, `docs/reference/hooks.md` and `docs/reference/pipe-contract.md` record the rules.
 - [x] `changelog.d/hardening-table-hooks.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the ninety-sixth hardening pass (2026-12-21)
+## 1.1.0 - the ninety-sixth hardening pass (2026-12-21, promoted at #253)
 - [x] `src/records.mjs` copies a record's own fields before validation, so a stateful getter cannot answer one kind to the first check and another to the meta lookup.
 - [x] `test/records.test.mjs` covers the getter.
 
-## 1.1.0 - the ninety-seventh hardening pass (2026-12-21)
+## 1.1.0 - the ninety-seventh hardening pass (2026-12-21, promoted at #253)
 - [x] `src/levers.mjs` returns frozen copies from `expire`, so a live or aged-out event cannot be rewritten through the result.
 - [x] `test/levers.test.mjs` mutates an expired input event.
 
-## 1.1.0 - the ninety-eighth hardening pass (2026-12-21)
+## 1.1.0 - the ninety-eighth hardening pass (2026-12-21, promoted at #253)
 - [x] `src/trace.mjs` copies and freezes a trace document at `fromJSON`, so validation and audit read one document.
 - [x] `test/trace.test.mjs` uses a stateful `schema` getter; the identity assertion is a deep equality on the copy.
 - [x] `docs/reference/records.md`, `docs/reference/pipe-contract.md` and three changelog fragments record the passes; no tag is created.
