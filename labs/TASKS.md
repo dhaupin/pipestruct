@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (ninety-fourth hardening pass staged after the ninety-third was promoted at #247 and recorded at #248, `a8dd3de`: 821 tests, version 1.0.0, doctor PASS, ninety-three changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (ninety-fourth hardening pass promoted at #249, `f4a02f2`: 821 tests, version 1.0.0, doctor PASS, ninety-three changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -938,7 +938,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the rules.
 - [x] `changelog.d/hardening-copy-module.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the ninety-fourth hardening pass (2026-12-21)
+## 1.1.0 - the ninety-fourth hardening pass (2026-12-21, promoted at #249)
 - [x] `src/cache.mjs` copies and freezes a stored body, so a caller cannot mutate a cached answer after `set`.
 - [x] `src/trace.mjs` copies and freezes every plan and settle entry, returns a frozen `entries` list, and returns a frozen `toJSON` copy.
 - [x] `test/response-cache.test.mjs` and `test/trace.test.mjs` cover both.
