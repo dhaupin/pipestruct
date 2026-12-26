@@ -396,7 +396,19 @@ export async function sendPlan(plan, transport, options = {}) {
 
   const sent = [];
   const deferred = [];
-  for (const entry of plan.calls) {
+  for (const candidate of plan.calls) {
+    // A call is copied once. A getter that answered a valid id at the row and a
+    // different one in the receipt used to make the record name a different
+    // call, and a weight getter could spend one price and report another.
+    let entry;
+    try {
+      entry = Object.freeze({ ...candidate });
+    } catch (error) {
+      refuse('bad_event', `a call could not be read: ${errorText(error)}`);
+    }
+    if (!entry || typeof entry.id !== 'string' || entry.id.length === 0) {
+      refuse('bad_event', 'every call needs an id');
+    }
     const row = budget || cap ? rowFor(entry) : null;
     // A cap that is full is a deferral, not a drop. The wait is jittered because
     // every caller that hit the same ceiling would otherwise retry at the same
