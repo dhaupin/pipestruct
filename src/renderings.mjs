@@ -18,7 +18,7 @@ export function createRenderings(options = {}) {
     return transport({ rendering: name, event });
   };
 
-  return {
+  return Object.freeze({
     virtual: {
       name: 'virtual',
       dials: false,
@@ -57,7 +57,7 @@ export function createRenderings(options = {}) {
     },
     http: { name: 'http', dials: true, send: (event) => dial('http', event) },
     forge: { name: 'forge', dials: true, send: (event) => dial('forge', event) },
-  };
+  });
 }
 
 export function resolveRendering(renderings, name, options = {}) {

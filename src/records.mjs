@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { copyFrozen } from './copy.mjs';
 import { assertOptions, readJsonFile, refuse, show } from './refusals.mjs';
 import { fromJSON } from './trace.mjs';
 
@@ -144,7 +145,10 @@ export function assertRecord(record) {
       assertStrings(ref, ['rel', 'id'], 'ref');
     }
   }
-  return record;
+  // The validated copy is what the caller gets. Returning the original object
+  // let a stateful getter answer the validator and then answer every later
+  // reader, so the record was judged as one kind and used as another.
+  return copyFrozen(own);
 }
 
 // A run's action is the most severe thing it did, because a receipt that says
@@ -361,7 +365,7 @@ export function fanoutFor(options = {}) {
   });
   const actions = new Set(attempts.map((attempt) => attempt.action));
   const mostSevere = SEVERITY.find((name) => actions.has(name)) ?? 'forward';
-  const body = { schema: 'fanout: 1', action, attempts };
+  const body = copyFrozen({ schema: 'fanout: 1', action, attempts });
   const bytes = Buffer.from(`${JSON.stringify(body, null, 2)}\n`, 'utf8');
   const hash = sha256(bytes);
   const record = assertRecord({

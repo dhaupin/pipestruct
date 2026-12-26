@@ -1,3 +1,4 @@
+import { copyFrozen } from './copy.mjs';
 import { assertOptions, refuse, show, errorText } from './refusals.mjs';
 
 export const VERDICT = Object.freeze({
@@ -109,16 +110,20 @@ export function receipt(options = {}) {
   if (typeof pipe !== 'string' || pipe.length === 0) refuse('bad_usage', 'a receipt names its pipe');
   if (!event || typeof event !== 'object') refuse('bad_event', 'a receipt needs the event it recorded');
   if (!decided || typeof decided !== 'object') refuse('bad_decision', 'a receipt needs the decision it recorded');
+  // A receipt is evidence, so the nested blocks are copies too. Freezing only
+  // the row left `attribution.consumer` and an outcome's rendering writable
+  // after the receipt was returned, which is a record that can be relabelled
+  // without touching the row it belongs to.
   return Object.freeze({
     pipe,
     event: event.id,
     key: event.key ?? null,
     class: event.class,
-    attribution,
+    attribution: attribution === null ? null : copyFrozen(attribution),
     verdict: decided.verdict,
     action: decided.action,
     reason: decided.reason,
-    outcome,
+    outcome: outcome === null ? null : copyFrozen(outcome),
     at,
   });
 }

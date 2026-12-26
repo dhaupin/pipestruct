@@ -68,20 +68,52 @@ export function createStage(options = {}) {
   if (!Array.isArray(required) || required.some((id) => typeof id !== 'string' || id.length === 0)) {
     refuse('bad_usage', `stage ${name} takes a list of required step names`);
   }
-  const assertCastMember = (member) => {
-    if (!member || typeof member !== 'object'
-      || typeof member.id !== 'string' || typeof member.layer !== 'string'
-      || !Array.isArray(member.groups) || !Array.isArray(member.permissions) || !Array.isArray(member.objects)
-      || typeof member.assert !== 'function' || typeof member.may !== 'function') {
+  // A cast member is a handle, and its fields are read once into a frozen
+  // copy. Checking the shape and then reading `permissions` again for the
+  // narrowing let a stateful getter pass as a list and answer a non-list to
+  // the filter, which left a TypeError where the stage promised a refusal.
+  const pinCastMember = (member) => {
+    if (!member || typeof member !== 'object') {
       refuse('unknown_traveler', `stage ${name} needs traveler handles`);
     }
+    let id;
+    let layer;
+    let groups;
+    let permissions;
+    let objects;
+    let assertFn;
+    let may;
+    try {
+      id = member.id;
+      layer = member.layer;
+      groups = member.groups;
+      permissions = member.permissions;
+      objects = member.objects;
+      assertFn = member.assert;
+      may = member.may;
+    } catch (error) {
+      refuse('unknown_traveler', `stage ${name} could not read a traveler: ${errorText(error)}`);
+    }
+    if (typeof id !== 'string' || typeof layer !== 'string'
+      || !Array.isArray(groups) || !Array.isArray(permissions) || !Array.isArray(objects)
+      || typeof assertFn !== 'function' || typeof may !== 'function') {
+      refuse('unknown_traveler', `stage ${name} needs traveler handles`);
+    }
+    return Object.freeze({
+      id,
+      layer,
+      groups: Object.freeze([...groups]),
+      permissions: Object.freeze([...permissions]),
+      objects: Object.freeze([...objects]),
+      assert: assertFn,
+      may,
+    });
   };
   const allowed = STAGES[name];
   // An after stage is a witness, so it needs no authority to decide. A before
   // or a during stage is a gate, so it must hold the authority to stop.
   const gate = phase !== PHASE.AFTER;
-  const cast = traveler ? [traveler, ...travelers] : [...travelers];
-  for (const member of cast) assertCastMember(member);
+  const cast = (traveler ? [traveler, ...travelers] : [...travelers]).map(pinCastMember);
 
   // No single layer holds both decide and dial, so a stage that both decides
   // and dials is run by a cast, one traveller per layer, exactly like a
@@ -197,5 +229,5 @@ export function createStage(options = {}) {
     receipts: () => Object.freeze([...receipts]),
   };
 
-  return stage;
+  return Object.freeze(stage);
 }

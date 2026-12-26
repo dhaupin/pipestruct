@@ -72,7 +72,9 @@ test('a record is read once, so a getter cannot answer receipt to one check and 
       return reads === 1 ? 'receipt' : 'origin';
     },
   });
-  assert.equal(assertRecord(record), record);
+  const validated = assertRecord(record);
+  assert.equal(validated.kind, 'receipt');
+  assert.throws(() => { validated.kind = 'origin'; }, TypeError);
   assert.equal(reads, 1);
 });
 

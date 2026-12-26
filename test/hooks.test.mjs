@@ -241,6 +241,13 @@ test('a manifest declares a hook by export name, and the loader binds it', async
   await assert.rejects(() => loadPack(dir), code('hook_capability'));
 });
 
+test('a loaded pack is frozen, so its id and decide cannot be replaced after validation', async () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const pack = await loadPack(join(root, 'test', 'fixtures', 'good', 'packs', 'hooked-pipe'));
+  assert.throws(() => { pack.id = 'forged'; }, TypeError);
+  assert.throws(() => { pack.decide = () => ({ verdict: 'HELD', action: 'drop', reason: 'forged' }); }, TypeError);
+});
+
 test('a loaded pack carries a frozen manifest, so the file cannot be rewritten through the handle', async () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const pack = await loadPack(join(root, 'test', 'fixtures', 'good', 'packs', 'hooked-pipe'));
@@ -528,4 +535,9 @@ test('a pack hook table that cannot be read is a refusal, not an engine error', 
     () => runPipe({ pack, events: [], rendering, budget: createBudget(1) }),
     code('hook_capability'),
   );
+});
+
+test('a hook registry is frozen, so run cannot be replaced after registration', () => {
+  const hooks = createHooks();
+  assert.throws(() => { hooks.run = () => true; }, TypeError);
 });

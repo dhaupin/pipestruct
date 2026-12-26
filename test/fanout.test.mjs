@@ -85,7 +85,7 @@ test('a fan-out is one action over its attempts, and its body names each trace b
   assert.equal(body.attempts[1].action, 'drop');
   assert.equal(body.attempts[1].dropped, 1);
   assert.equal(body.attempts[1].deferred, 1, 'a settled deferral counts as a deferral');
-  assert.equal(assertRecord(record), record);
+  assert.equal(assertRecord(record).kind, 'fanout');
 });
 
 test('the fan-out meta is closed and its attempts must be a positive whole number', () => {
@@ -156,4 +156,11 @@ test('a fan-out body path that cannot be written is a refusal, not an engine err
   assert.equal(run.status, 2, run.stderr);
   assert.equal(JSON.parse(run.stderr).code, 'pipestruct_bad_usage');
   assert.equal(run.stdout, '');
+});
+
+test('a fan-out body is frozen, so its attempts cannot be rewritten after the hash', () => {
+  const { action, first, second } = twoAttempts();
+  const { body } = fanoutFor({ action, traces: [first, second], location: 'out.json' });
+  assert.throws(() => { body.attempts.push({ pipe: 'forged' }); }, TypeError);
+  assert.throws(() => { body.action = 'forged'; }, TypeError);
 });

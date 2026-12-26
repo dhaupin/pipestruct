@@ -130,7 +130,7 @@ export function createHooks() {
     },
   };
 
-  return registry;
+  return Object.freeze(registry);
 }
 
 // The harness calls this instead of the registry directly, so a pipe with no

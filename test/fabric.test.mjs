@@ -388,3 +388,8 @@ test('a grant inherited from a prototype is not a grant', () => {
   const inheritedTraveler = Object.assign(Object.create({ groups: ['inherited'] }), { id: 'u', layer: 'packs' });
   assert.deepEqual([...fabric.init(inheritedTraveler).groups], [], 'an inherited membership is not a membership');
 });
+
+test('a fabric is frozen, so its grants cannot be replaced after creation', () => {
+  const fabric = createFabric();
+  assert.throws(() => { fabric.init = () => ({ id: 'forged' }); }, TypeError);
+});

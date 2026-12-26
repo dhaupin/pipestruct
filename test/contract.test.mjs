@@ -67,6 +67,21 @@ test('a receipt names the pipe, the event and the reason', () => {
   assert.equal(row.reason, 'coalesced');
 });
 
+test('a receipt copies and freezes its attribution and outcome, so nested evidence cannot be relabelled', () => {
+  const decided = decision({ verdict: VERDICT.SHAPED, action: ACTION.FORWARD, reason: 'r' });
+  const row = receipt({
+    pipe: 'p',
+    event: { id: 'e1', key: null, class: OP_CLASS.SERIAL },
+    decided,
+    attribution: { consumer: 'tenant-a', capability: 'pipe:p', budget: 1, remaining: 0 },
+    outcome: { rendering: 'virtual', bytes: 2 },
+  });
+  assert.throws(() => { row.attribution.consumer = 'tenant-b'; }, TypeError);
+  assert.throws(() => { row.outcome.rendering = 'http'; }, TypeError);
+  assert.equal(row.attribution.consumer, 'tenant-a');
+  assert.equal(row.outcome.rendering, 'virtual');
+});
+
 test('an unregistered refusal code becomes unregistered_code', () => {
   assert.ok(CODES.includes('unarmed_rendering'));
   assert.throws(

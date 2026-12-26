@@ -313,6 +313,17 @@ test('a traveler is read once, so its id cannot pass the gate and name the recei
   assert.equal(reads, 1);
 });
 
+test('a run result is frozen, so its receipts and queue cannot be extended after the run', () => {
+  const result = runPipe({
+    pack: { id: 'result-frozen', decide: () => ({ verdict: 'HELD', action: 'forward', reason: 'r' }) },
+    events: [{ id: 'e1', key: 'k', class: 'serial' }],
+    rendering: virtual(),
+    budget: createBudget(1),
+  });
+  assert.throws(() => { result.receipts.push({ pipe: 'forged' }); }, TypeError);
+  assert.throws(() => { result.queue.push({ id: 'forged' }); }, TypeError);
+});
+
 test('a pack is read once, so its id cannot pass the gate and name the receipt differently', () => {
   let reads = 0;
   const pack = {

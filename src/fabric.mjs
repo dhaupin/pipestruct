@@ -333,5 +333,5 @@ export function createFabric() {
     },
   };
 
-  return fabric;
+  return Object.freeze(fabric);
 }

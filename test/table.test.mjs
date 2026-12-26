@@ -214,3 +214,8 @@ test('a loaded table copies its answers and properties, so a later manifest muta
   assert.equal(decided.extra.context.allowed, 'yes');
   assert.equal(Object.isFrozen(loaded.properties), true);
 });
+
+test('a table pack is frozen, so decide cannot be replaced after load', () => {
+  const loaded = pack();
+  assert.throws(() => { loaded.decide = () => ({ verdict: 'HELD', action: 'drop', reason: 'forged' }); }, TypeError);
+});
