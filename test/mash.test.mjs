@@ -32,6 +32,12 @@ const run = (p, options = {}) =>
     ...options,
   }).receipts;
 
+test('a mash is frozen, so its composition cannot be rewritten after it was built', () => {
+  const composed = mash([pack('a', ACTION.FORWARD), pack('b', ACTION.DROP)]);
+  assert.throws(() => { composed.decide = () => { throw new Error('replacement'); }; }, TypeError);
+  assert.throws(() => { composed.members = []; }, TypeError);
+});
+
 test('a mash takes the strictest decision its members reached', () => {
   const both = mash([pack('a', ACTION.FORWARD), pack('b', ACTION.DROP)]);
   const receipts = run(both);

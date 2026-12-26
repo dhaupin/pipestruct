@@ -241,6 +241,13 @@ test('a manifest declares a hook by export name, and the loader binds it', async
   await assert.rejects(() => loadPack(dir), code('hook_capability'));
 });
 
+test('a loaded pack carries a frozen manifest, so the file cannot be rewritten through the handle', async () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const pack = await loadPack(join(root, 'test', 'fixtures', 'good', 'packs', 'hooked-pipe'));
+  assert.throws(() => { pack.manifest.name = 'rewritten'; }, TypeError);
+  assert.equal(pack.manifest.name, 'hooked-pipe');
+});
+
 // The frame promises that nothing a contribution does can rewrite a decision
 // after it was made. It watched the return value and not the argument, and the
 // argument is where the receipt's key comes from.
