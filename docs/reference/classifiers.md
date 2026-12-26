@@ -158,6 +158,7 @@ budgets.reset({ kind: 'token', value: null });        // a new window for every 
 
 Four teeth, and each one is a defect it prevents:
 
+- **A plan operation and the classifier answer are copied once.** The id, method and class used to classify and record a write come from one read, so a getter cannot be classified one way and recorded another. A `sendPlan` call also freezes its `op` and `headers`, because a shallow freeze left the receipt open to a transport that rewrote the object after the spend.
 - **A call is copied once and needs an id.** The id and weight used for the row, the deferral and the receipt come from one copy, so a getter cannot spend one price and report another, and an unnamed call is `bad_event`.
 - **A subject is read once and has a kind.** A single `subject` is copied before the plan is walked, so a getter cannot answer `token` for the first call and `account` for the second. A subject without a kind is `bad_event`, because a value with no row is not a subject.
 - **A full row defers, it never drops.** `sendPlan(plan, transport, { budgets, subject })` turns a full budget into a deferral that waits exactly one window. `sent + deferred` always equals the calls in the plan.

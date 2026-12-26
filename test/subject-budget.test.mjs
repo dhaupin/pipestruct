@@ -95,6 +95,62 @@ test('spending without a value is refused: a budget with no owner is a number, n
   assert.throws(() => budgets.spend({ kind: 'token', value: null }), (error) => isRefusal(error) && error.code === 'bad_event');
 });
 
+test('a plan operation is copied once, so a getter cannot classify one write and record another', () => {
+  let idReads = 0;
+  let methodReads = 0;
+  const operation = {
+    get id() {
+      idReads += 1;
+      return idReads === 1 ? 'a' : 'b';
+    },
+    get method() {
+      methodReads += 1;
+      return methodReads === 1 ? 'POST' : 'DELETE';
+    },
+    path: '/repos/o/r/issues',
+  };
+  const plan = planWrites([operation]);
+  assert.equal(plan.calls[0].from[0], 'a');
+  assert.equal(plan.calls[0].op.method, 'POST');
+  assert.equal(idReads, 1, 'the id was read once');
+  assert.equal(methodReads, 1, 'the method was read once');
+});
+
+test('a plan operation or classifier answer that cannot be read is bad_event', () => {
+  const hostile = { method: 'POST', path: '/x' };
+  Object.defineProperty(hostile, 'id', { get() { throw new Error('no id'); } });
+  assert.throws(
+    () => planWrites([hostile]),
+    (error) => isRefusal(error) && error.code === 'bad_event',
+  );
+
+  const classifier = {
+    classify: () => ({ get class() { throw new Error('no class'); } }),
+  };
+  assert.throws(
+    () => planWrites([{ id: 'a', method: 'POST', path: '/x' }], { classifier }),
+    (error) => isRefusal(error) && error.code === 'bad_event',
+  );
+});
+
+test('a sendPlan transport sees one frozen op and headers', async () => {
+  const call = { id: 'c', op: { method: 'POST', path: '/x' }, headers: { 'x-test': 'yes' } };
+  let frozenOp = false;
+  let frozenHeaders = false;
+  await sendPlan({ calls: [call] }, (request) => {
+    frozenOp = Object.isFrozen(request.op);
+    frozenHeaders = Object.isFrozen(request.headers);
+    return { status: 201 };
+  }, {});
+  assert.equal(frozenOp, true, 'the op is frozen');
+  assert.equal(frozenHeaders, true, 'the headers are frozen');
+
+  await assert.rejects(
+    sendPlan({ calls: [{ id: 'c', op: { get method() { throw new Error('no method'); } } }] }, () => ({ status: 201 }), {}),
+    (error) => isRefusal(error) && error.code === 'bad_event',
+  );
+});
+
 test('a call is copied once, so a weight getter cannot spend one price and report another', async () => {
   let weightReads = 0;
   const call = {

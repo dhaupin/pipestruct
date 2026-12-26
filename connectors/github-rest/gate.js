@@ -31,26 +31,48 @@ export function planWrites(operations, options = {}) {
   }
 
   const events = operations.map((operation, index) => {
-    if (!operation || typeof operation.id !== 'string' || operation.id.length === 0) {
+    // The operation and the classifier's answer are copied once. A getter that
+    // answered one id, method or class at the check and another in the event
+    // used to make the plan classify one write and record a different one.
+    let own;
+    try {
+      own = { ...operation };
+    } catch (error) {
+      refuse('bad_event', `an operation could not be read: ${errorText(error)}`);
+    }
+    if (!own || typeof own.id !== 'string' || own.id.length === 0) {
       refuse('bad_event', 'every operation needs an id');
     }
-    const classified = classifier.classify(operation);
+    let answer;
+    try {
+      answer = classifier.classify(own);
+    } catch (error) {
+      if (isRefusal(error)) throw error;
+      refuse('bad_event', `${own.id}: the classifier could not read the operation: ${errorText(error)}`);
+    }
+    let classified;
+    try {
+      classified = { ...answer };
+    } catch (error) {
+      if (isRefusal(error)) throw error;
+      refuse('bad_event', `${own.id}: the classifier answer could not be read: ${errorText(error)}`);
+    }
     // A class outside the vocabulary falls through every branch below and the
     // operation vanishes from calls, reads and superseded alike. A plan that
     // loses a write is the failure this connector exists to prevent, so the
     // class is checked before it can route anywhere.
-    if (!OP_CLASSES.includes(classified?.class)) {
-      refuse('bad_event', `${operation.id}: the classifier returned class ${show(classified?.class)}`);
+    if (!OP_CLASSES.includes(classified.class)) {
+      refuse('bad_event', `${own.id}: the classifier returned class ${show(classified.class)}`);
     }
     return Object.freeze({
-      id: operation.id,
-      seq: Number.isInteger(operation.seq) ? operation.seq : index,
+      id: own.id,
+      seq: Number.isInteger(own.seq) ? own.seq : index,
       class: classified.class,
       key: classified.key,
       why: classified.why,
-      op: { method: String(operation.method).toUpperCase(), path: operation.path },
-      payload: operation.payload ?? null,
-      payloadJson: serialize(operation.payload, operation.id),
+      op: Object.freeze({ method: String(own.method).toUpperCase(), path: own.path }),
+      payload: own.payload ?? null,
+      payloadJson: serialize(own.payload, own.id),
       weight: classified.weight ?? 1,
       weighed: classified.weighed === true,
       abort: classified.abort ?? false,
@@ -400,15 +422,33 @@ export async function sendPlan(plan, transport, options = {}) {
     // A call is copied once. A getter that answered a valid id at the row and a
     // different one in the receipt used to make the record name a different
     // call, and a weight getter could spend one price and report another.
-    let entry;
+    let raw;
     try {
-      entry = Object.freeze({ ...candidate });
+      raw = { ...candidate };
     } catch (error) {
       refuse('bad_event', `a call could not be read: ${errorText(error)}`);
     }
-    if (!entry || typeof entry.id !== 'string' || entry.id.length === 0) {
+    if (!raw || typeof raw.id !== 'string' || raw.id.length === 0) {
       refuse('bad_event', 'every call needs an id');
     }
+    // The receipt and the transport see one call. A shallow freeze left `op`
+    // and `headers` mutable, so a transport could rewrite the call the record
+    // was about after the spend had already been decided.
+    if (raw.op !== undefined && raw.op !== null && typeof raw.op === 'object' && !Array.isArray(raw.op)) {
+      try {
+        raw.op = Object.freeze({ ...raw.op });
+      } catch (error) {
+        refuse('bad_event', `${raw.id}: the call op could not be read: ${errorText(error)}`);
+      }
+    }
+    if (raw.headers !== undefined && raw.headers !== null && typeof raw.headers === 'object' && !Array.isArray(raw.headers)) {
+      try {
+        raw.headers = Object.freeze({ ...raw.headers });
+      } catch (error) {
+        refuse('bad_event', `${raw.id}: the call headers could not be read: ${errorText(error)}`);
+      }
+    }
+    const entry = Object.freeze(raw);
     const row = budget || cap ? rowFor(entry) : null;
     // A cap that is full is a deferral, not a drop. The wait is jittered because
     // every caller that hit the same ceiling would otherwise retry at the same
