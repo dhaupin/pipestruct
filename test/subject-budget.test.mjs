@@ -167,6 +167,21 @@ test('a sendPlan call freezes a custom payload, while the caller keeps its objec
   assert.equal(payload.nested.value, 1, 'the caller payload was not frozen or changed');
 });
 
+test('a transport response is copied once, so backoff and the receipt read the same headers', async () => {
+  let headerReads = 0;
+  const response = {
+    status: 201,
+    get headers() {
+      headerReads += 1;
+      return headerReads === 1 ? {} : { 'retry-after': '5' };
+    },
+  };
+  const result = await sendPlan({ calls: [{ id: 'c' }] }, () => response, {});
+  assert.equal(result.sent.length, 1, 'the first read saw no throttle');
+  assert.equal(headerReads, 1, 'the headers were read once');
+  assert.equal(result.sent[0].response.headers['retry-after'], undefined);
+});
+
 test('a plan payload is a frozen JSON copy, so a classifier or transport cannot rewrite it', async () => {
   const payload = { nested: { value: 1 } };
   let classifierSawFrozen = false;

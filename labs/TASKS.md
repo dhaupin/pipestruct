@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (ninety-first hardening pass promoted at #243, `6eb4182`: 815 tests, version 1.0.0, doctor PASS, ninety changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (ninety-second hardening pass staged after the ninety-first was promoted at #243 and recorded at #244, `9f11c41`: 818 tests, version 1.0.0, doctor PASS, ninety-one changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -922,6 +922,14 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/response-cache.test.mjs` drives a cache entry whose body and status getters change on every read.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the rule.
 - [x] `changelog.d/hardening-cache-entry-copy.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the ninety-second hardening pass (2026-12-21)
+- [x] `connectors/github-rest/gate.js` pins the cache entry read at `store.get` as both the validator and the 304 body, so `store.run` cannot substitute another entry.
+- [x] A 304 is refused unless the gate sent a non-empty validator.
+- [x] `sendPlan` and `sendReads` copy the transport response once and freeze its headers and body before backoff and the receipt read it.
+- [x] `test/response-cache.test.mjs` and `test/subject-budget.test.mjs` cover the three paths.
+- [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the rules.
+- [x] `changelog.d/hardening-cache-pin.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
