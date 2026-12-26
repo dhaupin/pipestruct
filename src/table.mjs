@@ -1,4 +1,5 @@
 import { decision } from './contract.mjs';
+import { copyFrozen } from './copy.mjs';
 import { refuse, show } from './refusals.mjs';
 
 // A pack whose logic is data. The conformance cases need one, because a case
@@ -68,7 +69,7 @@ const assertAnswer = (label, answer) => {
       refuse('bad_manifest', `${label}.extra.mergeMode is coalesce or squash, got ${show(mode)}`);
     }
   }
-  return own;
+  return copyFrozen(own);
 };
 
 export function packFromTable(declaration) {
@@ -76,6 +77,7 @@ export function packFromTable(declaration) {
     refuse('bad_manifest', 'a table pack is an object carrying an id, rules and a fallback');
   }
   const { id, title = null, properties = [], rules, fallback: rawFallback } = { ...declaration };
+  if (!Array.isArray(properties)) refuse('bad_manifest', `${id}: properties must be an array`);
   if (typeof id !== 'string' || id.length === 0) refuse('bad_manifest', 'a table pack needs an id');
   if (!Array.isArray(rules)) refuse('bad_manifest', `${id}: rules must be an array`);
   if (!rawFallback || typeof rawFallback !== 'object' || Array.isArray(rawFallback)) {
@@ -90,7 +92,7 @@ export function packFromTable(declaration) {
     }
     const rule = { ...rawRule };
     assertWhen(`${id}: rule ${index} when`, rule.when);
-    const when = { ...rule.when };
+    const when = copyFrozen({ ...rule.when });
     const hasThen = rule.then !== undefined;
     const hasRefuse = rule.refuse !== undefined;
     if (hasThen === hasRefuse) {
@@ -116,7 +118,10 @@ export function packFromTable(declaration) {
   return {
     id,
     title,
-    properties,
+    // A caller may keep the declaration it loaded, so the property list and
+    // every answer are copies. A later mutation of the manifest must not change
+    // the decision a loaded pack makes.
+    properties: copyFrozen(properties),
     appliesTo: () => true,
     decide(context = {}) {
       if (!context || typeof context !== 'object' || Array.isArray(context) || !context.event || typeof context.event !== 'object' || Array.isArray(context.event)) {

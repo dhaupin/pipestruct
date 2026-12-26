@@ -145,7 +145,14 @@ export function runHook(hooks, point, context) {
 // on its own pipe is not an escalation. A hook that reached another pipe's
 // events would be, which is why the harness binds these per run rather than
 // registering them in the global registry.
+// A pack's hook table is read once. `runPackHooks` used to read `pack.hooks`
+// on every point, so a stateful getter could pass the loader's validation and
+// then answer with a different function at the next call. The table is cached
+// per pack object, which is the same lifetime as the pack itself.
+const packHookTables = new WeakMap();
+
 export function packHooks(pack, label = null) {
+  if (pack && typeof pack === 'object' && packHookTables.has(pack)) return packHookTables.get(pack);
   // The label is the caller's already-read id when it has one. A pack's `id`
   // is extension code too, and a getter that throws while the engine is
   // building a refusal message is still an engine error.
@@ -181,16 +188,16 @@ export function packHooks(pack, label = null) {
     // throw or return a different hook.
     validated[point] = fn;
   }
-  return Object.freeze(validated);
+  const table = Object.freeze(validated);
+  if (pack && typeof pack === 'object') packHookTables.set(pack, table);
+  return table;
 }
 
 export function runPackHooks(pack, point, context) {
-  let declared;
-  try {
-    declared = pack && Object.hasOwn(pack, 'hooks') ? pack.hooks : null;
-  } catch (error) {
-    refuse('hook_capability', `${pack?.id ?? 'a pack'}: hooks could not be read: ${errorText(error)}`);
-  }
+  // The validated table is the table every point uses. A pack that could
+  // answer a different `hooks` getter on each call would be a pack the loader
+  // checked once and the harness ran another time.
+  const declared = pack && typeof pack === 'object' ? packHooks(pack) : null;
   if (!declared) return true;
   // A hook table is read from the fields the pack wrote, not from a prototype
   // that happens to answer to the same name. A table whose own read throws is

@@ -25,7 +25,7 @@ The reason for the distinction is that most of what a deployment wants to add is
 | `afterForward` | after the rendering settled the event | the event, the decision and the outcome | observe, refuse |
 | `onRefusal` | while a refusal leaves the frame | the refusal | observe |
 
-The same point runs for a pack's own hook table, scoped to that pack's run; a failing pack observer is swallowed the same way, so the refusal the caller sees is unchanged. `onRefusal` is the one point that cannot refuse. A refusal is already leaving, and a hook that could throw there would be a hook that can replace the reason a call was stopped, which is the one thing a record has to get right.
+A pack's hook table is read once and cached for the pack object, because `runPackHooks` used to read `pack.hooks` again at every point and a stateful getter could pass the loader's validation and answer with a different function on the next call. The same point runs for a pack's own hook table, scoped to that pack's run; a failing pack observer is swallowed the same way, so the refusal the caller sees is unchanged. `onRefusal` is the one point that cannot refuse. A refusal is already leaving, and a hook that could throw there would be a hook that can replace the reason a call was stopped, which is the one thing a record has to get right.
 
 ## The invariant
 
