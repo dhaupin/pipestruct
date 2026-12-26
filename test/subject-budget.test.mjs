@@ -95,6 +95,56 @@ test('spending without a value is refused: a budget with no owner is a number, n
   assert.throws(() => budgets.spend({ kind: 'token', value: null }), (error) => isRefusal(error) && error.code === 'bad_event');
 });
 
+test('a call is copied once, so a weight getter cannot spend one price and report another', async () => {
+  let weightReads = 0;
+  const call = {
+    id: 'c',
+    get weight() {
+      weightReads += 1;
+      return weightReads === 1 ? 1 : 99;
+    },
+  };
+  const result = await sendPlan({ calls: [call] }, () => ({ status: 201 }), {
+    budgets: createSubjectBudgets({ limit: 5 }),
+    subject: token('ghp_1'),
+  });
+  assert.equal(result.sent[0].weight, 1);
+  assert.equal(weightReads, 1, 'the weight was read once');
+});
+
+test('a call id is read once when a throttle defers it', async () => {
+  let idReads = 0;
+  const call = {
+    get id() {
+      idReads += 1;
+      return idReads === 1 ? 'c' : 'changed';
+    },
+  };
+  const result = await sendPlan(
+    { calls: [call] },
+    () => ({ status: 429, headers: { 'retry-after': '5' } }),
+    {},
+  );
+  assert.equal(result.deferred[0].id, 'c');
+  assert.equal(idReads, 1, 'the id was read once');
+});
+
+test('a call needs an id, and one whose fields cannot be read is bad_event', async () => {
+  await assert.rejects(
+    sendPlan({ calls: [{ op: { method: 'POST', path: '/x' } }] }, () => ({ status: 201 }), {}),
+    (error) => isRefusal(error) && error.code === 'bad_event',
+  );
+
+  const hostile = { id: 'c', get weight() { throw new Error('no weight'); } };
+  await assert.rejects(
+    sendPlan({ calls: [hostile] }, () => ({ status: 201 }), {
+      budgets: createSubjectBudgets({ limit: 5 }),
+      subject: token('ghp_1'),
+    }),
+    (error) => isRefusal(error) && error.code === 'bad_event',
+  );
+});
+
 test('a single subject is read once, so a getter cannot spend one plan from two rows', async () => {
   let kindReads = 0;
   let valueReads = 0;
