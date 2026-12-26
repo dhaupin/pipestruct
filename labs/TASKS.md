@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (ninety-fifth hardening pass staged after the ninety-fourth was promoted at #249 and recorded at #250, `af719c3`: 823 tests, version 1.0.0, doctor PASS, ninety-four changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (ninety-fifth hardening pass promoted at #251, `16b9f60`: 823 tests, version 1.0.0, doctor PASS, ninety-four changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -945,7 +945,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the rules.
 - [x] `changelog.d/hardening-cache-body-trace.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the ninety-fifth hardening pass (2026-12-21)
+## 1.1.0 - the ninety-fifth hardening pass (2026-12-21, promoted at #251)
 - [x] `src/table.mjs` copies and freezes a table pack's answers, fallback and property list, so a later manifest mutation cannot rewrite a decision.
 - [x] `src/hooks.mjs` caches the validated pack hook table per pack object, so `runPackHooks` cannot read a different table on a later point.
 - [x] `test/table.test.mjs` and `test/hooks.test.mjs` cover both.
