@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (one-hundredth through one-hundred-second hardening passes promoted at #257, `607d76b`: 831 tests, version 1.0.0, doctor PASS, hundred changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (one-hundred-third and one-hundred-fourth hardening passes staged after the one-hundred-second was promoted at #257 and recorded at #258, `cb2e0bb`: 833 tests, version 1.0.0, doctor PASS, hundred and two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -983,6 +983,15 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `src/harness.mjs` reads a rendering's `name`, `dials` and `send` once and uses the frozen copy for the whole run.
 - [x] `test/harness.test.mjs` covers a `send` getter that disappears after validation.
 - [x] `docs/reference/stages.md`, `docs/reference/pipe-contract.md` and two changelog fragments record the passes; no tag is created.
+
+## 1.1.0 - the one-hundred-third hardening pass (2026-12-21)
+- [x] `src/traveler.mjs` reads a guard's id, layer, permissions and objects once and freezes the lists, so a stateful getter cannot hide a revoked grant from the comparison.
+- [x] `test/traveler.test.mjs` covers a permissions getter that drops `dial` on the second read.
+
+## 1.1.0 - the one-hundred-fourth hardening pass (2026-12-21)
+- [x] `src/worker.mjs` reads a traveler's permissions once in `workerPermissions` and uses the frozen copy in both `runWorker` and `runForeignWorker`, so a getter cannot pass validation and hand the child a different init grant.
+- [x] `test/worker.test.mjs` covers a permissions getter that empties after the first read.
+- [x] `docs/reference/registry.md`, `docs/reference/runtime.md`, `docs/reference/pipe-contract.md` and two changelog fragments record the passes; no tag is created.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

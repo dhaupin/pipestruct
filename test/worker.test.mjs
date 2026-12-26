@@ -59,6 +59,27 @@ test('a pack runs out of process and settles exactly as it would in process', ()
   assert.ok(out.trace.entries.length >= 2, 'the trace is written by the core, not the sandbox');
 });
 
+test('a worker traveler permissions are read once, so the init cannot receive a different list', () => {
+  const packDir = join(root, 'packs', 'public', 'pipe-secret-scan');
+  let reads = 0;
+  const traveler = {
+    id: 'worker-traveler',
+    get permissions() {
+      reads += 1;
+      return reads === 1 ? ['observe', 'decide'] : [];
+    },
+  };
+  const out = runWorker({
+    packDir,
+    events: [event()],
+    rendering: rendering(),
+    budget: createBudget(10),
+    traveler,
+  });
+  assert.equal(out.receipts.length, 1);
+  assert.equal(reads, 1);
+});
+
 test('a refusal inside the sandbox arrives with the pack\'s own code', () => {
   const packDir = join(root, 'packs', 'public', 'pipe-secret-scan');
   assert.throws(
