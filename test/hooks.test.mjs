@@ -398,6 +398,25 @@ test('an async hook is refused for being async, and its rejection cannot crash t
   await new Promise((resolve) => setImmediate(resolve));
 });
 
+test('a pack hook table is read once, so a stateful getter cannot change the hook after validation', () => {
+  let reads = 0;
+  const calls = [];
+  const pack = { id: 'stateful-hooks' };
+  Object.defineProperty(pack, 'hooks', {
+    enumerable: true,
+    get() {
+      reads += 1;
+      return reads === 1
+        ? { [HOOK.AFTER_DECIDE]: () => { calls.push('first'); } }
+        : { [HOOK.AFTER_DECIDE]: () => { calls.push('second'); } };
+    },
+  });
+  runPackHooks(pack, HOOK.AFTER_DECIDE, {});
+  runPackHooks(pack, HOOK.AFTER_DECIDE, {});
+  assert.deepEqual(calls, ['first', 'first']);
+  assert.equal(reads, 1);
+});
+
 test('an async pack hook is refused the same way', async () => {
   const pack = { id: 'async-pack', hooks: { [HOOK.AFTER_DECIDE]: async () => { throw new Error('later'); } } };
   assert.throws(

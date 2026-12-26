@@ -194,3 +194,23 @@ test('a rule reason is a non-empty string when a refusal carries one', () => {
     );
   }
 });
+
+test('a loaded table copies its answers and properties, so a later manifest mutation cannot rewrite a decision', () => {
+  const context = { allowed: 'yes' };
+  const declaration = {
+    id: 'table-copy',
+    properties: ['priority'],
+    fallback: FALLBACK,
+    rules: [{
+      when: { class: 'serial' },
+      then: { verdict: 'HELD', action: 'forward', reason: 'r', extra: { mergeMode: 'coalesce', context } },
+    }],
+  };
+  const loaded = packFromTable(declaration);
+  declaration.properties[0] = 'other';
+  declaration.rules[0].then.extra.context.allowed = 'no';
+  const decided = loaded.decide({ event: { class: 'serial' } });
+  assert.deepEqual(loaded.properties, ['priority']);
+  assert.equal(decided.extra.context.allowed, 'yes');
+  assert.equal(Object.isFrozen(loaded.properties), true);
+});
