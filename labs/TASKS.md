@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (ninety-second hardening pass promoted at #245, `bcbf3a1`: 818 tests, version 1.0.0, doctor PASS, ninety-one changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (ninety-third hardening pass staged after the ninety-second was promoted at #245 and recorded at #246, `753f5ec`: 820 tests, version 1.0.0, doctor PASS, ninety-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -930,6 +930,13 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/response-cache.test.mjs` and `test/subject-budget.test.mjs` cover the three paths.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the rules.
 - [x] `changelog.d/hardening-cache-pin.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the ninety-third hardening pass (2026-12-21)
+- [x] `src/copy.mjs` is the one copy helper: plain records and arrays are walked, and a Date, Map, Set or Buffer is cloned instead of flattened to `{}`.
+- [x] `coalesce`, `pace` and `deferEvent` return frozen copies, and `squash` freezes its payload and absorbed ids, so a caller cannot mutate a lever result through its input.
+- [x] `test/subject-budget.test.mjs` covers a non-JSON response body; `test/levers.test.mjs` covers the lever copies; `test/agent-classifier.test.mjs` sorts a copy of the frozen `from` list.
+- [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the rules.
+- [x] `changelog.d/hardening-copy-module.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

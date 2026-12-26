@@ -167,6 +167,22 @@ test('a sendPlan call freezes a custom payload, while the caller keeps its objec
   assert.equal(payload.nested.value, 1, 'the caller payload was not frozen or changed');
 });
 
+test('a non-JSON response body is copied as a value, not flattened into an empty record', async () => {
+  const when = new Date('2020-01-01T00:00:00.000Z');
+  const bytes = Buffer.from('hello');
+  const table = new Map([['k', 'v']]);
+  const result = await sendPlan(
+    { calls: [{ id: 'c' }] },
+    () => ({ status: 201, headers: {}, body: { when, bytes, table } }),
+    {},
+  );
+  const body = result.sent[0].response.body;
+  assert.ok(body.when instanceof Date, 'a Date stayed a Date');
+  assert.equal(body.when.toISOString(), '2020-01-01T00:00:00.000Z');
+  assert.equal(Buffer.from(body.bytes).toString(), 'hello', 'a Buffer kept its bytes');
+  assert.equal(body.table.get('k'), 'v', 'a Map kept its entries');
+});
+
 test('a transport response is copied once, so backoff and the receipt read the same headers', async () => {
   let headerReads = 0;
   const response = {

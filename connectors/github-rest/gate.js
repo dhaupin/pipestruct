@@ -3,6 +3,7 @@ import { backoffFromHeaders } from '../../src/classify.mjs';
 import { SUBJECT, SUBJECTS } from '../../src/budget.mjs';
 import { OP_CLASS, OP_CLASSES } from '../../src/contract.mjs';
 import { assertOptions, errorText, isRefusal, payloadJson, refuse, show, UNSENDABLE } from '../../src/refusals.mjs';
+import { copyFrozen } from '../../src/copy.mjs';
 import { coalesce, deferEvent, jitter, pace, squash } from '../../src/levers.mjs';
 
 // The two halves of the gate. `planWrites` decides which logical operations
@@ -226,24 +227,6 @@ function deepFreeze(value) {
   return Object.freeze(value);
 }
 
-// A nested object is copied before it is frozen, because the caller still owns
-// the object it handed to the gate. A cycle would make `deepFreeze` recurse
-// forever, so the copy remembers what it has already seen.
-function copyFrozen(value, seen = new WeakMap()) {
-  if (value === null || typeof value !== 'object') return value;
-  if (seen.has(value)) return seen.get(value);
-  const copy = Array.isArray(value) ? [] : {};
-  seen.set(value, copy);
-  for (const key of Object.keys(value)) {
-    Object.defineProperty(copy, key, {
-      value: copyFrozen(value[key], seen),
-      enumerable: true,
-      writable: true,
-      configurable: true,
-    });
-  }
-  return Object.freeze(copy);
-}
 
 function copyResponse(response, id) {
   if (response === null || response === undefined) return response;

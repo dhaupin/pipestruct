@@ -41,7 +41,7 @@ test('thread appends squash into one call; a completion with no conversation nev
   ];
   const plan = planWrites(operations, { classifier: openaiAgents });
   const appended = plan.calls.find((call) => call.key === 'messages:t1');
-  assert.deepEqual(appended.from.sort(), ['m1', 'm2']);
+  assert.deepEqual([...appended.from].sort(), ['m1', 'm2']);
   assert.deepEqual(appended.payload, ['one', 'two'], 'the union is the payload');
 
   const completions = plan.calls.filter((call) => call.op.path === '/v1/chat/completions');
