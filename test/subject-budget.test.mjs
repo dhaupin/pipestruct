@@ -133,6 +133,43 @@ test('a plan operation or classifier answer that cannot be read is bad_event', (
   );
 });
 
+test('a plan payload is a frozen JSON copy, so a classifier or transport cannot rewrite it', async () => {
+  const payload = { nested: { value: 1 } };
+  let classifierSawFrozen = false;
+  const classifier = {
+    classify: (operation) => {
+      classifierSawFrozen = Object.isFrozen(operation.payload) && Object.isFrozen(operation.payload.nested);
+      return githubRest.classify(operation);
+    },
+  };
+  const plan = planWrites(
+    [{ id: 'a', method: 'POST', path: '/repos/o/r/issues', payload }],
+    { classifier },
+  );
+  assert.equal(classifierSawFrozen, true, 'the classifier sees the frozen copy');
+  assert.notEqual(plan.calls[0].payload, payload, 'the caller object is not the plan payload');
+  assert.equal(Object.isFrozen(plan.calls[0].payload), true);
+  assert.equal(Object.isFrozen(plan.calls[0].payload.nested), true);
+
+  const result = await sendPlan(plan, (call) => {
+    assert.throws(() => { call.payload.nested.value = 2; }, TypeError);
+    return { status: 201 };
+  }, {});
+  assert.equal(result.sent[0].payload.nested.value, 1);
+  assert.equal(payload.nested.value, 1, 'the caller payload was not frozen or changed');
+});
+
+test('a plan payload is the JSON the wire carries, not the object with toJSON', () => {
+  const plan = planWrites([{
+    id: 'a',
+    method: 'POST',
+    path: '/repos/o/r/issues',
+    payload: { toJSON: () => ({ wire: true }) },
+  }]);
+  assert.deepEqual(plan.calls[0].payload, { wire: true });
+  assert.equal(JSON.stringify(plan.calls[0].payload), '{"wire":true}');
+});
+
 test('a sendPlan transport sees one frozen op and headers', async () => {
   const call = { id: 'c', op: { method: 'POST', path: '/x' }, headers: { 'x-test': 'yes' } };
   let frozenOp = false;
