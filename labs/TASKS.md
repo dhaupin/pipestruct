@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (eighty-ninth hardening pass promoted at #239, `3501361`: 811 tests, version 1.0.0, doctor PASS, eighty-eight changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (ninetieth hardening pass staged after the eighty-ninth was promoted at #239 and recorded at #240, `73676e3`: 814 tests, version 1.0.0, doctor PASS, eighty-nine changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -907,6 +907,14 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/subject-budget.test.mjs` covers a deep frozen payload, an untouched caller object, and a `toJSON` payload.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the rule.
 - [x] `changelog.d/hardening-payload-copy.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the ninetieth hardening pass (2026-12-21)
+- [x] `connectors/github-rest/gate.js` copies each per-call subject once per object and freezes it, so a shared subject cannot spend one plan from two rows.
+- [x] `sendPlan` copies and deep freezes a custom call payload without freezing the caller's object.
+- [x] `src/levers.mjs` copies and freezes the op `squash` returns, so a later mutation of the input cannot rewrite the merged call.
+- [x] `test/subject-budget.test.mjs` and `test/levers.test.mjs` cover the three paths.
+- [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the rules.
+- [x] `changelog.d/hardening-nested-data.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

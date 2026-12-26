@@ -77,6 +77,18 @@ test('a squash names a non-string key without throwing', () => {
   assert.equal(merged[0].id, 'squash:Symbol(tree)');
 });
 
+test('a squash copies the op, so a later mutation cannot rewrite the merged call', () => {
+  const op = { method: 'PUT', path: '/x' };
+  const { merged } = squash([
+    { id: 'e1', key: 'tree', class: OP_CLASS.SQUASHABLE, payload: [], op },
+    { id: 'e2', key: 'tree', class: OP_CLASS.SQUASHABLE, payload: [], op },
+  ], { id: 'squash:tree' });
+  assert.notEqual(merged[0].op, op);
+  assert.equal(Object.isFrozen(merged[0].op), true);
+  op.method = 'DELETE';
+  assert.equal(merged[0].op.method, 'PUT');
+});
+
 test('squashing a serial operation is a refusal, never a merge', () => {
   assert.throws(
     () => squash([{ id: 'c1', key: 'pr', class: OP_CLASS.SERIAL }]),
