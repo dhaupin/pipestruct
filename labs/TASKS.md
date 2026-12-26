@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (eighty-eighth hardening pass promoted at #237, `8a9e79c`: 809 tests, version 1.0.0, doctor PASS, eighty-seven changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (eighty-ninth hardening pass staged after the eighty-eighth was promoted at #237 and recorded at #238, `8685ab3`: 811 tests, version 1.0.0, doctor PASS, eighty-eight changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -899,6 +899,14 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/subject-budget.test.mjs` covers a changing id and method, a throwing id and classifier class, and frozen op and headers.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the rule.
 - [x] `changelog.d/hardening-plan-operation-copy.md` carries the note; no tag is created in this pass.
+
+## 1.1.0 - the eighty-ninth hardening pass (2026-12-21)
+- [x] `connectors/github-rest/gate.js` serializes each payload once, parses the string back and deep freezes it before the classifier sees it, so a classifier or transport cannot rewrite the receipt.
+- [x] `call` deep freezes every payload, including the array `squash` builds.
+- [x] A `toJSON` payload is normalized to the JSON the wire carries instead of keeping a function on the call.
+- [x] `test/subject-budget.test.mjs` covers a deep frozen payload, an untouched caller object, and a `toJSON` payload.
+- [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the rule.
+- [x] `changelog.d/hardening-payload-copy.md` carries the note; no tag is created in this pass.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

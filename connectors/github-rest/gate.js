@@ -43,6 +43,19 @@ export function planWrites(operations, options = {}) {
     if (!own || typeof own.id !== 'string' || own.id.length === 0) {
       refuse('bad_event', 'every operation needs an id');
     }
+    // A payload is a JSON wire, so the call carries the parsed wire copy, not
+    // the caller's object. A classifier or a transport that mutates the
+    // payload used to change the receipt after `payloadJson` had already named
+    // the bytes the plan was made from.
+    const payloadJson = serialize(own.payload, own.id);
+    let payload;
+    try {
+      payload = deepFreeze(JSON.parse(payloadJson));
+    } catch (error) {
+      if (isRefusal(error)) throw error;
+      refuse('bad_event', `${own.id}: the payload could not be copied: ${errorText(error)}`);
+    }
+    own.payload = payload;
     let answer;
     try {
       answer = classifier.classify(own);
@@ -71,8 +84,8 @@ export function planWrites(operations, options = {}) {
       key: classified.key,
       why: classified.why,
       op: Object.freeze({ method: String(own.method).toUpperCase(), path: own.path }),
-      payload: own.payload ?? null,
-      payloadJson: serialize(own.payload, own.id),
+      payload,
+      payloadJson,
       weight: classified.weight ?? 1,
       weighed: classified.weighed === true,
       abort: classified.abort ?? false,
@@ -183,6 +196,15 @@ export function planWrites(operations, options = {}) {
 // attached to the error.
 const serialize = (payload, id) => payloadJson(payload, { id, where: 'the gate' });
 
+// The parsed payload is plain JSON data, so freezing it cannot surprise a
+// caller with a Date or a class instance. A payload that JSON cannot carry was
+// refused before this point.
+function deepFreeze(value) {
+  if (value === null || typeof value !== 'object') return value;
+  for (const key of Object.keys(value)) deepFreeze(value[key]);
+  return Object.freeze(value);
+}
+
 function samePayload(a, b) {
   return a.payloadJson === b.payloadJson;
 }
@@ -193,7 +215,7 @@ function call({ id, event, from, at, key = event.key, weight = event.weight ?? 1
     key: key ?? null,
     class: event.class,
     op: event.op,
-    payload: event.payload,
+    payload: deepFreeze(event.payload),
     weight,
     at,
     from,
