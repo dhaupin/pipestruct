@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (eighty-seventh hardening pass staged after the eighty-sixth was promoted at #233 and recorded at #234, `b3807d3`: 806 tests, version 1.0.0, doctor PASS, eighty-six changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (eighty-seventh hardening pass promoted at #235, `ac775f1`: 806 tests, version 1.0.0, doctor PASS, eighty-six changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -885,7 +885,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `docs/reference/classifiers.md` and `docs/reference/pipe-contract.md` record the read copy.
 - [x] `changelog.d/hardening-read-copy.md` carries the note; no tag is created in this pass.
 
-## 1.1.0 - the eighty-seventh hardening pass (2026-12-21)
+## 1.1.0 - the eighty-seventh hardening pass (2026-12-21, promoted at #235)
 - [x] `connectors/github-rest/gate.js` copies and freezes each `sendPlan` call once, so a weight or id getter cannot spend one value and report another.
 - [x] `sendPlan` requires a non-empty call id, because an unnamed call is not a receipt.
 - [x] `test/subject-budget.test.mjs` covers a changing weight, a changing id, a missing id, and a throwing weight.
