@@ -260,3 +260,30 @@ test('a non-printable limit or wait is a refusal, not a TypeError', () => {
   assert.throws(() => jitter(1, { ratio: 1n }), code('bad_event'));
   assert.throws(() => coalesce([{ id: 1n, class: OP_CLASS.COALESCIBLE }]), code('bad_event'));
 });
+
+test('a squash id is a name, not a number smuggled into the merged event', () => {
+  const event = coalescible('e1', 'a');
+  assert.throws(() => squash([event], { id: 7 }), code('bad_usage'));
+  assert.throws(() => squash([event], { id: '' }), code('bad_usage'));
+});
+
+test('a lever reads each event once, so a stateful class cannot answer twice', () => {
+  let reads = 0;
+  const event = { id: 'e1', key: 'a', payload: [] };
+  Object.defineProperty(event, 'class', {
+    enumerable: true,
+    get() {
+      reads += 1;
+      return reads === 1 ? OP_CLASS.SQUASHABLE : OP_CLASS.SERIAL;
+    },
+  });
+  const merged = squash([event]);
+  assert.equal(reads, 1);
+  assert.equal(merged.merged[0].class, OP_CLASS.SQUASHABLE);
+});
+
+test('a pace and a deferral refuse an event whose fields cannot be read', () => {
+  const hostile = { id: 'e1', get payload() { throw new Error('boom'); } };
+  assert.throws(() => pace([hostile]), code('bad_event'));
+  assert.throws(() => deferEvent(hostile, { maxAgeMs: 10 }), code('bad_event'));
+});

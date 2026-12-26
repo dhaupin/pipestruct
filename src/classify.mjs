@@ -221,12 +221,21 @@ function operationOf(operation, verb) {
   if (typeof operation !== 'object' || Array.isArray(operation)) {
     refuse('bad_event', `${verb} needs an operation object`);
   }
-  return { ...operation };
+  try {
+    return { ...operation };
+  } catch (error) {
+    refuse('bad_event', `${verb} operation could not be read: ${show(error)}`);
+  }
 }
 
 export function createClassifier(manifest = {}) {
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) refuse('bad_manifest', 'a classifier is an object');
-  const provider = { ...manifest };
+  let provider;
+  try {
+    provider = { ...manifest };
+  } catch (error) {
+    refuse('bad_manifest', `a classifier manifest could not be read: ${show(error)}`);
+  }
   const { id, rules, reads = ['GET', 'HEAD'], declaredKey = null } = provider;
   if (typeof id !== 'string' || id.length === 0) refuse('bad_manifest', 'a classifier needs an id');
   if (!Array.isArray(rules)) refuse('bad_manifest', `${id} needs a rules array`);

@@ -266,3 +266,15 @@ test('a layer scan reads text and a core scan names a tree that exists', () => {
   const empty = mkdtempSync(join(tmpdir(), 'pipestruct-no-src-'));
   assert.throws(() => lintCore(empty), badUsage);
 });
+
+test('a layer entry that cannot be read is a finding, not a stack', () => {
+  const root = mkdtempSync(join(tmpdir(), 'pipestruct-layers-'));
+  mkdirSync(join(root, 'adapters', 'a', 'index.js'), { recursive: true });
+  for (const layer of ['connectors', 'srv']) {
+    mkdirSync(join(root, layer, 'ok'), { recursive: true });
+    writeFileSync(join(root, layer, 'ok', 'index.js'), 'export default {};\n');
+  }
+  const report = lintLayers(root);
+  assert.equal(report.ok, false);
+  assert.ok(report.findings.some((finding) => finding.code === 'layer_capability' && finding.id === 'a'));
+});

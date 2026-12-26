@@ -69,17 +69,27 @@ const assertKeys = (object, allowed, where) => {
   }
 };
 
+const readField = (object, key, where) => {
+  try {
+    return object[key];
+  } catch (error) {
+    refuse('schema_violation', `${where} could not be read: ${show(error)}`);
+  }
+};
+
 const assertObjects = (meta, keys, kind) => {
   for (const key of keys) {
-    if (!meta[key] || typeof meta[key] !== 'object' || Array.isArray(meta[key])) {
-      refuse('schema_violation', `a ${kind} meta carries ${key} as an object, got ${show(meta[key])}`);
+    const value = readField(meta, key, `a ${kind} meta`);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      refuse('schema_violation', `a ${kind} meta carries ${key} as an object, got ${show(value)}`);
     }
   }
 };
 
 const assertStrings = (meta, keys, kind) => {
   for (const key of keys) {
-    if (typeof meta[key] !== 'string' || meta[key].length === 0) {
+    const value = readField(meta, key, `a ${kind} meta`);
+    if (typeof value !== 'string' || value.length === 0) {
       refuse('schema_violation', `a ${kind} meta names its ${key}`);
     }
   }
@@ -133,8 +143,8 @@ export function assertRecord(record) {
   // that names it. A string outside the set passed this validator while
   // schemas/record.json refused it, so the engine would emit a receipt its own
   // schema called invalid.
-  if (own.kind === 'receipt' && !SEVERITY.includes(own.meta.action)) {
-    refuse('schema_violation', `a receipt action is one of ${SEVERITY.join(', ')}, got ${show(own.meta.action)}`);
+  if (own.kind === 'receipt' && !SEVERITY.includes(readField(own.meta, 'action', 'a receipt meta'))) {
+    refuse('schema_violation', `a receipt action is one of ${SEVERITY.join(', ')}, got ${show(readField(own.meta, 'action', 'a receipt meta'))}`);
   }
   if (own.kind === 'origin') assertObjects(own.meta, metaKeys, 'origin');
   else if (own.kind === 'fanout') {
@@ -142,11 +152,11 @@ export function assertRecord(record) {
     // Its action is the same closed severity vocabulary a receipt uses, and its
     // attempt count is a positive whole number, because zero attempts is a claim
     // with no evidence.
-    if (!SEVERITY.includes(own.meta.action)) {
-      refuse('schema_violation', `a fanout action is one of ${SEVERITY.join(', ')}, got ${show(own.meta.action)}`);
+    if (!SEVERITY.includes(readField(own.meta, 'action', 'a fanout meta'))) {
+      refuse('schema_violation', `a fanout action is one of ${SEVERITY.join(', ')}, got ${show(readField(own.meta, 'action', 'a fanout meta'))}`);
     }
-    if (!Number.isInteger(own.meta.attempts) || own.meta.attempts < 1) {
-      refuse('schema_violation', `a fanout names a positive whole number of attempts, got ${show(own.meta.attempts)}`);
+    if (!Number.isInteger(readField(own.meta, 'attempts', 'a fanout meta')) || readField(own.meta, 'attempts', 'a fanout meta') < 1) {
+      refuse('schema_violation', `a fanout names a positive whole number of attempts, got ${show(readField(own.meta, 'attempts', 'a fanout meta'))}`);
     }
     assertStrings(own.meta, ['moved', 'by'], 'fanout');
   } else assertStrings(own.meta, metaKeys, own.kind);

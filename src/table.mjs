@@ -139,7 +139,12 @@ export function packFromTable(declaration) {
         refuse('bad_event', `${id}: a table decides an event object`);
       }
       const { event } = context;
-      const fields = { ...event };
+      let fields;
+      try {
+        fields = copyFrozen(event);
+      } catch (error) {
+        refuse('bad_event', `${id}: an event could not be read: ${show(error)}`);
+      }
       for (const rule of compiled) {
         if (!matches(rule.when, fields)) continue;
         // Presence, not truthiness: the loader refuses an empty code, so this

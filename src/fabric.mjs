@@ -79,6 +79,17 @@ const assertShape = (value, where) => {
   return value;
 };
 
+// A declaration is caller data, and a getter that throws is a refusal rather
+// than a TypeError out of the reader. The copy is what the validator reads.
+const copyShape = (value, where) => {
+  const shape = assertShape(value, where);
+  try {
+    return { ...shape };
+  } catch (error) {
+    refuse('schema_violation', `${where} could not be read: ${show(error)}`);
+  }
+};
+
 export function createFabric() {
   const objects_ = new Map();
   const groups_ = new Map();
@@ -111,14 +122,7 @@ export function createFabric() {
 
   const fabric = {
     object(declaration) {
-      const shape = assertShape(declaration, 'an object declaration');
-      let own;
-      try {
-        own = { ...shape };
-      } catch (error) {
-        refuse('schema_violation', `an object declaration could not be read: ${show(error)}`);
-      }
-      const { kind, id } = own;
+      const { kind, id } = copyShape(declaration, 'an object declaration');
       if (!OBJECT_KINDS.includes(kind)) refuse('unknown_object', `kind ${show(kind)}`);
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_object', `kind ${show(kind)} needs an id`);
       const objectKey = key(kind, id);
@@ -128,7 +132,7 @@ export function createFabric() {
     },
 
     group(declaration) {
-      const { id, permissions = [], objects: reach = [], includes = [] } = { ...assertShape(declaration, 'a group') };
+      const { id, permissions = [], objects: reach = [], includes = [] } = copyShape(declaration, 'a group');
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_group', 'a group needs an id');
       if (groups_.has(id)) refuse('duplicate_group', id);
       assertList(permissions, `${id}.permissions`);
@@ -167,7 +171,7 @@ export function createFabric() {
     // trimming would leave the group author believing in a permission that
     // does not exist.
     init(declaration) {
-      const { id, layer, groups: membership = [] } = { ...assertShape(declaration, 'a traveler') };
+      const { id, layer, groups: membership = [] } = copyShape(declaration, 'a traveler');
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_traveler', 'a traveler needs an id');
       if (travelers.has(id)) refuse('duplicate_traveler', id);
       if (!LAYERS.includes(layer)) refuse('unknown_layer', show(layer));
@@ -220,7 +224,7 @@ export function createFabric() {
     // decides what a valid manifest looks like rather than the manifest
     // deciding for itself.
     schema(declaration) {
-      const { id, version = 1, required = [], fields = {} } = { ...assertShape(declaration, 'a schema') };
+      const { id, version = 1, required = [], fields = {} } = copyShape(declaration, 'a schema');
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_schema', 'a schema needs an id');
       if (!Number.isInteger(version) || version < 1) {
         refuse('unknown_schema', `${id}: a schema version is a positive whole number, got ${show(version)}`);
@@ -251,7 +255,7 @@ export function createFabric() {
     },
 
     validate(declaration) {
-      const { schema, value } = { ...assertShape(declaration, 'a validation') };
+      const { schema, value } = copyShape(declaration, 'a validation');
       const name = typeof schema === 'string' ? schema : show(schema);
       const shape = schemas_.get(name);
       if (!shape) refuse('unknown_schema', name);

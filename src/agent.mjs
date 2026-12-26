@@ -295,12 +295,25 @@ export function budgetsFor(agent, options = {}) {
   if (!Number.isInteger(maxSubjects) || maxSubjects < 1) {
     refuse('bad_usage', `budgetsFor maxSubjects must be a positive integer, got ${show(maxSubjects)}`);
   }
-  const budget = agent?.gate?.budget ?? null;
+  let budget;
+  try {
+    budget = agent?.gate?.budget ?? null;
+  } catch (error) {
+    refuse('bad_manifest', `an agent gateway could not be read: ${show(error)}`);
+  }
   if (budget === null) {
     const who = typeof agent?.name === 'string' ? agent.name : show(agent?.name ?? 'the agent');
     refuse('bad_manifest', `${who} declares no gate budget, so there is no table to spend from`);
   }
-  return createSubjectBudgets({ limit: budget.limit, windowMs: windowMs(budget.window), maxSubjects });
+  let limitValue;
+  let windowValue;
+  try {
+    limitValue = budget.limit;
+    windowValue = budget.window;
+  } catch (error) {
+    refuse('bad_manifest', `an agent gate budget could not be read: ${show(error)}`);
+  }
+  return createSubjectBudgets({ limit: limitValue, windowMs: windowMs(windowValue), maxSubjects });
 }
 
 /**
@@ -312,10 +325,16 @@ export function budgetsFor(agent, options = {}) {
  * @param {string} stageName
  */
 export function assertStageAllowed(agent, stageName) {
-  const gate = agent?.gate ?? null;
+  let gate;
+  let stages;
+  try {
+    gate = agent?.gate ?? null;
+    if (gate !== null) stages = gate.stages ?? null;
+  } catch (error) {
+    refuse('bad_manifest', `an agent gate could not be read: ${show(error)}`);
+  }
   if (gate === null) return true;
   if (typeof gate !== 'object' || Array.isArray(gate)) refuse('bad_manifest', 'an agent gate is a map');
-  const stages = gate.stages ?? null;
   if (stages === null) return true;
   if (!Array.isArray(stages)) refuse('bad_manifest', 'an agent gate stages is a list or null');
   if (!stages.includes(stageName)) {

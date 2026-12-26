@@ -160,3 +160,18 @@ test('an agent definition or gate whose fields throw is bad_manifest, not a Type
     (error) => error?.code === 'bad_manifest',
   );
 });
+
+test('an agent gate budget or stages read that throws is bad_manifest', () => {
+  assert.throws(
+    () => budgetsFor({ name: 'a', get gate() { throw new Error('boom'); } }),
+    (error) => error?.code === 'bad_manifest',
+  );
+  assert.throws(
+    () => budgetsFor({ name: 'a', gate: { budget: { get limit() { throw new Error('boom'); } } } }),
+    (error) => error?.code === 'bad_manifest',
+  );
+  assert.throws(
+    () => assertStageAllowed({ name: 'a', get gate() { throw new Error('boom'); } }, 'request/before'),
+    (error) => error?.code === 'bad_manifest',
+  );
+});

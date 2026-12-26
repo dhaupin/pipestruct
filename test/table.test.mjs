@@ -234,3 +234,8 @@ test('a table declaration getter that throws is bad_manifest, not a TypeError', 
     (error) => error instanceof PipeRefusal && error.code === 'bad_manifest',
   );
 });
+
+test('a table decide refuses an event whose fields throw, not a TypeError', () => {
+  const event = { get id() { throw new Error('boom'); } };
+  assert.throws(() => pack().decide({ event }), code('bad_event'));
+});
