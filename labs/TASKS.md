@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (two-hundred-first through two-hundred-tenth hardening passes staged after #284, `79ebba7`: 929 tests, version 1.0.0, doctor PASS, hundred and seventeen changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (two-hundred-first through two-hundred-tenth hardening passes promoted at #285, `a07363f`: 929 tests, version 1.0.0, doctor PASS, hundred and seventeen changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1083,7 +1083,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `src/records.mjs`, `src/agent.mjs`: record meta and agent gate reads are guarded.
 - [x] Tests cover each edge; `spec/SPEC.md` and `docs/reference/pipe-contract.md` record the rules; no tag is created.
 
-## 1.1.0 - hardening passes two-hundred-first through two-hundred-tenth (2026-12-21)
+## 1.1.0 - hardening passes two-hundred-first through two-hundred-tenth (2026-12-21, promoted at #285)
 - [x] `src/refusals.mjs` and authority doors: control files are read with `noFollow`; data files may still be links.
 - [x] `src/cache.mjs` and the connector gate: a failed store is atomic and a custom flight is copied before it is read.
 - [x] `src/worker.mjs`: ready ordering, unknown message kinds, whitespace-only exits, dangling labels and sparse permissions are refusals.
