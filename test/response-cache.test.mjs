@@ -410,6 +410,38 @@ test('a cache key or entry whose fields cannot be read is refused, not a stack',
   assert.throws(() => noClock.set('k', { etag: 'x' }), code('bad_event'));
 });
 
+test('a cache entry is copied once, so its body and status cannot change between store and receipt', async () => {
+  let bodyReads = 0;
+  let statusReads = 0;
+  const cachedEntry = {
+    etag: 'W/"v1"',
+    get body() {
+      bodyReads += 1;
+      return bodyReads === 1 ? { title: 'first' } : { title: 'second' };
+    },
+    get status() {
+      statusReads += 1;
+      return statusReads === 1 ? 200 : 500;
+    },
+  };
+  let stored = null;
+  const cache = {
+    key: () => 'k',
+    get: () => cachedEntry,
+    set: (_key, entry) => { stored = { ...entry }; },
+    run: async (_key, loader) => loader(cachedEntry),
+  };
+  const result = await sendReads(
+    readPlan('/repos/o/r/issues/7'),
+    () => ({ status: 304, headers: { etag: 'W/"v1"' } }),
+    { cache, subject: token('t') },
+  );
+  assert.equal(bodyReads, 1, 'the body was read once');
+  assert.equal(statusReads, 1, 'the status was read once');
+  assert.deepEqual(result.sent[0].body, { title: 'first' });
+  assert.deepEqual(stored.body, { title: 'first' });
+});
+
 test('a custom cache key that is not a string is refused by the read path', async () => {
   const custom = {
     key: () => Symbol('key'),
