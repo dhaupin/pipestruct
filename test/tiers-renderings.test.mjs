@@ -48,6 +48,20 @@ test('staging refuses anything that dials and allows what does not', () => {
   );
 });
 
+test('a rendering is read once, so dials cannot answer the staging gate and the unarmed check differently', () => {
+  let reads = 0;
+  const rendering = {
+    get dials() {
+      reads += 1;
+      return reads === 1 ? false : true;
+    },
+    send: () => ({ ok: true }),
+  };
+  const resolved = resolveRendering({ custom: rendering }, 'custom', { tier: 'staging', armedKey: 'k' });
+  assert.equal(resolved.dials, false);
+  assert.equal(reads, 1);
+});
+
 test('the three local renderings never dial', () => {
   const renderings = createRenderings();
   for (const name of ['virtual', 'file', 'srv']) {

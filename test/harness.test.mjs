@@ -292,6 +292,21 @@ test('a merge is refused where it is decided when the event is not mergeable', (
 });
 
 
+test('a rendering is read once by a run, so a send getter cannot pass the gate and then disappear', () => {
+  let reads = 0;
+  const rendering = {
+    dials: false,
+    get send() {
+      reads += 1;
+      return reads === 1 ? () => ({ ok: true, rendering: 'custom' }) : null;
+    },
+  };
+  const pack = { id: 'render-once', decide: () => ({ verdict: 'HELD', action: 'forward', reason: 'r' }) };
+  const result = runPipe({ pack, events: [{ id: 'e1', key: 'k', class: 'serial' }], rendering, budget: createBudget(1), at: 0 });
+  assert.equal(result.receipts.length, 1);
+  assert.equal(reads, 1);
+});
+
 test('an async rendering is refused before a promise can settle after the run', () => {
   const pack = {
     id: 'forwarding',
