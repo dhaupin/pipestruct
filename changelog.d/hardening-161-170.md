@@ -1,0 +1,9 @@
+### Security
+- **A planned operation names its method and path** (`connectors/github-rest/gate.js`): a missing method became the call `UNDEFINED` because the classifier defaulted it while the plan did not. A missing path, a control character in either, and a sequence that is not a whole number are `bad_event`.
+- **A classifier answer is checked at the plan** (`connectors/github-rest/gate.js`): a non-string or empty key, a weight that is not a positive whole number, a non-boolean `abort` or `weighed`, and a non-object subject were passed through to a later door. They are `bad_event` at the plan now.
+- **A fan-out counts a deferred forward once** (`src/records.mjs`): a plan that settled as a deferral was counted as both a forward and a deferral. Forwards now exclude deferred events.
+- **The Python port refuses a malformed sequence** (`ports/python/pipestruct/harness.py`) and coalesces a keyless event by its id (`ports/python/pipestruct/levers.py`), matching the engine and the normative rule.
+- **A backoff result is a watch, not a guess** (`connectors/github-rest/gate.js`): a backoff function that threw or answered a symbol, zero, a negative or NaN was a `TypeError` after a budget spend. It is `bad_event`.
+- **A bucket clock is bounded** (`services/token-bucket/index.js`): a throwing, NaN or infinite clock was accepted, left the bucket unable to refill, and a started bucket could throw from the timer loop. The clock is read through one guard and a failing tick stops the timer.
+- **A hook registration and a fabric validation are guarded** (`src/hooks.mjs`, `src/fabric.mjs`): a throwing registration getter and a throwing validation field are `hook_capability` and `schema_violation`.
+- **Tests**: `test/gate-conformance.test.mjs`, `test/records.test.mjs`, `test/pace.test.mjs`, `test/hooks.test.mjs`, `test/fabric.test.mjs` and `test/port.test.mjs`; `spec/SPEC.md` states the operation rule.

@@ -548,3 +548,30 @@ except Refusal as error:
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(result.stdout.trim().split('\n'), ['readonly', 'bad_event']);
 });
+
+test('the Python port refuses a malformed sequence and coalesces a keyless event by its id', () => {
+  const script = `
+import json
+from pipestruct.harness import normalize
+from pipestruct.levers import coalesce
+from pipestruct.refusals import Refusal
+
+out = []
+try:
+    normalize({"id": "e", "class": "serial", "seq": "7"})
+    out.append("accepted")
+except Refusal as error:
+    out.append(error.code)
+
+merged = coalesce([
+    {"id": "e1", "key": None, "class": "coalescible", "payload": {"v": 1}},
+    {"id": "e2", "key": None, "class": "coalescible", "payload": {"v": 2}},
+])
+out.append([item["id"] for item in merged["merged"]])
+print(json.dumps(out))
+`;
+  const result = spawnSync('python3', ['-c', script], { cwd: portDir, encoding: 'utf8' });
+  assert.equal(result.error, undefined, 'python3 is not on PATH');
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), ['bad_event', ['e1', 'e2']]);
+});

@@ -314,3 +314,34 @@ test('a connector clock, max age and backoff are checked at the door', async () 
   await assert.rejects(sendReads({ reads: [] }, throttled, { maxAgeMs: Symbol('maxAge') }), code('bad_event'));
   await assert.rejects(sendReads({ reads: [] }, throttled, { backoff: null }), code('bad_event'));
 });
+
+test('a plan refuses an operation with no method, no path, a control character, or a bad sequence', () => {
+  const code = (expected) => (error) => error?.code === expected;
+  assert.throws(() => planWrites([{ id: 'no-method', path: `${R}/issues/7` }]), code('bad_event'));
+  assert.throws(() => planWrites([{ id: 'no-path', method: 'GET' }]), code('bad_event'));
+  assert.throws(() => planWrites([{ id: 'inject', method: 'PATCH', path: `${R}/issues/7\r\nHost: evil` }]), code('bad_event'));
+  assert.throws(() => planWrites([{ id: 'bad-seq', method: 'PATCH', path: `${R}/issues/7`, seq: '7' }]), code('bad_event'));
+});
+
+test('a plan refuses a classifier answer with a key, weight, abort or subject that is not its shape', () => {
+  const code = (expected) => (error) => error?.code === expected;
+  const answer = (extra) => ({
+    classify: () => ({
+      class: 'coalescible', why: 'x', key: 'k', identity: 'inferred',
+      weight: 1, weighed: false, abort: false, subject: null, immutableKey: null, ...extra,
+    }),
+  });
+  assert.throws(() => planWrites([{ id: 'k', method: 'PATCH', path: '/x' }], { classifier: answer({ key: '' }) }), code('bad_event'));
+  assert.throws(() => planWrites([{ id: 'w', method: 'PATCH', path: '/x' }], { classifier: answer({ weight: 0 }) }), code('bad_event'));
+  assert.throws(() => planWrites([{ id: 'a', method: 'PATCH', path: '/x' }], { classifier: answer({ abort: 1 }) }), code('bad_event'));
+  assert.throws(() => planWrites([{ id: 's', method: 'PATCH', path: '/x' }], { classifier: answer({ subject: 'token' }) }), code('bad_event'));
+});
+
+test('a backoff that throws or answers a non-wait is bad_event, not a TypeError', async () => {
+  const code = (expected) => (error) => error?.code === expected;
+  const plan = planWrites([{ id: 'op01', method: 'POST', path: `${R}/issues/7/comments`, payload: 'x' }]);
+  for (const backoff of [() => { throw new Error('boom'); }, () => Symbol('wait'), () => 0, () => -1, () => NaN]) {
+    await assert.rejects(sendPlan(plan, () => ({ status: 201 }), { backoff }), code('bad_event'));
+    await assert.rejects(sendReads(planWrites([{ id: 'r', method: 'GET', path: `${R}/issues/7` }]), () => ({ status: 200 }), { backoff }), code('bad_event'));
+  }
+});

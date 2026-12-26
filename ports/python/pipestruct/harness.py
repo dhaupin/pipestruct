@@ -36,12 +36,14 @@ def normalize(raw):
         shown = repr(key) if isinstance(key, str) else "a %s" % type(key).__name__
         refuse("bad_event", "%s has key %s, and a key is a non-empty string or nothing" % (ident, shown))
     seq = raw.get("seq")
+    if seq is not None and (not isinstance(seq, int) or isinstance(seq, bool)):
+        refuse("bad_event", "%s has seq %r, and a sequence is a whole number" % (ident, seq))
     return {
         "id": ident,
         "key": key,
         "class": klass,
         "op": raw.get("op"),
-        "seq": seq if isinstance(seq, int) and not isinstance(seq, bool) else 0,
+        "seq": 0 if seq is None else seq,
         "payload": raw.get("payload"),
     }
 

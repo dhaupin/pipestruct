@@ -85,7 +85,13 @@ export function createHooks() {
       if (registration === null || typeof registration !== 'object' || Array.isArray(registration)) {
         refuse('hook_capability', 'a hook registration is an object carrying a point, an id and a function');
       }
-      const { point, id, fn, may = [CAPABILITY.OBSERVE] } = { ...registration };
+      let ownRegistration;
+      try {
+        ownRegistration = { ...registration };
+      } catch (error) {
+        refuse('hook_capability', `a hook registration could not be read: ${errorText(error)}`);
+      }
+      const { point, id, fn, may = [CAPABILITY.OBSERVE] } = ownRegistration;
       assertHook(point);
       if (typeof id !== 'string' || id.length === 0) refuse('hook_capability', 'a hook needs an id');
       if (typeof fn !== 'function') refuse('hook_capability', `${id} is not a function`);
