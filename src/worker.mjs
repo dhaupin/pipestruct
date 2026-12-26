@@ -13,7 +13,7 @@ import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
 const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
 
 function assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler }) {
-  if (!Number.isInteger(timeoutMs) || timeoutMs < 0) refuse('bad_usage', 'a worker timeout is a non-negative whole number of milliseconds');
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1) refuse('bad_usage', 'a worker timeout is a positive whole number of milliseconds, because zero disables the timeout');
   if (!Number.isInteger(maxBuffer) || maxBuffer < 1) refuse('bad_usage', 'a worker buffer is a positive whole number of bytes');
   if (guard !== null && typeof guard !== 'function') refuse('bad_usage', 'a worker guard is a function');
   if (fabric !== null && (typeof fabric !== 'object' || Array.isArray(fabric))) refuse('bad_usage', 'a worker fabric is an object');

@@ -235,7 +235,12 @@ function assertGate(gate, name) {
   let limits = null;
   if (budget !== undefined && budget !== null) {
     if (typeof budget !== 'object' || Array.isArray(budget)) refuse('bad_manifest', `${name} gate budget is not a map`);
-    const ownBudget = { ...budget };
+    let ownBudget;
+    try {
+      ownBudget = { ...budget };
+    } catch (error) {
+      refuse('bad_manifest', `${name} gate budget could not be read: ${show(error)}`);
+    }
     for (const key of Object.keys(ownBudget)) {
       if (!BUDGET_FIELDS.includes(key)) refuse('bad_manifest', `${name} budget field "${key}" is not in the schema (${BUDGET_FIELDS.join(', ')})`);
     }

@@ -171,3 +171,10 @@ test('a worker traveler carries permissions as a list of names', (t) => {
     );
   }
 });
+
+test('a worker timeout of zero is refused, because zero disables the timeout', () => {
+  assert.throws(
+    () => runWorker({ packDir: '/nonexistent-pack', events: [], timeoutMs: 0 }),
+    (error) => error.code === 'bad_usage',
+  );
+});

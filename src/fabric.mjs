@@ -262,13 +262,20 @@ export function createFabric() {
       if (value === null || typeof value !== 'object' || Array.isArray(value)) {
         refuse('schema_violation', `${name}: value is not an object`);
       }
+      const present = (field) => {
+        try {
+          return Object.prototype.hasOwnProperty.call(value, field);
+        } catch (error) {
+          refuse('schema_violation', `${name}: ${field} could not be read: ${show(error)}`);
+        }
+      };
       for (const field of shape.required) {
-        if (!Object.prototype.hasOwnProperty.call(value, field)) {
+        if (!present(field)) {
           refuse('schema_violation', `${name}: missing ${field}`);
         }
       }
       for (const [field, type] of Object.entries(shape.fields)) {
-        if (!Object.prototype.hasOwnProperty.call(value, field)) continue;
+        if (!present(field)) continue;
         let fieldValue;
         try {
           fieldValue = value[field];

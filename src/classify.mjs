@@ -285,7 +285,12 @@ export function createClassifier(manifest = {}) {
     if (!rawRule || typeof rawRule !== 'object' || Array.isArray(rawRule)) {
       refuse('bad_manifest', `${id} rule ${index + 1} is not an object`);
     }
-    const rule = { ...rawRule };
+    let rule;
+    try {
+      rule = { ...rawRule };
+    } catch (error) {
+      refuse('bad_manifest', `${id} rule ${index + 1} could not be read: ${errorText(error)}`);
+    }
     const base = compileRule(id, rule, index);
     if (rule.immutableKey !== undefined && base.class !== OP_CLASS.SERIAL) {
       refuse('bad_manifest', `${id} rule ${index + 1} declares an immutableKey on a ${base.class} rule, and only a serial write is immutable`);

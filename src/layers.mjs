@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
 import { assertOptions, refuse, show } from './refusals.mjs';
@@ -117,22 +117,49 @@ export function assertService(options = {}) {
 // Entries are directories with an entry point, but a layer may tier them
 // (`packs/public/<id>`), so the walk descends until it finds an index.js.
 // A directory with neither an entry nor children is a named finding.
-function collect(dir, prefix = '') {
+function collect(dir, prefix = '', root = dir, escaped = []) {
   const found = [];
   const stray = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isDirectory() || entry.name.startsWith('.')) continue;
+    if (entry.name.startsWith('.')) continue;
+    let isDirectory = entry.isDirectory();
     const id = prefix ? `${prefix}/${entry.name}` : entry.name;
     const sub = join(dir, entry.name);
+    if (entry.isSymbolicLink()) {
+      // A linked directory is a layer entry too. Skipping it left a linked
+      // entry outside `root` unlinted while the runtime could still reach it,
+      // and a link to a file or to nothing is a named stray rather than a
+      // silent omission.
+      let real;
+      let info;
+      try {
+        real = realpathSync(sub);
+        info = statSync(sub);
+      } catch {
+        stray.push(id);
+        continue;
+      }
+      if (real !== root && !real.startsWith(`${root}${sep}`)) {
+        escaped.push({ id, real });
+        continue;
+      }
+      if (!info.isDirectory()) {
+        stray.push(id);
+        continue;
+      }
+      isDirectory = true;
+    }
+    if (!isDirectory) continue;
     if (existsSync(join(sub, 'index.js'))) {
       found.push({ id, dir: sub });
       continue;
     }
-    const deeper = collect(sub, id);
+    const deeper = collect(sub, id, root, escaped);
+    if (deeper.stray.length > 0) stray.push(...deeper.stray);
     if (deeper.length === 0) stray.push(id);
     else found.push(...deeper);
   }
-  return Object.assign(found, { stray });
+  return Object.assign(found, { stray, escaped });
 }
 
 // Read the tree without running it. Community code is inspected as text,
@@ -141,15 +168,27 @@ export function lintLayers(root) {
   if (typeof root !== 'string' || root.length === 0) refuse('bad_usage', 'a layer scan names its root');
   const layers = {};
   const findings = [];
+  // The tree itself may be reached through a link (a checkout kept under a
+  // stable name). Compare real paths to real paths, or every entry under a
+  // linked root reads as an escape.
+  let realRoot;
+  try {
+    realRoot = realpathSync(resolve(root));
+  } catch (error) {
+    refuse('bad_usage', `${root}: ${error.code ?? error.message ?? 'cannot be resolved'}`);
+  }
 
   for (const layer of LAYERS) {
     const dir = join(root, layer);
     if (!existsSync(dir)) continue;
-    const entries = collect(dir);
+    const entries = collect(dir, '', realRoot, []);
     layers[layer] = entries.map((entry) => entry.id).sort();
 
     for (const id of entries.stray) {
       findings.push({ code: 'missing_entry', layer, id, detail: `${layer}/${id}/index.js` });
+    }
+    for (const { id, real } of entries.escaped) {
+      findings.push({ code: 'layer_capability', layer, id, detail: `${layer}/${id} resolves outside the layer tree at ${real}` });
     }
 
     for (const entry of entries) {

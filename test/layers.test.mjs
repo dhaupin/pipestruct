@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { connect } from 'node:net';
 import { join } from 'node:path';
@@ -277,4 +277,41 @@ test('a layer entry that cannot be read is a finding, not a stack', () => {
   const report = lintLayers(root);
   assert.equal(report.ok, false);
   assert.ok(report.findings.some((finding) => finding.code === 'layer_capability' && finding.id === 'a'));
+});
+
+test('a linked layer entry that leaves the tree is a finding, not a skip', (t) => {
+  const root = tree({
+    'adapters/a/index.js': 'export default {};',
+    'connectors/c/index.js': 'export default {};',
+    'srv/s/index.js': 'export default {};',
+  });
+  const outside = mkdtempSync(join(tmpdir(), 'pipestruct-layer-outside-'));
+  writeFileSync(join(outside, 'index.js'), 'export default {};');
+  try {
+    mkdirSync(join(root, 'packs', 'public'), { recursive: true });
+    symlinkSync(outside, join(root, 'packs', 'public', 'linked'));
+  } catch {
+    t.skip('symlinks are not available');
+    return;
+  }
+  const report = lintLayers(root);
+  assert.ok(report.findings.some((f) => f.code === 'layer_capability' && f.id === 'public/linked'));
+});
+
+test('a root reached through a symlink is not an escape for every entry', (t) => {
+  const root = tree({
+    'adapters/a/index.js': 'export default {};',
+    'connectors/c/index.js': 'export default {};',
+    'srv/s/index.js': 'export default {};',
+  });
+  const link = mkdtempSync(join(tmpdir(), 'pipestruct-layer-root-'));
+  const linked = join(link, 'tree');
+  try {
+    symlinkSync(root, linked);
+  } catch {
+    t.skip('symlinks are not available');
+    return;
+  }
+  const report = lintLayers(linked);
+  assert.deepEqual(report.findings, []);
 });

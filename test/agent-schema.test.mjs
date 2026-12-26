@@ -194,3 +194,16 @@ test('an agent definition that is not a regular file is refused, not read', () =
   if (!existsSync('/dev/zero')) return;
   assert.throws(() => agentFromFile('/dev/zero'), code('bad_usage'));
 });
+
+test('a gate budget whose fields throw is a manifest refusal', () => {
+  const budget = new Proxy({ limit: 10, window: '1h' }, {
+    ownKeys() { throw new Error('boom'); },
+  });
+  assert.throws(
+    () => assertAgent({
+      name: 'a', description: 'b', tools: ['terminal'],
+      gate: { provider: 'github-rest', subject: 'token', stages: ['request/before'], budget },
+    }),
+    code('bad_manifest'),
+  );
+});

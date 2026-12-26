@@ -416,3 +416,12 @@ test('a fabric validation value whose field throws is schema_violation', () => {
     (error) => error instanceof PipeRefusal && error.code === 'schema_violation',
   );
 });
+
+test('a value whose fields throw is a schema violation, not a stack', () => {
+  const fabric = createFabric();
+  fabric.schema({ id: 'gate/1', required: ['name'], fields: { name: 'string' } });
+  const hostile = new Proxy({ name: 'p' }, {
+    getOwnPropertyDescriptor() { throw new Error('boom'); },
+  });
+  assert.throws(() => fabric.validate({ schema: 'gate/1/1', value: hostile }), code('schema_violation'));
+});
