@@ -292,6 +292,47 @@ test('a merge is refused where it is decided when the event is not mergeable', (
 });
 
 
+test('a traveler is read once, so its id cannot pass the gate and name the receipt differently', () => {
+  let reads = 0;
+  const traveler = {
+    get id() {
+      reads += 1;
+      return reads === 1 ? 'tenant-once' : 'tenant-changed';
+    },
+    assert: () => true,
+  };
+  const pack = { id: 'traveler-once', decide: () => ({ verdict: 'HELD', action: 'forward', reason: 'r' }) };
+  const result = runPipe({
+    pack,
+    events: [{ id: 'e1', key: 'k', class: 'serial' }],
+    rendering: virtual(),
+    budget: createBudget(1),
+    traveler,
+  });
+  assert.equal(result.receipts[0].attribution.consumer, 'tenant-once');
+  assert.equal(reads, 1);
+});
+
+test('a pack is read once, so its id cannot pass the gate and name the receipt differently', () => {
+  let reads = 0;
+  const pack = {
+    get id() {
+      reads += 1;
+      return reads === 1 ? 'pack-once' : 'pack-changed';
+    },
+    decide: () => ({ verdict: 'HELD', action: 'forward', reason: 'r' }),
+  };
+  const result = runPipe({
+    pack,
+    events: [{ id: 'e1', key: 'k', class: 'serial' }],
+    rendering: virtual(),
+    budget: createBudget(1),
+    at: 0,
+  });
+  assert.equal(result.receipts[0].pipe, 'pack-once');
+  assert.equal(reads, 1);
+});
+
 test('a rendering is read once by a run, so a send getter cannot pass the gate and then disappear', () => {
   let reads = 0;
   const rendering = {

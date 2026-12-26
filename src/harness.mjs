@@ -80,12 +80,38 @@ export function runPipe(options = {}) {
   // required when a `decider` is supplied, because that is the one step a
   // caller may replace.
   if (!pack || typeof pack !== 'object') refuse('bad_usage', 'runPipe needs a pack');
-  if (!Object.hasOwn(pack, 'id') || typeof pack.id !== 'string' || pack.id.length === 0) {
+  // A pack is extension code, so its identity and its one pluggable method are
+  // read once into a frozen handle. A stateful id getter could otherwise pass
+  // this gate under one name and write a receipt under another, and a decide
+  // getter could pass the check and hand the run a different function.
+  let packId;
+  let packDecide;
+  let packMembers;
+  try {
+    packId = pack.id;
+    packDecide = pack.decide;
+    packMembers = Object.hasOwn(pack, 'members') ? pack.members : null;
+  } catch (error) {
+    refuse('bad_usage', `a pack could not be read: ${errorText(error)}`);
+  }
+  if (typeof packId !== 'string' || packId.length === 0) {
     refuse('bad_usage', 'runPipe needs a pack with an id');
   }
-  if (!decider && (!Object.hasOwn(pack, 'decide') || typeof pack.decide !== 'function')) {
+  if (!decider && typeof packDecide !== 'function') {
     refuse('bad_usage', 'runPipe needs a pack with decide(), or a decider');
   }
+  if (packMembers !== null && packMembers !== undefined && !Array.isArray(packMembers)) {
+    refuse('bad_usage', 'a pack members field is a list');
+  }
+  const packHooksTable = packHooks(pack, packId);
+  pack = Object.freeze({
+    id: packId,
+    decide: packDecide,
+    hooks: packHooksTable,
+    ...(packMembers === null || packMembers === undefined
+      ? {}
+      : { members: Object.freeze([...packMembers]) }),
+  });
   if (!Array.isArray(events)) refuse('bad_event', 'runPipe needs a list of events');
   if (!budget || typeof budget.spend !== 'function' || !Number.isInteger(budget.limit)) {
     refuse('bad_usage', 'runPipe needs a budget with a limit and spend()');
@@ -157,12 +183,25 @@ export function runPipe(options = {}) {
     traveler = stage.traveler;
   }
   if (traveler !== null) {
-    if (typeof traveler !== 'object' || typeof traveler.id !== 'string' || traveler.id.length === 0) {
+    if (typeof traveler !== 'object') refuse('unknown_traveler', 'a traveler handle names its id');
+    // The handle is read once. Its id names every receipt this run writes, so
+    // a stateful getter that passed the gate as one tenant and named the
+    // receipt as another would be a receipt that lies about who acted.
+    let travelerId;
+    let travelerAssert;
+    try {
+      travelerId = traveler.id;
+      travelerAssert = traveler.assert;
+    } catch (error) {
+      refuse('unknown_traveler', `a traveler could not be read: ${errorText(error)}`);
+    }
+    if (typeof travelerId !== 'string' || travelerId.length === 0) {
       refuse('unknown_traveler', 'a traveler handle names its id');
     }
-    if (fabric && typeof traveler.assert !== 'function') {
+    if (fabric && typeof travelerAssert !== 'function') {
       refuse('unknown_traveler', 'a traveler under a fabric has assert()');
     }
+    traveler = Object.freeze({ id: travelerId, assert: travelerAssert });
   }
   // An agent definition that lists its stages is a promise about where the agent
   // acts, and the runtime holds it to that promise.
@@ -185,9 +224,6 @@ export function runPipe(options = {}) {
       traveler.assert(PERMISSION.DECIDE, `pipe:${pack.id}`);
     }
   }
-  // A pack's own hooks are validated before the first event, so a bad hook
-  // cannot fail halfway through a run.
-  packHooks(pack);
   // decide() is the one pluggable step. In-process it is the pack's own
   // method; out of process it is a pull from a sandboxed worker that never
   // sees the state, the budget or the trace. Settling stays in the core.
