@@ -127,6 +127,12 @@ export function createSubjectBudgets(options = {}) {
       }
       rows.delete(key);
     },
+    // A window boundary is a deliberate clear of every row, not a reset that
+    // forgot its subject. The named method keeps the two apart.
+    resetAll() {
+      rows.clear();
+      return true;
+    },
     subjects() {
       return [...rows.values()].map((entry) => Object.freeze({ ...entry }));
     },
