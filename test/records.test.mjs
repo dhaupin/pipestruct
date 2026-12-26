@@ -76,6 +76,20 @@ test('a record is read once, so a getter cannot answer receipt to one check and 
   assert.equal(reads, 1);
 });
 
+test('an action reads the entries list once, so a getter cannot answer the shape check and the receipt differently', () => {
+  let reads = 0;
+  const trace = {
+    get entries() {
+      reads += 1;
+      return reads === 1
+        ? [{ phase: 'plan', action: 'forward' }]
+        : [{ phase: 'plan', action: 'drop' }];
+    },
+  };
+  assert.equal(actionOf(trace), 'forward');
+  assert.equal(reads, 1);
+});
+
 test('the action a receipt names is the most severe thing the run did', () => {
   const trace = (actions) => ({ entries: actions.map((action) => ({ phase: 'plan', action })) });
   assert.equal(actionOf(trace([ACTION.FORWARD, ACTION.FORWARD])), 'forward');

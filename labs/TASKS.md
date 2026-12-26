@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (ninety-sixth through ninety-eighth hardening passes promoted at #253, `1e87cd2`: 826 tests, version 1.0.0, doctor PASS, ninety-seven changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (ninety-ninth hardening pass staged after the ninety-eighth was promoted at #253 and recorded at #254, `920dec2`: 827 tests, version 1.0.0, doctor PASS, ninety-eight changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -964,6 +964,11 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `src/trace.mjs` copies and freezes a trace document at `fromJSON`, so validation and audit read one document.
 - [x] `test/trace.test.mjs` uses a stateful `schema` getter; the identity assertion is a deep equality on the copy.
 - [x] `docs/reference/records.md`, `docs/reference/pipe-contract.md` and three changelog fragments record the passes; no tag is created.
+
+## 1.1.0 - the ninety-ninth hardening pass (2026-12-21)
+- [x] `src/records.mjs` reads `trace.entries` once in `actionOf`, validates that list and walks it, so a stateful getter cannot answer the shape check and the receipt differently.
+- [x] `test/records.test.mjs` covers the getter.
+- [x] `docs/reference/records.md`, `docs/reference/pipe-contract.md` and `changelog.d/hardening-action-entries.md` record the pass; no tag is created.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
