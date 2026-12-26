@@ -77,6 +77,27 @@ test('a squash names a non-string key without throwing', () => {
   assert.equal(merged[0].id, 'squash:Symbol(tree)');
 });
 
+test('a lever returns its own frozen copy, so mutating the input cannot rewrite the result', () => {
+  const payload = { value: 'one' };
+  const event = coalescible('e1', 'k', 1, payload);
+  const { merged } = coalesce([event]);
+  assert.notEqual(merged[0].payload, payload);
+  payload.value = 'two';
+  assert.equal(merged[0].payload.value, 'one');
+
+  payload.value = 'one';
+  const paced = pace([event], { intervalMs: 100 });
+  assert.equal(Object.isFrozen(paced[0].payload), true);
+  payload.value = 'three';
+  assert.equal(paced[0].payload.value, 'one');
+
+  payload.value = 'one';
+  const deferred = deferEvent(event, { at: 0, maxAgeMs: 1000 });
+  assert.equal(Object.isFrozen(deferred.payload), true);
+  payload.value = 'four';
+  assert.equal(deferred.payload.value, 'one');
+});
+
 test('a squash copies the op, so a later mutation cannot rewrite the merged call', () => {
   const op = { method: 'PUT', path: '/x' };
   const { merged } = squash([
@@ -85,6 +106,8 @@ test('a squash copies the op, so a later mutation cannot rewrite the merged call
   ], { id: 'squash:tree' });
   assert.notEqual(merged[0].op, op);
   assert.equal(Object.isFrozen(merged[0].op), true);
+  assert.equal(Object.isFrozen(merged[0].payload), true);
+  assert.equal(Object.isFrozen(merged[0].squashedFrom), true);
   op.method = 'DELETE';
   assert.equal(merged[0].op.method, 'PUT');
 });

@@ -1,4 +1,5 @@
 import { OP_CLASS } from './contract.mjs';
+import { copyFrozen } from './copy.mjs';
 import { subjectKey } from './budget.mjs';
 import { assertOptions, refuse, show } from './refusals.mjs';
 
@@ -159,7 +160,12 @@ export function coalesce(events) {
     latest.set(key, event);
   }
 
-  return { merged: order.map((key) => latest.get(key)), superseded };
+  // The lever returns its own frozen copy of the winning event. A caller that
+  // keeps the result and mutates its input must not rewrite the merge.
+  return Object.freeze({
+    merged: Object.freeze(order.map((key) => copyFrozen(latest.get(key)))),
+    superseded: Object.freeze([...superseded]),
+  });
 }
 
 // N operations become one with an identical effect. Only squashable
@@ -178,7 +184,7 @@ export function squash(events, options = {}) {
     absorbed.push(event.id);
   }
 
-  if (events.length === 0) return { merged, absorbed };
+  if (events.length === 0) return Object.freeze({ merged: Object.freeze(merged), absorbed: Object.freeze(absorbed) });
 
   const last = events[events.length - 1];
   const name = last.key ?? last.id;
@@ -192,11 +198,11 @@ export function squash(events, options = {}) {
     op: last.op && typeof last.op === 'object' && !Array.isArray(last.op)
       ? Object.freeze({ ...last.op })
       : last.op,
-    payload: events.flatMap((event) => event.payload ?? []),
-    squashedFrom: absorbed,
+    payload: Object.freeze(events.flatMap((event) => event.payload ?? [])),
+    squashedFrom: Object.freeze([...absorbed]),
   });
 
-  return { merged, absorbed };
+  return Object.freeze({ merged: Object.freeze(merged), absorbed: Object.freeze([...absorbed]) });
 }
 
 // Space events by an interval. Returns new events carrying an `at` field so
@@ -206,10 +212,10 @@ export function pace(events, options = {}) {
   const { intervalMs = 1000, startAt = 0 } = assertOptions(options, 'pace');
   if (!Number.isInteger(intervalMs) || intervalMs < 0) refuse('bad_event', 'a pace interval is a non-negative whole number of milliseconds');
   if (!Number.isInteger(startAt)) refuse('bad_event', 'a pace start is a whole number of milliseconds');
-  return events.map((event, index) => ({
+  return Object.freeze(events.map((event, index) => copyFrozen({
     ...event,
     at: startAt + index * intervalMs,
-  }));
+  })));
 }
 
 // A deferral without a maximum age is a black hole. Every deferred event
@@ -221,7 +227,7 @@ export function deferEvent(event, options = {}) {
   if (!Number.isInteger(maxAgeMs) || maxAgeMs <= 0) {
     refuse('no_max_age', `${show(event.id)} was deferred with maxAgeMs=${show(maxAgeMs)}`);
   }
-  return { ...event, deferredAt: at, expiresAt: at + maxAgeMs };
+  return copyFrozen({ ...event, deferredAt: at, expiresAt: at + maxAgeMs });
 }
 
 export function expire(queue, at) {
