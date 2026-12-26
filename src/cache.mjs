@@ -131,7 +131,13 @@ export function createResponseCache(options = {}) {
       assertKey(key);
       if (typeof loader !== 'function') refuse('bad_event', 'a cache flight needs a loader function');
       if (flights.has(key)) return flights.get(key);
-      const flight = (async () => loader(entries.get(key) ?? null))();
+      // The flight is registered before the loader can run. The async body used
+      // to start synchronously, so a loader that asked for the same key again
+      // saw no flight and recursed.
+      const flight = (async () => {
+        await Promise.resolve();
+        return loader(entries.get(key) ?? null);
+      })();
       flights.set(key, flight);
       try {
         return await flight;

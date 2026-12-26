@@ -158,7 +158,7 @@ test('a per-call subject is copied once, so one plan cannot spend from two rows'
 
 test('a sendPlan call freezes a custom payload, while the caller keeps its object', async () => {
   const payload = { nested: { value: 1 } };
-  await sendPlan({ calls: [{ id: 'c', payload }] }, (call) => {
+  await sendPlan({ calls: [{ id: 'c', op: { method: 'POST', path: '/x' }, payload }] }, (call) => {
     assert.equal(Object.isFrozen(call.payload), true);
     assert.equal(Object.isFrozen(call.payload.nested), true);
     assert.throws(() => { call.payload.nested.value = 2; }, TypeError);
@@ -172,7 +172,7 @@ test('a non-JSON response body is copied as a value, not flattened into an empty
   const bytes = Buffer.from('hello');
   const table = new Map([['k', 'v']]);
   const result = await sendPlan(
-    { calls: [{ id: 'c' }] },
+    { calls: [{ id: 'c', op: { method: 'POST', path: '/x' } }] },
     () => ({ status: 201, headers: {}, body: { when, bytes, table } }),
     {},
   );
@@ -192,7 +192,7 @@ test('a transport response is copied once, so backoff and the receipt read the s
       return headerReads === 1 ? {} : { 'retry-after': '5' };
     },
   };
-  const result = await sendPlan({ calls: [{ id: 'c' }] }, () => response, {});
+  const result = await sendPlan({ calls: [{ id: 'c', op: { method: 'POST', path: '/x' } }] }, () => response, {});
   assert.equal(result.sent.length, 1, 'the first read saw no throttle');
   assert.equal(headerReads, 1, 'the headers were read once');
   assert.equal(result.sent[0].response.headers['retry-after'], undefined);
@@ -257,6 +257,7 @@ test('a call is copied once, so a weight getter cannot spend one price and repor
   let weightReads = 0;
   const call = {
     id: 'c',
+    op: { method: 'POST', path: '/x' },
     get weight() {
       weightReads += 1;
       return weightReads === 1 ? 1 : 99;
@@ -273,6 +274,7 @@ test('a call is copied once, so a weight getter cannot spend one price and repor
 test('a call id is read once when a throttle defers it', async () => {
   let idReads = 0;
   const call = {
+    op: { method: 'POST', path: '/x' },
     get id() {
       idReads += 1;
       return idReads === 1 ? 'c' : 'changed';
@@ -293,7 +295,7 @@ test('a call needs an id, and one whose fields cannot be read is bad_event', asy
     (error) => isRefusal(error) && error.code === 'bad_event',
   );
 
-  const hostile = { id: 'c', get weight() { throw new Error('no weight'); } };
+  const hostile = { id: 'c', op: { method: 'POST', path: '/x' }, get weight() { throw new Error('no weight'); } };
   await assert.rejects(
     sendPlan({ calls: [hostile] }, () => ({ status: 201 }), {
       budgets: createSubjectBudgets({ limit: 5 }),

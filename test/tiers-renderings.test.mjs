@@ -168,3 +168,11 @@ test('a rendering lookup whose property throws is unknown_rendering, not a TypeE
     (error) => error instanceof PipeRefusal && error.code === 'unknown_rendering',
   );
 });
+
+test('the file rendering records a copy, not the caller payload', () => {
+  const files = new Map();
+  const event = { id: 'e1', key: 'k', payload: { v: 1 } };
+  createRenderings({ files }).file.send(event);
+  event.payload.v = 2;
+  assert.deepEqual(files.get('k'), { v: 1 });
+});

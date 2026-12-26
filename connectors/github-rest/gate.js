@@ -258,6 +258,56 @@ function deepFreeze(value) {
 }
 
 
+// A call that reaches a transport is a request line and a set of headers, so
+// the method, the path and every header are checked at this door as well as at
+// the plan. A hand-built plan is public input, and `sendPlan` used to pass its
+// op straight through because `planWrites` had checked its own.
+function assertTransportRequest(entry, id) {
+  let op;
+  try {
+    op = entry.op;
+  } catch (error) {
+    refuse('bad_event', `${id}: the call op could not be read: ${errorText(error)}`);
+  }
+  if (!op || typeof op !== 'object' || Array.isArray(op)) {
+    refuse('bad_event', `${id}: a call needs an op with a method and a path`);
+  }
+  let method;
+  let path;
+  try {
+    ({ method, path } = op);
+  } catch (error) {
+    refuse('bad_event', `${id}: the call op could not be read: ${errorText(error)}`);
+  }
+  if (typeof method !== 'string' || method.length === 0 || UNSENDABLE.test(method)) {
+    refuse('bad_event', `${id}: a call method is a non-empty string without control characters`);
+  }
+  if (typeof path !== 'string' || path.length === 0 || UNSENDABLE.test(path)) {
+    refuse('bad_event', `${id}: a call path is a non-empty string without control characters`);
+  }
+  if (entry.headers === undefined || entry.headers === null) return;
+  if (typeof entry.headers !== 'object' || Array.isArray(entry.headers)) {
+    refuse('bad_event', `${id}: call headers are an object`);
+  }
+  let headers;
+  try {
+    headers = Object.entries(entry.headers);
+  } catch (error) {
+    refuse('bad_event', `${id}: call headers could not be read: ${errorText(error)}`);
+  }
+  for (const [name, value] of headers) {
+    if (typeof name !== 'string' || name.length === 0 || UNSENDABLE.test(name) || /[ :]/.test(name)) {
+      refuse('bad_event', `${id}: a header name is a token without spaces, colons or control characters`);
+    }
+    if (value !== null && typeof value !== 'string' && typeof value !== 'number') {
+      refuse('bad_event', `${id}: a header value is a string or a number`);
+    }
+    if (typeof value === 'string' && UNSENDABLE.test(value)) {
+      refuse('bad_event', `${id}: a header value carrying a control character cannot become a header`);
+    }
+  }
+}
+
 function copyResponse(response, id) {
   if (response === null || response === undefined) return response;
   if (typeof response !== 'object') return response;
@@ -553,6 +603,7 @@ export async function sendPlan(plan, transport, options = {}) {
       }
     }
     const entry = Object.freeze(raw);
+    assertTransportRequest(entry, entry.id);
     const row = budget || cap ? rowFor(entry) : null;
     // A cap that is full is a deferral, not a drop. The wait is jittered because
     // every caller that hit the same ceiling would otherwise retry at the same
@@ -679,11 +730,29 @@ export async function sendReads(plan, transport, options = {}) {
     if (typeof method !== 'string' || typeof path !== 'string') {
       refuse('bad_event', `${entry.id}: a read needs an op with a method and a path`);
     }
-    const request = Object.freeze({ ...entry, op: Object.freeze(opCopy) });
+    let headers;
+    if (entry.headers !== undefined && entry.headers !== null && typeof entry.headers === 'object' && !Array.isArray(entry.headers)) {
+      try {
+        headers = Object.freeze({ ...entry.headers });
+      } catch (error) {
+        refuse('bad_event', `${entry.id}: the read headers could not be read: ${errorText(error)}`);
+      }
+    } else {
+      headers = entry.headers;
+    }
+    const request = Object.freeze({ ...entry, op: Object.freeze(opCopy), headers });
+    assertTransportRequest(request, request.id);
     const row = budget || cap || store ? rowFor(request) : null;
-    const cacheKey = store ? store.key({ subject: row, method, path }) : null;
-    if (store && (typeof cacheKey !== 'string' || cacheKey.length === 0)) {
-      refuse('bad_event', `${request.id}: a cache key is a non-empty string`);
+    let cacheKey = null;
+    if (store) {
+      try {
+        cacheKey = store.key({ subject: row, method, path });
+      } catch (error) {
+        refuse('bad_event', `${request.id}: a cache key could not be made: ${errorText(error)}`);
+      }
+      if (typeof cacheKey !== 'string' || cacheKey.length === 0) {
+        refuse('bad_event', `${request.id}: a cache key is a non-empty string`);
+      }
     }
     // The etag is read once, and only a string makes the read conditional. A
     // non-string used to be truthy at the budget door and absent from the
@@ -742,11 +811,32 @@ export async function sendReads(plan, transport, options = {}) {
         cached,
         response: copyResponse(await transport(withConditional(request, cached?.etag)), request.id),
       });
-      const { response } = cacheKey ? await store.run(cacheKey, load) : await load(null);
+      let flight;
+      if (cacheKey) {
+        try {
+          flight = await store.run(cacheKey, load);
+        } catch (error) {
+          if (isRefusal(error)) throw error;
+          refuse('bad_event', `${request.id}: a cache flight failed: ${errorText(error)}`);
+        }
+      } else {
+        flight = await load(null);
+      }
+      const response = flight.response;
       if (response?.status === 304) {
-        if (!cached || !conditional) refuse('bad_event', `${request.id}: the transport answered 304 to a request with no etag`);
-        store.set(cacheKey, { etag: response.headers?.etag ?? cached.etag, body: cached.body, status: cached.status });
-        sent.push(Object.freeze({ ...request, response: response ?? null, body: cached.body, revalidated: true }));
+        // A 304 validates the etag that the loader actually sent, not the etag
+        // this caller happened to read before joining the flight. A cache that
+        // changed between `get` and `run` used to pair one validator with
+        // another entry's body.
+        const validated = flight.cached;
+        if (!validated || !conditional) refuse('bad_event', `${request.id}: the transport answered 304 to a request with no etag`);
+        try {
+          store.set(cacheKey, { etag: response.headers?.etag ?? validated.etag, body: validated.body, status: validated.status });
+        } catch (error) {
+          if (isRefusal(error)) throw error;
+          refuse('bad_event', `${request.id}: the cache could not be updated: ${errorText(error)}`);
+        }
+        sent.push(Object.freeze({ ...request, response: response ?? null, body: validated.body, revalidated: true }));
         continue;
       }
       // A 304 is the only free answer. Anything else was a request the forge
@@ -759,7 +849,12 @@ export async function sendReads(plan, transport, options = {}) {
         else budget.spend(row, price);
       }
       if (cacheKey && response && Number.isInteger(response.status) && response.status >= 200 && response.status < 300) {
-        store.set(cacheKey, { etag: response.headers?.etag, body: response.body ?? null, status: response.status });
+        try {
+          store.set(cacheKey, { etag: response.headers?.etag, body: response.body ?? null, status: response.status });
+        } catch (error) {
+          if (isRefusal(error)) throw error;
+          refuse('bad_event', `${request.id}: the cache could not be stored: ${errorText(error)}`);
+        }
       }
       let wait;
       try {

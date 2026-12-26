@@ -128,13 +128,16 @@ export function assertRecord(record) {
     refuse('schema_violation', `a record is dated, got ${show(own.at)}`);
   }
   assertKeys(own.payload, PAYLOAD_KEYS, 'the payload');
-  if (own.payload.mediaType !== undefined && typeof own.payload.mediaType !== 'string') {
+  const mediaType = readField(own.payload, 'mediaType', 'the payload');
+  const payloadHash = readField(own.payload, 'sha256', 'the payload');
+  const payloadLocation = readField(own.payload, 'location', 'the payload');
+  if (mediaType !== undefined && typeof mediaType !== 'string') {
     refuse('schema_violation', 'a payload mediaType is a string');
   }
-  if (typeof own.payload.sha256 !== 'string' || own.payload.sha256.length === 0) {
+  if (typeof payloadHash !== 'string' || payloadHash.length === 0) {
     refuse('schema_violation', 'a payload names its sha256');
   }
-  if (typeof own.payload.location !== 'string' || own.payload.location.length === 0) {
+  if (typeof payloadLocation !== 'string' || payloadLocation.length === 0) {
     refuse('schema_violation', 'a payload names its location');
   }
   const metaKeys = META_KEYS[own.kind];
@@ -163,8 +166,17 @@ export function assertRecord(record) {
   if (own.refs !== undefined) {
     if (!Array.isArray(own.refs)) refuse('schema_violation', 'refs is a list');
     for (const ref of own.refs) {
-      assertKeys(ref, ['rel', 'id'], 'a ref');
-      assertStrings(ref, ['rel', 'id'], 'ref');
+      // A ref is extension data too. It is read once into a plain object
+      // before either check, so a getter cannot answer one shape to the keys
+      // and another to the strings.
+      let ownRef;
+      try {
+        ownRef = { ...ref };
+      } catch (error) {
+        refuse('schema_violation', `a ref could not be read: ${show(error)}`);
+      }
+      assertKeys(ownRef, ['rel', 'id'], 'a ref');
+      assertStrings(ownRef, ['rel', 'id'], 'ref');
     }
   }
   // The validated copy is what the caller gets. Returning the original object

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { PipeRefusal, assertOptions, readJsonFile, refuse, show, errorText } from './refusals.mjs';
 
@@ -39,13 +39,22 @@ function acquire(lock, { waitMs, staleMs }) {
   for (;;) {
     try {
       const fd = openSync(lock, 'wx');
+      // The lock carries a token, not only a pid. A holder that finishes after
+      // its lock was broken must not unlink the lock the next holder now owns,
+      // because that would let a third run into a ledger a second run is still
+      // writing.
+      const token = `${process.pid}:${randomBytes(12).toString('hex')}`;
       try {
-        writeSync(fd, String(process.pid));
+        writeSync(fd, token);
+      } catch (error) {
+        try { unlinkSync(lock); } catch { /* the open failed; there is no clean lock to leave */ }
+        refuse('ledger_unwritable', `${lock}: ${error.code ?? errorText(error)}`);
       } finally {
         closeSync(fd);
       }
-      return;
+      return token;
     } catch (error) {
+      if (error instanceof PipeRefusal) throw error;
       if (error.code !== 'EEXIST') refuse('ledger_unwritable', `${lock}: ${error.code ?? errorText(error)}`);
     }
     // A holder that died leaves its lock behind, and a lock nobody may break
@@ -62,6 +71,23 @@ function acquire(lock, { waitMs, staleMs }) {
     }
     if (Date.now() >= deadline) refuse('ledger_busy', `${lock}: another run held the ledger for ${waitMs}ms`);
     sleep(LOCK_POLL_MS);
+  }
+}
+
+function release(lock, token) {
+  let current;
+  try {
+    current = readFileSync(lock, 'utf8');
+  } catch {
+    return;
+  }
+  // A different token means the lock was broken as stale and acquired again.
+  // This holder no longer owns it, so it does not remove it.
+  if (current !== token) return;
+  try {
+    unlinkSync(lock);
+  } catch {
+    // the work is done; a stray lock is the smaller problem
   }
 }
 
@@ -86,15 +112,11 @@ export function createFileLedger(path, options = {}) {
     // transaction rather than two runs reading zero and both writing one.
     transaction(fn) {
       if (typeof fn !== 'function') refuse('bad_usage', 'a ledger transaction is a function');
-      acquire(lock, { waitMs, staleMs });
+      const token = acquire(lock, { waitMs, staleMs });
       try {
         return fn();
       } finally {
-        try {
-          unlinkSync(lock);
-        } catch {
-          // the work is done; a stray lock is the smaller problem
-        }
+        release(lock, token);
       }
     },
 
