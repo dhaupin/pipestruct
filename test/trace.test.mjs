@@ -124,6 +124,8 @@ test('a settle with no plan is an effect nobody decided', () => {
   const result = audit(trace);
   assert.equal(result.ok, false);
   assert.ok(result.findings.some((finding) => finding.property === 1 && /without a plan/.test(finding.detail)));
+  assert.throws(() => { result.findings.push({ property: 9 }); }, TypeError);
+  assert.throws(() => { result.findings[0].verdict = 'HELD'; }, TypeError);
 });
 
 test('a plan with no key is not one per-key order group', () => {

@@ -19,14 +19,14 @@ export function createRenderings(options = {}) {
   };
 
   return Object.freeze({
-    virtual: {
+    virtual: Object.freeze({
       name: 'virtual',
       dials: false,
       send(event) {
         return { ok: true, rendering: 'virtual', effect: 'recorded', bytes: sizeOf(event) };
       },
-    },
-    file: {
+    }),
+    file: Object.freeze({
       name: 'file',
       dials: false,
       send(event) {
@@ -38,8 +38,8 @@ export function createRenderings(options = {}) {
         files.set(key, event.payload);
         return { ok: true, rendering: 'file', key };
       },
-    },
-    srv: {
+    }),
+    srv: Object.freeze({
       name: 'srv',
       dials: false,
       // The stdio worker frame. A real worker reads these lines on stdin.
@@ -54,9 +54,9 @@ export function createRenderings(options = {}) {
           ),
         };
       },
-    },
-    http: { name: 'http', dials: true, send: (event) => dial('http', event) },
-    forge: { name: 'forge', dials: true, send: (event) => dial('forge', event) },
+    }),
+    http: Object.freeze({ name: 'http', dials: true, send: (event) => dial('http', event) }),
+    forge: Object.freeze({ name: 'forge', dials: true, send: (event) => dial('forge', event) }),
   });
 }
 

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createRegistry } from '../src/registry.mjs';
+import { createBudget } from '../src/levers.mjs';
 import { PipeRefusal } from '../src/refusals.mjs';
 
 test('a provisioned instance carries its own tier and budget', () => {
@@ -69,4 +70,16 @@ test('an unknown tier cannot be provisioned', () => {
     () => registry.provision({ id: 'f', tier: 'shared' }),
     (error) => error instanceof PipeRefusal && error.code === 'unknown_tier',
   );
+});
+
+test('a provisioned instance is frozen, while arm and revoke still move its key', () => {
+  const registry = createRegistry();
+  registry.provision({ id: 'sealed', tier: 'private', budget: 5 });
+  const instance = registry.get('sealed');
+  assert.throws(() => { instance.tier = 'public'; }, TypeError);
+  assert.throws(() => { instance.budget = createBudget(100); }, TypeError);
+  registry.arm('sealed', 'ghp_key');
+  assert.equal(instance.armedKey, 'ghp_key');
+  registry.revoke('sealed');
+  assert.equal(registry.has('sealed'), false);
 });

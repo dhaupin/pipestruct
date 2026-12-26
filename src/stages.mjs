@@ -214,16 +214,16 @@ export function createStage(options = {}) {
     done() {
       const missing = required.filter((id) => !ran.has(id));
       if (missing.length > 0) refuse('stage_incomplete', `${name} is missing ${missing.join(', ')}`);
-      return {
+      return Object.freeze({
         ok: true,
         stage: name,
         lifecycle,
         phase,
         gate,
         may: allowed,
-        steps: [...ran],
+        steps: Object.freeze([...ran]),
         receipts: Object.freeze([...receipts]),
-      };
+      });
     },
 
     receipts: () => Object.freeze([...receipts]),

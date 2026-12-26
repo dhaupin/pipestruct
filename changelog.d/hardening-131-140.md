@@ -1,0 +1,11 @@
+### Security
+- **A registry instance is frozen** (`src/registry.mjs`): a caller could replace an instance's tier or budget after provisioning, and a receipt or isolation check would then read the replacement.
+- **A tenant clock is bounded** (`src/tenants.mjs`): a throwing or non-finite clock was a raw rejection out of `credential`, after a credential had been minted.
+- **A present sequence must be a whole number** (`src/harness.mjs`): `seq: '1'` and `1.5` were silently normalized to zero, so malformed events shared one order position.
+- **A stage and a trace are read once** (`src/harness.mjs`): a stateful getter could pass the shape check and answer a non-function at the call, or answer a different phase or traveler.
+- **A stage's done summary is frozen** (`src/stages.mjs`): `ok`, `steps` and `receipts` could be rewritten after the stage sealed them.
+- **A worker spec's command is frozen** (`src/worker.mjs`): a caller could push an argument into the argv after the spec was validated.
+- **An audit's findings are frozen** (`src/trace.mjs`): a finding, or the list itself, could be relabelled after `audit` returned its verdict.
+- **Each rendering object is frozen** (`src/renderings.mjs`): the table was sealed but its values were not, so `dials` or `send` could be replaced after the gate read it.
+- **A throwing options getter is a refusal** (`src/refusals.mjs`): the spread read in `assertOptions` could throw a `TypeError` before any door could refuse it.
+- **Tests**: `test/registry.test.mjs`, `test/tenants.test.mjs`, `test/harness.test.mjs`, `test/stages.test.mjs`, `test/worker-wire.test.mjs`, `test/trace.test.mjs`, `test/tiers-renderings.test.mjs` and `test/doors.test.mjs`; `spec/SPEC.md` states the sequence rule.

@@ -144,7 +144,7 @@ export function runPipe(options = {}) {
   if (hooks !== null && (typeof hooks !== 'object' || typeof hooks.run !== 'function')) {
     refuse('bad_usage', 'runPipe needs hooks with run()');
   }
-  if (trace !== null && (typeof trace !== 'object' || typeof trace.plan !== 'function' || typeof trace.settle !== 'function' || typeof trace.toJSON !== 'function')) {
+  if (trace !== null && (typeof trace !== 'object' || Array.isArray(trace))) {
     refuse('bad_usage', 'a trace is an object with plan(), settle() and toJSON()');
   }
   if (pace !== null && (typeof pace !== 'object' || typeof pace.take !== 'function')) {
@@ -157,30 +157,63 @@ export function runPipe(options = {}) {
   if (agent !== null && (typeof agent !== 'object' || Array.isArray(agent))) {
     refuse('bad_manifest', 'an agent is a definition object');
   }
+  // A trace is evidence, so its three methods are pinned once. A stateful getter
+  // could pass the shape check and then answer a non-function at plan or settle,
+  // which is a TypeError after the first effect.
+  if (trace !== null) {
+    let tracePlan;
+    let traceSettle;
+    let traceToJSON;
+    try {
+      tracePlan = trace.plan;
+      traceSettle = trace.settle;
+      traceToJSON = trace.toJSON;
+    } catch (error) {
+      refuse('bad_usage', `a trace could not be read: ${errorText(error)}`);
+    }
+    if (typeof tracePlan !== 'function' || typeof traceSettle !== 'function' || typeof traceToJSON !== 'function') {
+      refuse('bad_usage', 'a trace is an object with plan(), settle() and toJSON()');
+    }
+    trace = Object.freeze({ plan: tracePlan, settle: traceSettle, toJSON: traceToJSON });
+  }
   // A pipe is a request, so it runs inside a request stage or it does not run.
   // `request/after` is refused by name: an after stage only observes, and a
   // pipe that decided would be a post-phase rewriting history.
   if (stage) {
-    if (typeof stage.step !== 'function' || typeof stage.name !== 'string') {
+    let stageName;
+    let stageLifecycle;
+    let stagePhase;
+    let stageStep;
+    let stageTraveler;
+    try {
+      stageName = stage.name;
+      stageLifecycle = stage.lifecycle;
+      stagePhase = stage.phase;
+      stageStep = stage.step;
+      stageTraveler = stage.traveler;
+    } catch (error) {
+      refuse('unknown_stage', `runPipe could not read a stage: ${errorText(error)}`);
+    }
+    if (typeof stageStep !== 'function' || typeof stageName !== 'string') {
       refuse('unknown_stage', 'runPipe needs a stage from createStage');
     }
-    if (stage.lifecycle !== LIFECYCLE.REQUEST) {
-      refuse('unknown_stage', `a pipe is a request, and ${stage.name} is a ${stage.lifecycle} stage`);
+    if (stageLifecycle !== LIFECYCLE.REQUEST) {
+      refuse('unknown_stage', `a pipe is a request, and ${stageName} is a ${stageLifecycle} stage`);
     }
-    if (stage.phase === PHASE.AFTER) {
-      refuse('stage_refused', `${stage.name} only observes; a pipe decides, so run it in request/before or request/during`);
+    if (stagePhase === PHASE.AFTER) {
+      refuse('stage_refused', `${stageName} only observes; a pipe decides, so run it in request/before or request/during`);
     }
     // The matrix is the rule at the effect too: a before stage decides and
     // refuses, and the dial belongs to during. A pipe handed a dialing
     // rendering in before was acting in the phase that has nothing left to
     // refuse, so the rendering is refused before the first event is planned.
-    if (stage.phase === PHASE.BEFORE && rendering.dials) {
-      refuse('stage_refused', `${stage.name} decides and does not act; a dialing rendering belongs in request/during`);
+    if (stagePhase === PHASE.BEFORE && rendering.dials) {
+      refuse('stage_refused', `${stageName} decides and does not act; a dialing rendering belongs in request/during`);
     }
     // The stage's narrowed traveler is the one that acts, so the pipe inherits
     // the stage's authority rather than the caller's. A caller that also names
     // a traveler does not get to replace the narrowing the stage performed.
-    traveler = stage.traveler;
+    traveler = stageTraveler;
   }
   if (traveler !== null) {
     if (typeof traveler !== 'object') refuse('unknown_traveler', 'a traveler handle names its id');
@@ -471,12 +504,21 @@ export function normalizeEvent(raw) {
   // Frozen before any extension code sees it: a hook that rewrites the event
   // after the decision would be rewriting the receipt's key and the effect's
   // destination, and it would be doing it without returning anything.
+  // An absent sequence is zero, because a one-event caller should not have to
+  // invent one. A sequence that is present and is not a whole number is a
+  // refusal: defaulting `seq: '1'` or `1.5` to zero let two bad events share
+  // one order position and made the ordering audit read them as ordered.
+  let seq = 0;
+  if (own.seq !== undefined && own.seq !== null) {
+    if (!Number.isInteger(own.seq)) refuse('bad_event', `${own.id} has seq ${show(own.seq)}, and a sequence is a whole number`);
+    seq = own.seq;
+  }
   return deepFreeze({
     id: own.id,
     key,
     class: own.class,
     op: own.op ?? null,
-    seq: Number.isInteger(own.seq) ? own.seq : 0,
+    seq,
     payload: own.payload ?? null,
   });
 }

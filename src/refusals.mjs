@@ -90,8 +90,14 @@ export function assertOptions(options, label) {
   }
   // A copy of the own fields, so a default read from a prototype is not a
   // default the caller wrote. Every door in the frame reads its options through
-  // here, so this is the one place the rule can be stated once.
-  return { ...options };
+  // here, so this is the one place the rule can be stated once. The spread is
+  // itself a read, so a throwing getter is a refusal by name rather than a
+  // TypeError out of the door that exists to refuse.
+  try {
+    return { ...options };
+  } catch (error) {
+    refuse('bad_usage', `${label} options could not be read: ${errorText(error)}`);
+  }
 }
 
 // A file the caller named is input, not a bug. A missing path, a directory
