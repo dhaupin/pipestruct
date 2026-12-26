@@ -1009,7 +1009,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/hooks.test.mjs` covers the frozen manifest.
 - [x] `docs/reference/pipe-contract.md` and two changelog fragments record the passes; no tag is created.
 
-## 1.1.0 - hardening passes one-hundred-ninth through one-hundred-twelfth (2026-12-21, promoted at #265)
+## 1.1.0 - hardening passes one-hundred-ninth through one-hundred-twentieth (2026-12-21, promoted at #265)
 - [x] `src/stages.mjs` pins a cast member's id, layer, groups, permissions, objects, may and assert once; a stateful getter cannot leave a TypeError during narrowing.
 - [x] `src/contract.mjs` copies and freezes a receipt's attribution and outcome, so nested evidence cannot be relabelled.
 - [x] `src/harness.mjs` freezes a run's receipts and queue, so the result cannot be extended after the run.
