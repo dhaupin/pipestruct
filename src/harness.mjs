@@ -278,6 +278,12 @@ export function runPipe(options = {}) {
         const key = event.key ?? event.id;
         const mode = decided.extra?.mergeMode ?? 'coalesce';
         const slot = pending.get(key) ?? { mode, events: [] };
+        // A merge group has one effect. Two decisions for the same key that ask
+        // for different effects cannot both be honoured, and keeping the first
+        // mode let a pack ask for squash and receive coalesce without a word.
+        if (slot.mode !== mode) {
+          refuse('bad_decision', `${event.id} asks for a ${mode} merge of ${key}, and an earlier event asked for ${slot.mode}`);
+        }
         slot.events.push(event);
         pending.set(key, slot);
         receipts.push(receipt({ pipe: pack.id, event, decided, at: clock, attribution: attributeFor({ traveler, pack, budget }) }));

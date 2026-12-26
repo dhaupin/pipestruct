@@ -43,7 +43,10 @@ def main():
         die("worker_protocol", "worker %r is not 1" % (init.get("worker"),))
     if init.get("role") != "packs":
         die("worker_role", "role %r is not packs" % (init.get("role"),))
-    if "decide" not in (init.get("permissions") or []):
+    permissions = init.get("permissions")
+    if not isinstance(permissions, list) or not all(isinstance(permission, str) and permission for permission in permissions):
+        die("worker_role", "the init permissions is a list of names")
+    if "decide" not in permissions:
         die("worker_role", "the init grants no decide")
 
     label = init.get("pack")
@@ -65,8 +68,11 @@ def main():
         if message.get("kind") != "event":
             die("worker_protocol", "unknown message %r" % (message.get("kind"),))
 
+        event = message.get("event")
+        if not isinstance(event, dict):
+            die("worker_protocol", "an event message carries an event object")
         try:
-            decided = pack["decide"]({"event": message["event"]})
+            decided = pack["decide"]({"event": event})
         except Refusal as refusal:
             emit({"kind": "refused", "code": refusal.code, "detail": refusal.detail})
             continue

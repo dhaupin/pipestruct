@@ -168,10 +168,13 @@ function exchange({ command, init, events, name, timeoutMs, maxBuffer }) {
       return parsed;
     });
 
-  const ready = messages.find((message) => message.kind === 'ready');
-  if (!ready) {
+  // `ready` is first, not merely present. A decision that arrives before the
+  // child has said who it is was not made by the pack the registry approved,
+  // and finding `ready` later let that ordering pass unexamined.
+  const ready = messages[0];
+  if (!ready || ready.kind !== 'ready') {
     const refusal = messages.find((message) => message.kind === 'refused');
-    refuse(refusal?.code ?? 'worker_protocol', refusal?.detail ?? `${name} never became ready`);
+    refuse(refusal?.code ?? 'worker_protocol', refusal?.detail ?? `${name} did not start with ready`);
   }
   // The contract marker is a version, not a decoration: a child that speaks a
   // different wire is refused rather than guessed at.
@@ -180,14 +183,23 @@ function exchange({ command, init, events, name, timeoutMs, maxBuffer }) {
   }
   // The manifest names the pipe and the registry granted that name, so a worker
   // that claims to be something else is not the pack that was allowed.
-  if (ready.id && ready.id !== name) {
-    const announced = typeof ready.id === 'string' ? ready.id : show(ready.id);
+  // An absent or empty id is not agreement. The truthiness check let a child
+  // announce nothing and still be treated as the pack the manifest named.
+  if (!Object.hasOwn(ready, 'id') || ready.id !== name) {
+    const announced = typeof ready.id === 'string' ? ready.id : show(ready.id ?? 'nothing');
     refuse('worker_mismatch', `${name} announced itself as ${announced}`);
   }
 
   const decisions = messages.filter((message) => message.kind === 'decided');
   const refused = messages.filter((message) => message.kind === 'refused');
   if (refused.length > 0) refuse(refused[0].code, refused[0].detail);
+  // A child that emitted a decision and then died has not finished the run.
+  // Reading only the output let a crash after the last answer pass as success,
+  // because the exit status was consulted only when stdout was empty.
+  if (result.status !== 0) {
+    const why = result.signal ? `signal ${result.signal}` : `exit ${result.status}`;
+    refuse('worker_failed', `${name}: ${why}${result.stderr ? ` ${result.stderr.slice(0, 400).trim()}` : ''}`.trim());
+  }
   return decisions;
 }
 

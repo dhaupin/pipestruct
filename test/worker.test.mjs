@@ -173,7 +173,7 @@ export default {
   );
 });
 
-test('a sandbox fault names a non-string pack id without throwing in the child', () => {
+test('a non-string sandbox id is worker_mismatch, not a TypeError', () => {
   const packDir = makePack('pipe-symbol-id', `
 export default {
   id: Symbol('hostile'),
@@ -183,7 +183,7 @@ export default {
 
   assert.throws(
     () => runWorker({ packDir, events: [event()], rendering: rendering(), budget: createBudget(10) }),
-    (error) => error instanceof PipeRefusal && error.code === 'worker_failed' && /Symbol\(hostile\)/.test(error.detail),
+    (error) => error instanceof PipeRefusal && error.code === 'worker_mismatch' && /Symbol\(hostile\)/.test(error.detail),
   );
 });
 

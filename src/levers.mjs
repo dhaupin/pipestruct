@@ -188,19 +188,19 @@ export function squash(events, options = {}) {
 
   const last = events[events.length - 1];
   const name = last.key ?? last.id;
-  merged.push({
+  // The merged event is evidence, so it crosses the same copy the other levers
+  // use. Freezing only the outer array left `merged[0]` writable, and a shallow
+  // op copy left its nested fields shared with an input the caller still owns.
+  merged.push(copyFrozen({
     id: id ?? `squash:${typeof name === 'string' ? name : show(name)}`,
     key: last.key ?? null,
     class: OP_CLASS.SQUASHABLE,
-    // A lever returns data a caller may keep, so it does not hand back the op
-    // object it was given. The last op names the merged call, and a later
-    // mutation of the input must not rewrite it.
     op: last.op && typeof last.op === 'object' && !Array.isArray(last.op)
-      ? Object.freeze({ ...last.op })
+      ? last.op
       : last.op,
-    payload: Object.freeze(events.flatMap((event) => event.payload ?? [])),
-    squashedFrom: Object.freeze([...absorbed]),
-  });
+    payload: events.flatMap((event) => event.payload ?? []),
+    squashedFrom: [...absorbed],
+  }));
 
   return Object.freeze({ merged: Object.freeze(merged), absorbed: Object.freeze([...absorbed]) });
 }
@@ -238,11 +238,19 @@ export function expire(queue, at) {
   for (const event of queue) {
     // A deferral without a deadline is the black hole `deferEvent` refuses to
     // create. Reading `at >= undefined` kept it live forever instead of saying
-    // the queue was not a deferral queue.
-    if (!Number.isInteger(event.expiresAt)) {
+    // the queue was not a deferral queue. The deadline is read once, so a
+    // stateful getter cannot pass the shape check and then answer a different
+    // number to the comparison.
+    let expiresAt;
+    try {
+      expiresAt = event.expiresAt;
+    } catch (error) {
+      refuse('bad_event', `${show(event.id)} has an expiresAt that cannot be read`);
+    }
+    if (!Number.isInteger(expiresAt)) {
       refuse('bad_event', `${show(event.id)} has no expiresAt, so it would never age out`);
     }
-    if (at >= event.expiresAt) agedOut.push(event);
+    if (at >= expiresAt) agedOut.push(event);
     else live.push(event);
   }
   // The caller may keep the queue, so an expiry returns its own frozen copies
@@ -264,15 +272,23 @@ export function orderPerKey(events) {
     // A missing sequence made `undefined < undefined` false, so a queue that
     // carried no order at all was reported as ordered. A sequence is the fact
     // the check is about, and a non-integer one is refused rather than guessed.
-    if (!Number.isInteger(event.seq)) {
+    // It is read once: a getter that answered an integer here and a string to
+    // the comparison could hide a late arrival or invent one.
+    let seq;
+    try {
+      seq = event.seq;
+    } catch (error) {
+      refuse('bad_event', `${show(event.id)} has a seq that cannot be read`);
+    }
+    if (!Number.isInteger(seq)) {
       refuse('bad_event', `${show(event.id)} has no seq, so its order cannot be checked`);
     }
     const key = event.key ?? event.id;
     const previous = lastByKey.get(key);
-    if (previous !== undefined && event.seq < previous) {
-      return { ok: false, key, seq: event.seq, previous };
+    if (previous !== undefined && seq < previous) {
+      return { ok: false, key, seq, previous };
     }
-    lastByKey.set(key, event.seq);
+    lastByKey.set(key, seq);
   }
   return { ok: true };
 }
