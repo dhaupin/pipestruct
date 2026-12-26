@@ -71,11 +71,27 @@ const main = async () => {
     die('bad_manifest', `${packPath}: ${errorText(error)}`);
   }
 
-  const pack = module.default;
-  if (!pack || typeof pack.decide !== 'function') die('bad_manifest', `${packPath} has no decide()`);
+  // The entry is extension code, so its fields are read once. A stateful getter
+  // could otherwise pass the shape check with a function and hand the call a
+  // different value, or announce one id and fail under another.
+  let packId;
+  let packDecide;
+  let packApplies;
+  try {
+    packId = module.default?.id;
+    packDecide = module.default?.decide;
+    packApplies = module.default?.appliesTo;
+  } catch (error) {
+    die('bad_manifest', `${packPath}: entry could not be read: ${errorText(error)}`);
+  }
+  if (typeof packDecide !== 'function') die('bad_manifest', `${packPath} has no decide()`);
+  if (packApplies !== undefined && typeof packApplies !== 'function') {
+    die('bad_manifest', `${packPath} appliesTo is not a function`);
+  }
 
-  const name = typeof pack.id === 'string' ? pack.id : show(pack.id ?? 'nothing');
-  emit({ kind: 'ready', worker: 1, id: pack.id ?? null });
+  const announced = typeof packId === 'string' ? packId : show(packId ?? 'nothing');
+  const name = announced;
+  emit({ kind: 'ready', worker: 1, id: announced });
 
   for (const line of lines) {
     let message;
@@ -89,7 +105,7 @@ const main = async () => {
     const event = message.event;
     let applicable = true;
     try {
-      applicable = pack.appliesTo ? pack.appliesTo(event) : true;
+      applicable = packApplies ? packApplies(event) : true;
     } catch (error) {
       if (error?.code) {
         emit({ kind: 'refused', code: error.code, detail: error.detail ?? errorText(error) });
@@ -105,7 +121,7 @@ const main = async () => {
 
     let decided;
     try {
-      decided = pack.decide({ event });
+      decided = packDecide({ event });
     } catch (error) {
       // A refusal is a decision the frame understands. Anything else is a
       // fault, and a fault is reported rather than guessed at.

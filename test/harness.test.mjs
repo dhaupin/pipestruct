@@ -292,6 +292,31 @@ test('a merge is refused where it is decided when the event is not mergeable', (
 });
 
 
+test('one merge key has one effect, so mixed merge modes are refused at plan time', () => {
+  let count = 0;
+  const pack = {
+    id: 'mixed-modes',
+    decide: () => ({
+      verdict: VERDICT.HELD,
+      action: ACTION.MERGE,
+      reason: 'r',
+      extra: { mergeMode: count++ === 0 ? 'coalesce' : 'squash' },
+    }),
+  };
+  assert.throws(
+    () => runPipe({
+      pack,
+      events: [
+        { id: 'e1', key: 'k', class: OP_CLASS.COALESCIBLE, seq: 0, payload: { v: 1 } },
+        { id: 'e2', key: 'k', class: OP_CLASS.COALESCIBLE, seq: 1, payload: { v: 2 } },
+      ],
+      rendering: virtual(),
+      budget: createBudget(2),
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_decision' && /squash/.test(error.detail),
+  );
+});
+
 test('a traveler is read once, so its id cannot pass the gate and name the receipt differently', () => {
   let reads = 0;
   const traveler = {

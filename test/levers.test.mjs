@@ -112,6 +112,20 @@ test('a squash copies the op, so a later mutation cannot rewrite the merged call
   assert.equal(merged[0].op.method, 'PUT');
 });
 
+test('a squash result is deep-frozen, so a nested op or payload cannot be rewritten through it', () => {
+  const payload = { path: 'a.md' };
+  const op = { method: 'PUT', body: { value: 'one' } };
+  const { merged } = squash([
+    { id: 'e1', key: 'tree', class: OP_CLASS.SQUASHABLE, payload: [payload], op },
+  ]);
+  assert.throws(() => { merged[0].key = 'other'; }, TypeError);
+  assert.throws(() => { merged[0].op.body.value = 'two'; }, TypeError);
+  payload.path = 'b.md';
+  op.body.value = 'three';
+  assert.equal(merged[0].payload[0].path, 'a.md');
+  assert.equal(merged[0].op.body.value, 'one');
+});
+
 test('squashing a serial operation is a refusal, never a merge', () => {
   assert.throws(
     () => squash([{ id: 'c1', key: 'pr', class: OP_CLASS.SERIAL }]),
@@ -150,6 +164,31 @@ test('an expiry returns frozen copies, so a caller cannot rewrite a queue entry 
   queued.payload.value = 'two';
   assert.equal(original.payload.value, 'one');
   assert.deepEqual(live, []);
+});
+
+test('a deadline and a sequence are each read once, so a getter cannot answer the check and the comparison differently', () => {
+  let reads = 0;
+  const expiring = {
+    id: 'e1',
+    get expiresAt() {
+      reads += 1;
+      return reads === 1 ? 100 : 1000;
+    },
+  };
+  const { live, agedOut } = expire([expiring], 150);
+  assert.equal(agedOut.length, 1);
+  assert.equal(live.length, 0);
+
+  let seqReads = 0;
+  const early = {
+    id: 'e1',
+    key: 'k',
+    get seq() {
+      seqReads += 1;
+      return seqReads === 1 ? 1 : 100;
+    },
+  };
+  assert.equal(orderPerKey([early, { id: 'e2', key: 'k', seq: 2 }]).ok, true);
 });
 
 test('per key ordering catches a late arrival', () => {

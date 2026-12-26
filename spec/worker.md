@@ -50,11 +50,13 @@ This is a capability boundary, not a memory sandbox: the child runs as the same 
 | an action outside the vocabulary | `worker_protocol`, naming the value |
 | a line that is not JSON | `worker_protocol` |
 | a line that is JSON but not an object (`null`, a number, a string, an array) | `worker_protocol`, naming the line, in both directions |
+| a first line that is not `ready` | `worker_protocol` |
 | more `decided` lines than `event` lines | `worker_protocol`, with both counts |
-| `ready` with another id | `worker_mismatch` |
+| `ready` with another id, no id or an empty id | `worker_mismatch` |
 | `ready` with another worker version | `worker_protocol` |
 | nothing before the timeout | `worker_timeout` |
 | a non-zero exit with no output | `worker_failed` |
+| a non-zero exit after output | `worker_failed`, because the run did not finish |
 | a fault in `appliesTo`, not a refusal | `worker_failed`, naming the pack and the predicate |
 | `refused` | re-raises that code, if the file carries it |
 

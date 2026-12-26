@@ -1,0 +1,12 @@
+### Security
+- **A squash result is deep-frozen** (`src/levers.mjs`): the merged event and its nested op and payload were writable after the hash that names them.
+- **An expiry deadline is read once** (`src/levers.mjs`): a stateful `expiresAt` getter passed the shape check and answered a different number to the comparison, so an event could stay live past its deadline.
+- **A sequence is read once** (`src/levers.mjs`): a stateful `seq` getter could make the per-key order check report a false late arrival or hide one.
+- **A worker that exits non-zero after output** is `worker_failed` (`src/worker.mjs`): the exit status was consulted only when stdout was empty, so a crash after the last decision passed as a finished run.
+- **`ready` must be first** (`src/worker.mjs`): a decision before the child named itself was accepted because the parent searched for `ready` anywhere in the stream.
+- **`ready` must carry the manifest name** (`src/worker.mjs`): an absent or empty id passed the truthiness check, so a child could announce nothing and be treated as the pack the registry granted.
+- **The Python child validates an event object** (`ports/python/pipestruct/worker.py`): a missing event was a `KeyError` traceback instead of `worker_protocol`.
+- **The Python child validates permissions** (`ports/python/pipestruct/worker.py`): the string `"decide"` passed the membership test, so a non-list authority shape was accepted.
+- **The JS child reads an entry once** (`src/worker-child.mjs`): a stateful `decide` or `appliesTo` getter could pass the shape check and hand the call a different value, and a non-string id is announced through `show`.
+- **One merge key has one effect** (`src/harness.mjs`): two decisions for the same key with different merge modes kept the first mode and silently honoured only one; the mixed request is `bad_decision` at plan time.
+- **Tests**: `test/levers.test.mjs`, `test/worker-wire.test.mjs`, `test/worker.test.mjs` and `test/harness.test.mjs`; `spec/worker.md` states the three wire rules.

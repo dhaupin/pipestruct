@@ -103,6 +103,44 @@ test('a decision outside the vocabulary is refused at the boundary, not settled'
   );
 });
 
+test('a child that answers and then exits non-zero has not finished the run', () => {
+  const command = ['node', '-e', `
+const lines = require('node:fs').readFileSync(0, 'utf8').split('\\n').filter((line) => line.trim());
+process.stdout.write(JSON.stringify({ kind: 'ready', worker: 1, id: 'wire-demo' }) + '\\n');
+process.stdout.write(JSON.stringify({ kind: 'decided', decision: { verdict: 'HELD', action: 'forward', reason: 'r' } }) + '\\n');
+process.exit(1);
+`];
+  assert.throws(
+    () => runForeignWorker({ id: 'wire-demo', command, events: [events[0]], rendering: rendering(), budget: createBudget(2) }),
+    (error) => error.code === 'worker_failed',
+  );
+});
+
+test('a decision that arrives before ready is not a decision from the named pack', () => {
+  const command = ['node', '-e', `
+const lines = require('node:fs').readFileSync(0, 'utf8').split('\\n').filter((line) => line.trim());
+process.stdout.write(JSON.stringify({ kind: 'decided', decision: { verdict: 'HELD', action: 'forward', reason: 'r' } }) + '\\n');
+process.stdout.write(JSON.stringify({ kind: 'ready', worker: 1, id: 'wire-demo' }) + '\\n');
+`];
+  assert.throws(
+    () => runForeignWorker({ id: 'wire-demo', command, events: [events[0]], rendering: rendering(), budget: createBudget(2) }),
+    (error) => error.code === 'worker_protocol',
+  );
+});
+
+test('ready without an id is not agreement with the manifest name', () => {
+  assert.throws(
+    () => runForeignWorker({
+      id: 'wire-demo',
+      command: fake({ kind: 'ready', worker: 1 }, { verdict: 'HELD', action: 'forward', reason: 'r' }),
+      events: [events[0]],
+      rendering: rendering(),
+      budget: createBudget(2),
+    }),
+    (error) => error.code === 'worker_mismatch',
+  );
+});
+
 test('a child that speaks another wire is refused rather than guessed at', () => {
   assert.throws(
     () => runForeignWorker({
@@ -137,6 +175,41 @@ test('the Python child refuses a role it was not initialized for', () => {
   });
   assert.match(result.stdout, /worker_role/);
   assert.notEqual(result.status, 0);
+});
+
+test('the Python child refuses an event message with no event object', () => {
+  const packPath = scratch(spec);
+  const result = spawnSync('python3', [child], {
+    input: `${JSON.stringify({ kind: 'init', worker: 1, role: 'packs', permissions: ['decide'], pack: packPath })}\n{"kind":"event"}\n`,
+    encoding: 'utf8',
+  });
+  assert.match(result.stdout, /worker_protocol/);
+  assert.equal(result.status, 2);
+});
+
+test('the Python child refuses a permissions value that is not a list of names', () => {
+  const packPath = scratch(spec);
+  const result = spawnSync('python3', [child], {
+    input: `${JSON.stringify({ kind: 'init', worker: 1, role: 'packs', permissions: 'decide', pack: packPath })}\n`,
+    encoding: 'utf8',
+  });
+  assert.match(result.stdout, /worker_role/);
+  assert.notEqual(result.status, 0);
+});
+
+test('the JS child reads a pack entry once, so a getter cannot pass the check and change the call', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-worker-once-'));
+  const entry = join(dir, 'index.mjs');
+  writeFileSync(entry, `let reads = 0; export default { id: 'once', get decide() { reads += 1; return reads === 1 ? () => ({ verdict: 'HELD', action: 'forward', reason: 'r' }) : null; } };\n`);
+  const init = { kind: 'init', worker: 1, role: 'packs', permissions: ['observe', 'decide'], pack: entry };
+  const event = { kind: 'event', event: { id: 'e1', class: 'serial', seq: 0, payload: {} } };
+  const result = spawnSync(process.execPath, [join(root, 'src', 'worker-child.mjs')], {
+    input: `${JSON.stringify(init)}\n${JSON.stringify(event)}\n`,
+    encoding: 'utf8',
+  });
+  const messages = result.stdout.trim().split('\n').map((line) => JSON.parse(line));
+  assert.equal(messages[0].kind, 'ready');
+  assert.equal(messages[1].kind, 'decided');
 });
 
 test('the Python child refuses a pack that is not a table', () => {
