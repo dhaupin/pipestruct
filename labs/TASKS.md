@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (one-hundred-seventh and one-hundred-eighth hardening passes staged after the one-hundred-sixth was promoted at #261 and recorded at #262, `d4ea32f`: 837 tests, version 1.0.0, doctor PASS, hundred and six changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (one-hundred-seventh and one-hundred-eighth hardening passes promoted at #263, `1e629f5`: 837 tests, version 1.0.0, doctor PASS, hundred and six changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1001,10 +1001,10 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/harness.test.mjs` covers the traveler id getter.
 - [x] `docs/reference/runtime.md`, `docs/reference/pipe-contract.md` and two changelog fragments record the passes; no tag is created.
 
-## 1.1.0 - the one-hundred-seventh hardening pass (2026-12-21)
+## 1.1.0 - the one-hundred-seventh hardening pass (2026-12-21, promoted at #263)
 - [x] `src/mash.mjs` freezes the composed mash, so a caller cannot replace `decide` or `members` after the engine validated the composition.
 - [x] `test/mash.test.mjs` covers the frozen composition.
-## 1.1.0 - the one-hundred-eighth hardening pass (2026-12-21)
+## 1.1.0 - the one-hundred-eighth hardening pass (2026-12-21, promoted at #263)
 - [x] `src/packs.mjs` returns a frozen copy of a loaded pack's manifest, so the file's claims cannot be rewritten through the pack handle.
 - [x] `test/hooks.test.mjs` covers the frozen manifest.
 - [x] `docs/reference/pipe-contract.md` and two changelog fragments record the passes; no tag is created.
