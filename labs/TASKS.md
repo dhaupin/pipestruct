@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (one-hundredth through one-hundred-second hardening passes staged after the ninety-ninth was promoted at #255 and recorded at #256, `7e59afb`: 831 tests, version 1.0.0, doctor PASS, hundred changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (one-hundredth through one-hundred-second hardening passes promoted at #257, `607d76b`: 831 tests, version 1.0.0, doctor PASS, hundred changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -970,16 +970,16 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `test/records.test.mjs` covers the getter.
 - [x] `docs/reference/records.md`, `docs/reference/pipe-contract.md` and `changelog.d/hardening-action-entries.md` record the pass; no tag is created.
 
-## 1.1.0 - the one-hundredth hardening pass (2026-12-21)
+## 1.1.0 - the one-hundredth hardening pass (2026-12-21, promoted at #257)
 - [x] `src/stages.mjs` freezes every stage receipt and returns frozen copies from `done()` and `receipts()`, so a caller cannot rewrite what the stage recorded.
 - [x] `src/stages.mjs` copies the groups and objects a narrowed traveler advertises, so a later member mutation cannot change the stage's declared authority.
 - [x] `test/stages.test.mjs` covers both.
 
-## 1.1.0 - the one-hundred-first hardening pass (2026-12-21)
+## 1.1.0 - the one-hundred-first hardening pass (2026-12-21, promoted at #257)
 - [x] `src/renderings.mjs` reads `dials` and `send` once and returns a frozen copy, so a stateful getter cannot pass the staging gate and then dial.
 - [x] `test/tiers-renderings.test.mjs` covers the stateful `dials` getter.
 
-## 1.1.0 - the one-hundred-second hardening pass (2026-12-21)
+## 1.1.0 - the one-hundred-second hardening pass (2026-12-21, promoted at #257)
 - [x] `src/harness.mjs` reads a rendering's `name`, `dials` and `send` once and uses the frozen copy for the whole run.
 - [x] `test/harness.test.mjs` covers a `send` getter that disappears after validation.
 - [x] `docs/reference/stages.md`, `docs/reference/pipe-contract.md` and two changelog fragments record the passes; no tag is created.
