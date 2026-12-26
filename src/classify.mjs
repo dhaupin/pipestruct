@@ -1,6 +1,6 @@
 import { OP_CLASS, OP_CLASSES } from './contract.mjs';
 import { SUBJECT, SUBJECTS } from './budget.mjs';
-import { refuse, show } from './refusals.mjs';
+import { errorText, isRefusal, refuse, show } from './refusals.mjs';
 
 // A classifier answers one question about an operation: what is the identity
 // of this write? Everything the gate does follows from the answer.
@@ -43,9 +43,23 @@ const MERGING = new Set([OP_CLASS.COALESCIBLE, OP_CLASS.SQUASHABLE]);
 const WRITE_METHODS = Object.freeze(['POST', 'PATCH', 'PUT', 'DELETE']);
 const DEFAULT_SERIAL = 'unrecognised write, so it is never dropped';
 
+
+// A provider is data, and its predicates and key builders are functions in
+// that data. A function that throws is the provider's mistake, not an engine
+// stack, so every call into one crosses this guard.
+function providerCall(label, fn, args) {
+  try {
+    return fn(...args);
+  } catch (error) {
+    if (isRefusal(error)) throw error;
+    refuse('bad_event', `${label}: ${errorText(error)}`);
+  }
+}
 function weightOf(rule, match, query, operation) {
   if (rule.weight === null) return 1;
-  const value = typeof rule.weight === 'function' ? rule.weight(match, query, operation) : rule.weight;
+  const value = typeof rule.weight === 'function'
+    ? providerCall(`weight for ${rule.why}`, rule.weight, [match, query, operation])
+    : rule.weight;
   if (!Number.isInteger(value) || value < 1) {
     refuse('bad_event', `weight for ${rule.why} is ${show(value)}, and a weight is a positive integer`);
   }
@@ -78,7 +92,7 @@ function subjectOf(spec) {
 // account flag. The key is what makes the version the same version.
 function immutableOf(rule, match, query, operation) {
   if (rule.immutableKey === null || rule.immutableKey === undefined) return null;
-  const key = rule.immutableKey(match, query, operation);
+  const key = providerCall(`immutable key for ${rule.why}`, rule.immutableKey, [match, query, operation]);
   if (typeof key !== 'string' || key.length === 0) {
     refuse('bad_event', `immutable key for ${rule.why} is ${show(key)}, and it must be a non-empty string`);
   }
@@ -295,7 +309,7 @@ export function createClassifier(manifest = {}) {
       if (!rule.methods.includes(verb)) continue;
       const match = rule.pattern.exec(route);
       if (!match) continue;
-      if (rule.when && rule.when(match, query, operation) !== true) continue;
+      if (rule.when && providerCall(`when for ${rule.why}`, rule.when, [match, query, operation]) !== true) continue;
       return { rule, match };
     }
     return null;
@@ -318,7 +332,7 @@ export function createClassifier(manifest = {}) {
     // A client that names its own write makes an artifact repeatable. That does
     // not merge it: the name says "this is the same request", not "this is the
     // newer one", so the class stays serial and only retry safety changes.
-    const named = declaredKey ? declaredKey(operation) : null;
+    const named = declaredKey ? providerCall(`${id} declaredKey`, declaredKey, [operation]) : null;
     const namedKey = typeof named === 'string' && named.length > 0 ? `idem:${named}` : null;
     const namedVerdict = (why, weight = 1, weighed = false) => verdict({
       opClass: OP_CLASS.SERIAL,
@@ -345,7 +359,7 @@ export function createClassifier(manifest = {}) {
       return verdict({
         opClass: rule.class,
         why: rule.why,
-        key: rule.key ? rule.key(match, query, operation) : null,
+        key: rule.key ? providerCall(`key for ${rule.why}`, rule.key, [match, query, operation]) : null,
         identity: rule.identity,
         weight: weightOf(rule, match, query, operation),
         weighed: rule.weighed,
@@ -381,7 +395,7 @@ export function createClassifier(manifest = {}) {
         why: 'no subject declared, so the limit is counted against the credential',
       });
     }
-    const value = spec.from ? spec.from(operation) : null;
+    const value = spec.from ? providerCall(`${id} subject from`, spec.from, [operation]) : null;
     if (value !== null && value !== undefined && (typeof value !== 'string' || value.length === 0)) {
       refuse('bad_event', `${id} read subject ${show(value)} off the operation, and a subject is a non-empty string`);
     }

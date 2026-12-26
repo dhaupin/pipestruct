@@ -287,3 +287,19 @@ test('a pace and a deferral refuse an event whose fields cannot be read', () => 
   assert.throws(() => pace([hostile]), code('bad_event'));
   assert.throws(() => deferEvent(hostile, { maxAgeMs: 10 }), code('bad_event'));
 });
+
+test('orderPerKey groups by a copied key and refuses one that cannot name a group', () => {
+  assert.throws(
+    () => orderPerKey([{ id: 'e', class: 'serial', seq: 0, key: 7 }]),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_event',
+  );
+  let keyReads = 0;
+  const event = {
+    id: 'e',
+    class: 'serial',
+    seq: 0,
+    get key() { keyReads += 1; return keyReads === 1 ? 'k' : 'changed'; },
+  };
+  assert.equal(orderPerKey([event]).ok, true);
+  assert.equal(keyReads, 1, 'the key was copied once');
+});

@@ -239,3 +239,22 @@ test('a table decide refuses an event whose fields throw, not a TypeError', () =
   const event = { get id() { throw new Error('boom'); } };
   assert.throws(() => pack().decide({ event }), code('bad_event'));
 });
+
+test('a table rule whose nested when or extra throws is bad_manifest', () => {
+  const when = new Proxy({ class: 'serial' }, {
+    get(target, key) { if (key === 'class') throw new Error('boom'); return target[key]; },
+  });
+  assert.throws(() => packFromTable({
+    id: 'when-boom', fallback: FALLBACK, rules: [{ when, then: { verdict: 'HELD', action: 'forward', reason: 'r' } }],
+  }), code('bad_manifest'));
+
+  const extra = new Proxy({ mergeMode: 'coalesce' }, {
+    get(target, key) { if (key === 'mergeMode') throw new Error('boom'); return target[key]; },
+  });
+  assert.throws(() => packFromTable({
+    id: 'extra-boom', fallback: FALLBACK, rules: [{
+      when: { class: 'serial' },
+      then: { verdict: 'HELD', action: 'merge', reason: 'r', extra },
+    }],
+  }), code('bad_manifest'));
+});

@@ -34,12 +34,20 @@ function checkToken(token, where) {
 // can be joined; nothing can be read back out of it.
 export const fingerprintOf = (token) => createHash('sha256').update(token).digest('hex').slice(0, 12);
 
-function checkRow(id, row, mint) {
+function checkRow(id, rawRow, mint) {
   if (typeof id !== 'string' || id.length === 0 || UNSENDABLE.test(id)) {
     refuse('bad_tenant', `a tenant id is a non-empty string without control characters, got ${show(id)}`);
   }
-  if (!row || typeof row !== 'object' || Array.isArray(row)) {
+  if (!rawRow || typeof rawRow !== 'object' || Array.isArray(rawRow)) {
     refuse('bad_tenant', `${id}: a tenant is a map`);
+  }
+  // A tenant row is extension data, so its fields are copied once before any
+  // check reads them. A getter that throws is a bad tenant, not a stack.
+  let row;
+  try {
+    row = { ...rawRow };
+  } catch (error) {
+    refuse('bad_tenant', `${id}: a tenant could not be read: ${errorText(error)}`);
   }
   const own = (key) => Object.prototype.hasOwnProperty.call(row, key);
   const hasToken = own('token') && row.token !== undefined && row.token !== null;
@@ -93,7 +101,13 @@ export function createTenants(options = {}) {
     return value;
   };
   const rows = new Map();
-  for (const [id, row] of Object.entries(tenants)) {
+  let entries;
+  try {
+    entries = Object.entries(tenants);
+  } catch (error) {
+    refuse('bad_tenant', `the tenant table could not be read: ${errorText(error)}`);
+  }
+  for (const [id, row] of entries) {
     rows.set(id, checkRow(id, row, mint));
   }
   const budgets = createSubjectBudgets(budget);

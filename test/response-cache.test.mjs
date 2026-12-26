@@ -527,3 +527,11 @@ test('a 304 keeps the body that the etag it validated belongs to', async () => {
   assert.equal(a.sent[0].body.v, 'A');
   assert.equal(b.sent[0].body.v, 'A', 'the 304 validated A, not the B body this caller read before joining');
 });
+
+test('a throwing read transport is a transport_failed refusal', async () => {
+  await assert.rejects(
+    sendReads(planWrites([{ id: 'r', method: 'GET', path: '/repos/o/r/issues/7' }]),
+      () => { throw new Error('wire down'); }, { subject: token('ghp_1') }),
+    code('transport_failed'),
+  );
+});

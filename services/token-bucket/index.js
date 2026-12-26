@@ -95,6 +95,17 @@ export function createTokenBucket(options = {}) {
       }
       return false;
     },
+    // A token returned for a call that did not happen is not a refund of a
+    // spent call; it is the bucket forgetting a reservation. The ceiling still
+    // holds, because a bucket that can grow past capacity is not a bucket.
+    release(n = 1) {
+      if (!Number.isInteger(n) || n < 1) {
+        refuse('bad_spend', `a release is a positive whole number of calls, got ${show(n)}`);
+      }
+      refill();
+      tokens = Math.min(capacity, tokens + n);
+      return true;
+    },
   };
 
   return assertService({ id: 'token-bucket', service });

@@ -160,3 +160,14 @@ test('a bucket refuses a configuration that is not a pace', () => {
   }
   assert.equal(createTokenBucket({ capacity: 0, refillPerSecond: 0 }).take(1), false, 'a closed bucket is a real bucket');
 });
+
+test('a released token returns to the ceiling and never above it', () => {
+  const bucket = createTokenBucket({ capacity: 2, refillPerSecond: 0, now: () => 0 });
+  assert.equal(bucket.take(1), true);
+  assert.equal(bucket.tokens, 1);
+  bucket.release(1);
+  assert.equal(bucket.tokens, 2);
+  bucket.release(99);
+  assert.equal(bucket.tokens, 2, 'a release cannot grow a bucket past its ceiling');
+  assert.throws(() => bucket.release(0), (error) => error instanceof PipeRefusal && error.code === 'bad_spend');
+});

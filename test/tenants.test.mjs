@@ -194,3 +194,12 @@ test('a tenant clock is read through a bounded door, so a throwing clock is a re
   assert.equal(await handle.credential(), 'ghp_minted');
   await assert.rejects(handle.credential(), refusal('bad_tenant'));
 });
+
+test('a tenant row or table whose fields throw is bad_tenant', () => {
+  const row = new Proxy({ token: 'ghp_x' }, {
+    ownKeys() { throw new Error('boom'); },
+  });
+  assert.throws(() => createTenants({ tenants: { acme: row } }), refusal('bad_tenant'));
+  const table = new Proxy({}, { ownKeys() { throw new Error('boom'); } });
+  assert.throws(() => createTenants({ tenants: table }), refusal('bad_tenant'));
+});
