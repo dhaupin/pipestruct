@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (one-hundred-sixty-first through one-hundred-seventieth hardening passes staged after #276, `3d242e8`: 888 tests, version 1.0.0, doctor PASS, hundred and thirteen changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (one-hundred-sixty-first through one-hundred-seventieth hardening passes promoted at #277, `f241a4a`: 888 tests, version 1.0.0, doctor PASS, hundred and thirteen changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1046,7 +1046,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] Follow-up: `resetAll()` is the named whole-table clear, the soak uses it, and a null subject reset remains `bad_event`.
 
 ## 1.1.0 - hardening passes one-hundred-fifty-first through one-hundred-sixtieth (2026-12-21, promoted at #275)
-## 1.1.0 - hardening passes one-hundred-sixty-first through one-hundred-seventieth (2026-12-21)
+## 1.1.0 - hardening passes one-hundred-sixty-first through one-hundred-seventieth (2026-12-21, promoted at #277)
 - [x] `connectors/github-rest/gate.js`: a plan refuses a missing method or path, a control character, a malformed sequence, and a classifier answer that is not its shape; a backoff result is bounded.
 - [x] `src/records.mjs`: a fan-out counts a deferred forward as a deferral.
 - [x] `ports/python/`: a malformed sequence is refused and a keyless coalesce groups by id.
