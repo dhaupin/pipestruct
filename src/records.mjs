@@ -47,11 +47,23 @@ const assertKeys = (object, allowed, where) => {
   if (!object || typeof object !== 'object' || Array.isArray(object)) {
     refuse('schema_violation', `${where} is an object, got ${object === null ? 'null' : typeof object}`);
   }
-  for (const key of Object.keys(object)) {
+  let keys;
+  try {
+    keys = Object.keys(object);
+  } catch (error) {
+    refuse('schema_violation', `${where} could not be read: ${show(error)}`);
+  }
+  for (const key of keys) {
     if (!allowed.includes(key)) refuse('schema_violation', `${where} carries ${key}, which is not in the record shape`);
   }
   for (const key of allowed) {
-    if (key !== 'refs' && !Object.prototype.hasOwnProperty.call(object, key)) {
+    let present;
+    try {
+      present = Object.prototype.hasOwnProperty.call(object, key);
+    } catch (error) {
+      refuse('schema_violation', `${where} could not be read: ${show(error)}`);
+    }
+    if (key !== 'refs' && !present) {
       refuse('schema_violation', `${where} is missing ${key}`);
     }
   }

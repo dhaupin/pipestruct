@@ -15,6 +15,7 @@ import {
   receipt,
 } from '../src/contract.mjs';
 import { CODES, PipeRefusal, refuse } from '../src/refusals.mjs';
+import { copyFrozen } from '../src/copy.mjs';
 
 test('the verdict vocabulary is closed', () => {
   assert.deepEqual(VERDICTS, ['HELD', 'SHAPED', 'LEAKED', 'BOUNDED', 'skipped', 'unreadable']);
@@ -157,5 +158,16 @@ test('a merge mode is one of the two the frame has, and decision() says so too',
   assert.throws(
     () => decision({ verdict: VERDICT.HELD, action: ACTION.MERGE, reason: 'r', extra: { mergeMode: 'append' } }),
     (error) => error instanceof PipeRefusal && error.code === 'bad_decision',
+  );
+});
+
+test('a value a copy cannot read is bad_event, not a TypeError', () => {
+  const hostile = new Proxy({}, {
+    getPrototypeOf() { throw new Error('boom'); },
+    ownKeys() { throw new Error('boom'); },
+  });
+  assert.throws(
+    () => copyFrozen(hostile),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_event',
   );
 });

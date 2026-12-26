@@ -325,3 +325,11 @@ test('a member appliesTo is read from its own fields', () => {
   assert.equal(decided.action, ACTION.DROP);
   assert.equal(decided.reason, 'member: own decision');
 });
+
+test('a mash options getter that throws is bad_mash, not a TypeError', () => {
+  const pack = { id: 'member', decide: () => decision({ verdict: VERDICT.HELD, action: ACTION.FORWARD, reason: 'r' }) };
+  assert.throws(
+    () => mash([pack], { get id() { throw new Error('boom'); } }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_mash',
+  );
+});

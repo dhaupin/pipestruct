@@ -4,15 +4,27 @@
 // an array is cloned with the platform's structured clone rather than walked as
 // an empty object: a Date, a Map, a Set and a Buffer are values, not records,
 // and turning one into `{}` loses the body a receipt is supposed to name.
+import { refuse } from './refusals.mjs';
+
 const isRecord = (value) => {
-  const proto = Object.getPrototypeOf(value);
-  return proto === Object.prototype || proto === null;
+  try {
+    const proto = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null;
+  } catch {
+    return false;
+  }
 };
 
 export function copyFrozen(value, seen = new WeakMap()) {
   if (value === null || typeof value !== 'object') return value;
   if (seen.has(value)) return seen.get(value);
-  if (!Array.isArray(value) && !isRecord(value)) {
+  let array;
+  try {
+    array = Array.isArray(value);
+  } catch {
+    refuse('bad_event', 'a value could not be copied');
+  }
+  if (!array && !isRecord(value)) {
     if (typeof structuredClone === 'function') {
       try {
         const cloned = structuredClone(value);
@@ -24,16 +36,28 @@ export function copyFrozen(value, seen = new WeakMap()) {
           return cloned;
         }
       } catch {
-        return Object.freeze(value);
+        refuse('bad_event', 'a value could not be copied');
       }
     }
-    return Object.freeze(value);
+    refuse('bad_event', 'a value could not be copied');
   }
-  const copy = Array.isArray(value) ? [] : {};
+  const copy = array ? [] : {};
   seen.set(value, copy);
-  for (const key of Object.keys(value)) {
+  let keys;
+  try {
+    keys = Object.keys(value);
+  } catch {
+    refuse('bad_event', 'a value could not be copied');
+  }
+  for (const key of keys) {
+    let field;
+    try {
+      field = value[key];
+    } catch {
+      refuse('bad_event', 'a value could not be copied');
+    }
     Object.defineProperty(copy, key, {
-      value: copyFrozen(value[key], seen),
+      value: copyFrozen(field, seen),
       enumerable: true,
       writable: true,
       configurable: true,

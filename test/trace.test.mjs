@@ -207,3 +207,11 @@ test('a trace handle is frozen, so plan and settle cannot be replaced', () => {
   assert.throws(() => { trace.plan = () => {}; }, TypeError);
   assert.throws(() => { trace.settle = () => {}; }, TypeError);
 });
+
+test('a trace plan entry getter that throws is bad_usage, not a TypeError', () => {
+  const trace = createTrace({ pipe: 'p' });
+  assert.throws(
+    () => trace.plan({ get event() { throw new Error('boom'); } }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_usage',
+  );
+});

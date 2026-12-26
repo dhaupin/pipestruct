@@ -271,3 +271,13 @@ test('a run that only forwarded is still a forward', () => {
   );
   assert.equal(receiptFor(path, { at: '2026-12-19T00:00:00.000Z' }).meta.action, 'forward');
 });
+
+test('a record payload whose keys cannot be read is schema_violation, not a TypeError', () => {
+  const path = traceFile([{ event: 'e1', action: ACTION.FORWARD }]);
+  const record = receiptFor(path);
+  const hostile = new Proxy({}, { ownKeys() { throw new Error('boom'); } });
+  assert.throws(
+    () => assertRecord({ ...record, payload: hostile }),
+    (error) => error?.code === 'schema_violation',
+  );
+});

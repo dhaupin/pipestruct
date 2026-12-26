@@ -478,3 +478,13 @@ test('a subject value is read from its own fields, and a non-printable spend is 
   assert.throws(() => budgets.spend({ kind: 'token', value: 'ghp_a' }, 1n), (error) => isRefusal(error) && error.code === 'bad_spend');
   assert.throws(() => budgets.spend({ kind: 'token', value: 'ghp_a' }, Symbol('spend')), (error) => isRefusal(error) && error.code === 'bad_spend');
 });
+
+test('a reset with no subject value is refused instead of clearing every row', () => {
+  const budgets = createSubjectBudgets({ limit: 5 });
+  assert.equal(budgets.spend(token('a')), true);
+  assert.throws(
+    () => budgets.reset({ kind: SUBJECT.TOKEN, value: null }),
+    (error) => isRefusal(error) && error.code === 'bad_event',
+  );
+  assert.equal(budgets.peek(token('a')).spent, 1, 'the other row still holds its spend');
+});

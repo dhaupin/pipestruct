@@ -111,7 +111,14 @@ export function createFabric() {
 
   const fabric = {
     object(declaration) {
-      const { kind, id } = { ...assertShape(declaration, 'an object declaration') };
+      const shape = assertShape(declaration, 'an object declaration');
+      let own;
+      try {
+        own = { ...shape };
+      } catch (error) {
+        refuse('schema_violation', `an object declaration could not be read: ${show(error)}`);
+      }
+      const { kind, id } = own;
       if (!OBJECT_KINDS.includes(kind)) refuse('unknown_object', `kind ${show(kind)}`);
       if (typeof id !== 'string' || id.length === 0) refuse('unknown_object', `kind ${show(kind)} needs an id`);
       const objectKey = key(kind, id);

@@ -119,9 +119,11 @@ export function createSubjectBudgets(options = {}) {
     /** A new window. The caller owns the clock; the table only holds the counts. */
     reset(subject) {
       const key = subjectKey(subject);
+      // A null key is a subject whose value is the caller's to supply, not a
+      // wildcard. Clearing every row was a quota refund hidden behind a missing
+      // value, and the next spend started from zero.
       if (key === null) {
-        rows.clear();
-        return;
+        refuse('bad_event', 'a budget reset needs the subject value: a null value does not clear every row');
       }
       rows.delete(key);
     },

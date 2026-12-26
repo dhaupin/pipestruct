@@ -102,6 +102,7 @@ Two consequences worth stating as rules:
 - **A budget that runs out defers with a named reason and never drops silently** (`src/harness.mjs:182-194`). A port that drops under budget pressure is not conforming, whatever its receipts say.
 - **The pace is asked before the budget is spent** (`src/harness.mjs:169-180`). A call that never happens must not cost a call. An empty bucket defers with the reason `paced, no token`, and that deferral spends nothing.
 - **An event key is a non-empty string or nothing, checked at the door it arrives by** (`src/harness.mjs:263`). A key is the merge group, and `""` is not "no key": an empty string passed `??` and made one group of every write that named it, so two unrelated writes folded into one forward. A number, an object or a boolean is refused for the same reason, and the port refuses them with the same code.
+- **A budget reset names its subject value** (`src/budget.mjs`). A null value is not a wildcard; it used to clear every row, which refunded every quota behind one missing argument. A null reset is `bad_event`.
 - **A sequence that is present is a whole number** (`src/harness.mjs`). An absent `seq` is zero, but `seq: "1"` or `1.5` is `bad_event` rather than a silent zero, because two malformed events shared one order position and the ordering audit read them as ordered.
 - **The frame never sleeps and never retries.** It defers, by name, and leaves retry, timeout and circuit breaking to the transport, which is the caller's code.
 
