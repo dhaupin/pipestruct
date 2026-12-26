@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { ACTION, OP_CLASS } from '../src/contract.mjs';
 import { TRACE_SCHEMA, audit, createTrace, fromJSON } from '../src/trace.mjs';
 import { PipeRefusal } from '../src/refusals.mjs';
 
@@ -159,6 +160,21 @@ test('the guard does not refuse a trace that can be audited', () => {
   assert.equal(audit(trace).verdict, 'HELD');
 });
 
+
+test('a trace is append-only, so a planned entry cannot be rewritten after the effect', () => {
+  const trace = createTrace({ pipe: 'p', tier: 'staging' });
+  const payload = { value: 'one' };
+  trace.plan({ event: 'e1', key: 'k', class: OP_CLASS.SERIAL, seq: 0, action: ACTION.FORWARD, reason: 'r', payload });
+  payload.value = 'two';
+  assert.equal(trace.entries[0].payload.value, 'one');
+  assert.throws(() => { trace.entries.push({ phase: 'plan', event: 'e2' }); }, TypeError);
+  const json = trace.toJSON();
+  assert.throws(() => { json.entries.push({ phase: 'plan', event: 'e2' }); }, TypeError);
+  const settle = { ok: true };
+  trace.settle('e1', settle);
+  settle.ok = false;
+  assert.equal(trace.entries[1].outcome.ok, true);
+});
 
 test('a trace names a real tier and carries a whole-number budget', () => {
   assert.throws(() => createTrace({ pipe: 'p', tier: 'nope' }), (error) => error instanceof PipeRefusal && error.code === 'unknown_tier');

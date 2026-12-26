@@ -1,4 +1,5 @@
 import { subjectKey } from './budget.mjs';
+import { copyFrozen } from './copy.mjs';
 import { assertOptions, errorText, isRefusal, refuse, show, UNSENDABLE } from './refusals.mjs';
 
 // A conditional request answered 304 costs nothing at the forge, so the body a
@@ -106,7 +107,10 @@ export function createResponseCache(options = {}) {
         const oldest = entries.keys().next().value;
         if (oldest !== undefined) entries.delete(oldest);
       }
-      const stored = Object.freeze({ etag, body, status, storedAt });
+      // The body is the value a 304 reuses, so it is copied when it is stored.
+      // Holding the caller's object let a later mutation rewrite a cached answer
+      // and the receipt that named it. The copy is frozen with the entry.
+      const stored = Object.freeze({ etag, body: copyFrozen(body), status, storedAt });
       entries.set(key, stored);
       return stored;
     },

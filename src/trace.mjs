@@ -1,6 +1,7 @@
 import { ACTIONS, OP_CLASSES, VERDICT } from './contract.mjs';
 import { assertOptions, refuse, show } from './refusals.mjs';
 import { assertTier } from './tiers.mjs';
+import { copyFrozen } from './copy.mjs';
 
 export const TRACE_SCHEMA = 'trace: 1';
 export const TRACE_MODES = Object.freeze(['live', 'simulate', 'audit']);
@@ -27,16 +28,22 @@ export function createTrace(options = {}) {
     tier,
     mode,
     plan(entry) {
-      entries.push({ phase: 'plan', ...entry });
+      // The trace is append-only. The entry and everything nested in it is
+      // copied before it is stored, so a caller that keeps the object it
+      // planned with cannot rewrite the record after the effect it names.
+      entries.push(copyFrozen({ phase: 'plan', ...entry }));
     },
     settle(event, outcome) {
-      entries.push({ phase: 'settle', event, outcome });
+      entries.push(copyFrozen({ phase: 'settle', event, outcome }));
     },
     get entries() {
-      return entries;
+      return Object.freeze([...entries]);
     },
     toJSON() {
-      return { schema: TRACE_SCHEMA, pipe, tier, mode, budget, entries: entries.slice() };
+      // A caller may keep the JSON, so the list is a frozen copy rather than
+      // the live append point. The entries themselves were frozen at plan or
+      // settle time.
+      return Object.freeze({ schema: TRACE_SCHEMA, pipe, tier, mode, budget, entries: Object.freeze([...entries]) });
     },
   };
 }
