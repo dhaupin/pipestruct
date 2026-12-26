@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (one-hundred-ninety-first through two-hundredth hardening passes staged after #282, `2ba2773`: 917 tests, version 1.0.0, doctor PASS, hundred and sixteen changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (one-hundred-ninety-first through two-hundredth hardening passes promoted at #283, `4983d99`: 917 tests, version 1.0.0, doctor PASS, hundred and sixteen changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1049,7 +1049,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 ## 1.1.0 - hardening passes one-hundred-sixty-first through one-hundred-seventieth (2026-12-21, promoted at #277)
 ## 1.1.0 - hardening passes one-hundred-seventy-first through one-hundred-eightieth (2026-12-21, promoted at #279)
 ## 1.1.0 - hardening passes one-hundred-eighty-first through one-hundred-ninetieth (2026-12-21, promoted at #281)
-## 1.1.0 - hardening passes one-hundred-ninety-first through two-hundredth (2026-12-21)
+## 1.1.0 - hardening passes one-hundred-ninety-first through two-hundredth (2026-12-21, promoted at #283)
 - [x] `src/verbs.mjs`: a trace path is checked with `lstat`, so a link or dangling link is refused before the run.
 - [x] `connectors/github-rest/gate.js`: a joined cache flight validates a 304 against the flight's own entry.
 - [x] `src/worker.mjs`: a worker timeout of zero is refused, because zero disables the deadline.
