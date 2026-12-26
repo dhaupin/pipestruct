@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -40,11 +40,22 @@ function workerPermissions(traveler) {
     refuse('unknown_traveler', `a worker traveler permissions could not be read: ${errorText(error)}`);
   }
   if (permissions === undefined) return Object.freeze([PERMISSION.OBSERVE, PERMISSION.DECIDE]);
-  if (!Array.isArray(permissions)
-    || permissions.some((permission) => typeof permission !== 'string' || permission.length === 0)) {
+  if (!Array.isArray(permissions)) {
     refuse('unknown_traveler', 'a worker traveler permissions is a list of names');
   }
-  return Object.freeze([...permissions]);
+  // `some` skips a hole in a sparse array, so a list with an empty slot passed
+  // the shape check and arrived at the child as `null`. Copy first, then judge
+  // the copy, because the copy is what the init message carries.
+  let copied;
+  try {
+    copied = [...permissions];
+  } catch (error) {
+    refuse('unknown_traveler', `a worker traveler permissions could not be read: ${errorText(error)}`);
+  }
+  if (copied.some((permission) => typeof permission !== 'string' || permission.length === 0)) {
+    refuse('unknown_traveler', 'a worker traveler permissions is a list of names');
+  }
+  return Object.freeze(copied);
 }
 
 // Run a pack out of process. The registry gate happens before the process
@@ -77,7 +88,7 @@ export function runWorker(options = {}) {
   const permissions = workerPermissions(traveler);
   const manifestPath = join(packDir, 'pack.json');
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
-  const manifest = readJsonFile(manifestPath, 'bad_manifest').value;
+  const manifest = readJsonFile(manifestPath, 'bad_manifest', { noFollow: true }).value;
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
     refuse('bad_pack', `${manifestPath}: pack.json is not an object`);
   }
@@ -145,7 +156,10 @@ function exchange({ command, init, events, name, timeoutMs, maxBuffer }) {
 
   if (result.error?.code === 'ETIMEDOUT') refuse('worker_timeout', `${name} exceeded ${timeoutMs}ms`);
   if (result.error) refuse('worker_failed', `${name}: ${errorText(result.error)}`);
-  if (result.status !== 0 && !result.stdout) {
+  if (result.status !== 0 && !(result.stdout ?? '').trim()) {
+    // A child that dies with only whitespace on stdout has said nothing. The
+    // truthiness test treated the newline as output and reported a wire
+    // violation where the run had simply failed.
     refuse('worker_failed', `${name}: exit ${result.status} ${result.stderr?.slice(0, 400) ?? ''}`.trim());
   }
 
@@ -173,8 +187,12 @@ function exchange({ command, init, events, name, timeoutMs, maxBuffer }) {
   // and finding `ready` later let that ordering pass unexamined.
   const ready = messages[0];
   if (!ready || ready.kind !== 'ready') {
-    const refusal = messages.find((message) => message.kind === 'refused');
-    refuse(refusal?.code ?? 'worker_protocol', refusal?.detail ?? `${name} did not start with ready`);
+    // A refusal is the child's startup answer only when it is the first
+    // message. Searching the whole stream honoured a refusal that arrived
+    // after a decision, which let a child decide before it said who it was
+    // and still pick the code the parent reported.
+    if (ready && ready.kind === 'refused') refuse(ready.code, ready.detail);
+    refuse('worker_protocol', `${name} did not start with ready`);
   }
   // The contract marker is a version, not a decoration: a child that speaks a
   // different wire is refused rather than guessed at.
@@ -188,6 +206,23 @@ function exchange({ command, init, events, name, timeoutMs, maxBuffer }) {
   if (!Object.hasOwn(ready, 'id') || ready.id !== name) {
     const announced = typeof ready.id === 'string' ? ready.id : show(ready.id ?? 'nothing');
     refuse('worker_mismatch', `${name} announced itself as ${announced}`);
+  }
+
+  // After ready the wire has three words. An unknown kind used to be ignored,
+  // which let a child ship a second ready or a private message the contract
+  // does not define while the parent reported a clean run. Nothing may follow
+  // done either, because done is the end of the answer stream.
+  let done = false;
+  for (const message of messages.slice(1)) {
+    if (message.kind === 'done') {
+      if (done) refuse('worker_protocol', `${name}: done twice`);
+      done = true;
+      continue;
+    }
+    if (done) refuse('worker_protocol', `${name}: ${show(message.kind)} after done`);
+    if (message.kind !== 'decided' && message.kind !== 'refused') {
+      refuse('worker_protocol', `${name}: unknown message ${show(message.kind ?? 'nothing')}`);
+    }
   }
 
   const decisions = messages.filter((message) => message.kind === 'decided');
@@ -314,7 +349,23 @@ const confineLabel = (dir, label, path) => {
   if (target !== base && !target.startsWith(`${base}${sep}`)) {
     refuse('bad_manifest', `${path}: label ${label} is outside ${basename(base)}`);
   }
-  if (!existsSync(target)) return target;
+  // A dangling link is not a missing label. The child is handed the label to
+  // open later, so a link that resolves nowhere today can resolve outside the
+  // pack tomorrow, after the gate has already passed it. `existsSync` follows
+  // the link and says "missing"; `lstat` sees the link and refuses it.
+  let info;
+  try {
+    info = lstatSync(target);
+  } catch {
+    return target;
+  }
+  if (info.isSymbolicLink()) {
+    try {
+      realpathSync(target);
+    } catch (error) {
+      refuse('bad_manifest', `${path}: label ${label} is a link to nothing: ${errorText(error)}`);
+    }
+  }
   let realBase;
   let realTarget;
   try {
@@ -332,7 +383,7 @@ const confineLabel = (dir, label, path) => {
 export function readWorkerSpec(dir) {
   if (typeof dir !== 'string' || dir.length === 0) refuse('bad_manifest', 'a worker spec is read from a pack directory');
   const path = join(dir, 'worker.json');
-  const spec = readJsonFile(path, 'bad_manifest').value;
+  const spec = readJsonFile(path, 'bad_manifest', { noFollow: true }).value;
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) {
     refuse('bad_manifest', `${path}: worker.json is an object`);
   }

@@ -140,7 +140,7 @@ export function createFileLedger(path, options = {}) {
 
     read() {
       if (!existsSync(path)) return 0;
-      const parsed = readJsonFile(path, 'ledger_corrupt').value;
+      const parsed = readJsonFile(path, 'ledger_corrupt', { noFollow: true }).value;
       if (parsed?.schemaVersion !== SCHEMA) {
         refuse('ledger_corrupt', `${path}: schemaVersion ${parsed?.schemaVersion ?? 'missing'}, expected ${SCHEMA}`);
       }

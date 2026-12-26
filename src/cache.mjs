@@ -99,6 +99,12 @@ export function createResponseCache(options = {}) {
       if (!Number.isFinite(storedAt)) {
         refuse('bad_event', `a response cache clock is a finite number, got ${show(storedAt)}`);
       }
+      // The body is the value a 304 reuses, so it is copied when it is stored.
+      // Holding the caller's object let a later mutation rewrite a cached answer
+      // and the receipt that named it. The copy is made before the eviction,
+      // because a body the copy refuses must not first evict a valid entry: a
+      // failed store is a store that did nothing.
+      const storedBody = copyFrozen(body);
       // Map insertion order is recency when a re-set moves its key to the end.
       // The oldest entry goes, because a cache is not a budget: forgetting a
       // cached body costs a call, and forgetting a spend costs a limit.
@@ -107,10 +113,7 @@ export function createResponseCache(options = {}) {
         const oldest = entries.keys().next().value;
         if (oldest !== undefined) entries.delete(oldest);
       }
-      // The body is the value a 304 reuses, so it is copied when it is stored.
-      // Holding the caller's object let a later mutation rewrite a cached answer
-      // and the receipt that named it. The copy is frozen with the entry.
-      const stored = Object.freeze({ etag, body: copyFrozen(body), status, storedAt });
+      const stored = Object.freeze({ etag, body: storedBody, status, storedAt });
       entries.set(key, stored);
       return stored;
     },

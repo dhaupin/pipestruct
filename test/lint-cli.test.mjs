@@ -101,3 +101,18 @@ test('a symlinked entry that leaves the pack is refused by lint too', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a dangling linked pack is a finding, not a clean tree', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-lint-link-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'packs', 'public'), { recursive: true });
+  try {
+    symlinkSync(join(dir, 'missing'), join(dir, 'packs', 'public', 'gone'));
+  } catch {
+    t.skip('symlinks are not available');
+    return;
+  }
+  const result = lintPacks(join(dir, 'packs'));
+  assert.equal(result.ok, false);
+  assert.ok(result.refusals.some((refusal) => /link to nothing/.test(refusal.detail)));
+});

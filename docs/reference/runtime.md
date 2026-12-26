@@ -131,7 +131,7 @@ One limit worth naming: the pack gate requires `entry` to name an existing file,
 
 `replay` reads the same file, so a trace recorded from a foreign pack replays through the same child and the determinism claim covers the wire. The comparison is the whole decision, not only the action, because a changed reason or key is the disagreement a replay exists to catch.
 
-A trace path is checked with `lstat` before the run, so a symlink to a file, or a dangling one, is refused before the first event rather than after the calls. A worker timeout is a positive number of milliseconds, because zero disables the deadline.
+A trace path is checked with `lstat` before the run, so a symlink to a file, or a dangling one, is refused before the first event rather than after the calls. A worker timeout is a positive number of milliseconds, because zero disables the deadline. A control file is held to the same rule: a pack manifest, worker spec, traveler, agent definition, ledger or recipe manifest is read with `noFollow`, so a link is refused even when it resolves. An event or trace file may be a link, because it is data the caller chose.
 
 ## The honest limit
 

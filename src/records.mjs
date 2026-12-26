@@ -274,7 +274,7 @@ export function recipeFor(packDir, options = {}) {
   const recipeForge = assertName('a recipe forge', forge);
   const manifestPath = join(packDir, 'pack.json');
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
-  const { bytes, value: manifest } = readJsonFile(manifestPath, 'bad_manifest');
+  const { bytes, value: manifest } = readJsonFile(manifestPath, 'bad_manifest', { noFollow: true });
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
     refuse('bad_manifest', `${manifestPath} is not a manifest object`);
   }

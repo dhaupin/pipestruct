@@ -27,7 +27,7 @@ export const VERSION = '1.0.0';
 // TypeError out of the verb.
 const manifestName = (packDir) => {
   const manifestPath = join(packDir, 'pack.json');
-  const manifest = readJsonFile(manifestPath, 'bad_manifest').value;
+  const manifest = readJsonFile(manifestPath, 'bad_manifest', { noFollow: true }).value;
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
     refuse('bad_manifest', `${manifestPath} is not a manifest object`);
   }

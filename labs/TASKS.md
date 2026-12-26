@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (one-hundred-ninety-first through two-hundredth hardening passes promoted at #283, `4983d99`: 917 tests, version 1.0.0, doctor PASS, hundred and sixteen changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (two-hundred-first through two-hundred-tenth hardening passes staged after #284, `79ebba7`: 929 tests, version 1.0.0, doctor PASS, hundred and seventeen changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1082,6 +1082,13 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `src/layers.mjs`: an unreadable layer source is a finding, not a stack.
 - [x] `src/records.mjs`, `src/agent.mjs`: record meta and agent gate reads are guarded.
 - [x] Tests cover each edge; `spec/SPEC.md` and `docs/reference/pipe-contract.md` record the rules; no tag is created.
+
+## 1.1.0 - hardening passes two-hundred-first through two-hundred-tenth (2026-12-21)
+- [x] `src/refusals.mjs` and authority doors: control files are read with `noFollow`; data files may still be links.
+- [x] `src/cache.mjs` and the connector gate: a failed store is atomic and a custom flight is copied before it is read.
+- [x] `src/worker.mjs`: ready ordering, unknown message kinds, whitespace-only exits, dangling labels and sparse permissions are refusals.
+- [x] `src/lint.mjs`: dangling and file-linked packs are findings.
+- [x] Tests and docs cover each edge; no version change and no tag.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

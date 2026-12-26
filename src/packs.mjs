@@ -13,7 +13,7 @@ export async function loadPack(dir) {
   const manifestPath = join(dir, 'pack.json');
   if (!existsSync(manifestPath)) refuse('bad_manifest', `${dir} has no pack.json`);
 
-  const manifest = readJsonFile(manifestPath, 'bad_manifest').value;
+  const manifest = readJsonFile(manifestPath, 'bad_manifest', { noFollow: true }).value;
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
     refuse('bad_manifest', `${dir}/pack.json is not a manifest object`);
   }
