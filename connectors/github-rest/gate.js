@@ -245,6 +245,28 @@ function copyFrozen(value, seen = new WeakMap()) {
   return Object.freeze(copy);
 }
 
+function copyResponse(response, id) {
+  if (response === null || response === undefined) return response;
+  if (typeof response !== 'object') return response;
+  let own;
+  try {
+    own = { ...response };
+  } catch (error) {
+    refuse('bad_event', `${id}: the response could not be read: ${errorText(error)}`);
+  }
+  if (own.headers !== undefined && own.headers !== null && typeof own.headers === 'object' && !Array.isArray(own.headers)) {
+    try {
+      own.headers = Object.freeze({ ...own.headers });
+    } catch (error) {
+      refuse('bad_event', `${id}: the response headers could not be read: ${errorText(error)}`);
+    }
+  }
+  if (own.body !== undefined && own.body !== null && typeof own.body === 'object') {
+    own.body = copyFrozen(own.body);
+  }
+  return Object.freeze(own);
+}
+
 function samePayload(a, b) {
   return a.payloadJson === b.payloadJson;
 }
@@ -541,7 +563,7 @@ export async function sendPlan(plan, transport, options = {}) {
         ));
         continue;
       }
-      const response = await transport(entry);
+      const response = copyResponse(await transport(entry), entry.id);
       const wait = backoff(response ?? {}, Math.floor(at / 1000));
       if (wait === null) {
         sent.push(Object.freeze({ ...entry, response: response ?? null }));
@@ -646,6 +668,7 @@ export async function sendReads(plan, transport, options = {}) {
     // non-string used to be truthy at the budget door and absent from the
     // header, so a full row let a plain read through.
     let cachedEtag = null;
+    let cached = null;
     if (cacheKey) {
       let cachedEntry;
       try {
@@ -654,11 +677,15 @@ export async function sendReads(plan, transport, options = {}) {
         refuse('bad_event', `${request.id}: the cache entry could not be read: ${errorText(error)}`);
       }
       if (cachedEntry !== null && cachedEntry !== undefined) {
+        if (typeof cachedEntry !== 'object' || Array.isArray(cachedEntry)) {
+          refuse('bad_event', `${request.id}: a cache entry is an object`);
+        }
         try {
-          cachedEtag = cachedEntry.etag ?? null;
+          cached = Object.freeze({ ...cachedEntry });
         } catch (error) {
           refuse('bad_event', `${request.id}: the cache entry could not be read: ${errorText(error)}`);
         }
+        cachedEtag = cached.etag ?? null;
       }
       if (cachedEtag !== null && typeof cachedEtag !== 'string') {
         refuse('bad_event', `${request.id}: a cached etag is a string or null`);
@@ -684,29 +711,19 @@ export async function sendReads(plan, transport, options = {}) {
       continue;
     }
     try {
-      const load = async (cachedEntry) => {
-        // A cache is a custom object and `run` decides what it hands back. The
-        // entry is copied once, so a body or status getter cannot answer the
-        // store with one value and the receipt with another.
-        let cached = null;
-        if (cachedEntry !== null && cachedEntry !== undefined) {
-          if (typeof cachedEntry !== 'object' || Array.isArray(cachedEntry)) {
-            refuse('bad_event', `${request.id}: a cache entry is an object`);
-          }
-          try {
-            cached = Object.freeze({ ...cachedEntry });
-          } catch (error) {
-            refuse('bad_event', `${request.id}: the cache entry could not be read: ${errorText(error)}`);
-          }
-        }
-        return {
-          cached,
-          response: await transport(withConditional(request, cached?.etag)),
-        };
-      };
-      const { cached, response } = cacheKey ? await store.run(cacheKey, load) : await load(null);
+      // The entry was copied once at `store.get`, before the flight starts,
+      // and that copy is both the validator and the body a 304 reuses.
+      // `store.get` and `store.run` can disagree if the entry changes between
+      // them, so the gate does not let one name the request and the other name
+      // the receipt. `run` gets the loader; it does not get to choose the entry
+      // the gate already read.
+      const load = async () => ({
+        cached,
+        response: copyResponse(await transport(withConditional(request, cached?.etag)), request.id),
+      });
+      const { response } = cacheKey ? await store.run(cacheKey, load) : await load(null);
       if (response?.status === 304) {
-        if (!cached) refuse('bad_event', `${request.id}: the transport answered 304 to a request with no etag`);
+        if (!cached || !conditional) refuse('bad_event', `${request.id}: the transport answered 304 to a request with no etag`);
         store.set(cacheKey, { etag: response.headers?.etag ?? cached.etag, body: cached.body, status: cached.status });
         sent.push(Object.freeze({ ...request, response: response ?? null, body: cached.body, revalidated: true }));
         continue;

@@ -1,0 +1,5 @@
+### Security
+- **`sendReads` pins the cache entry it read** (`connectors/github-rest/gate.js`): the validator came from `store.get` while the 304 body came from whatever `store.run` handed the loader. A cache whose entry changed between the two made the request and its receipt name different bodies. The copy taken at `store.get` is both the validator and the body, and `run` no longer chooses the entry.
+- **A 304 needs a validator**: the gate accepted a 304 whenever the cache held any entry, even one with no etag. A 304 to a request with no `if-none-match` is now `bad_event`.
+- **A transport response is copied once**: `sendPlan` and `sendReads` kept the transport's response object by reference, so a `headers` getter could answer `backoff` with no throttle and the receipt with one. Both paths copy the response and freeze its headers and body before either reads it.
+- **Tests**: `test/response-cache.test.mjs` covers a read entry and a flight entry that disagree, and a 304 with no validator. `test/subject-budget.test.mjs` covers a response whose headers getter changes after backoff.

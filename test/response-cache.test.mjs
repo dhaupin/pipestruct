@@ -410,6 +410,41 @@ test('a cache key or entry whose fields cannot be read is refused, not a stack',
   assert.throws(() => noClock.set('k', { etag: 'x' }), code('bad_event'));
 });
 
+test('the gate revalidates with the entry it read, not with whatever the flight was handed', async () => {
+  const readEntry = { etag: 'W/"read"', body: { title: 'read' }, status: 200 };
+  const flightEntry = { etag: 'W/"flight"', body: { title: 'flight' }, status: 200 };
+  let sentEtag = null;
+  const cache = {
+    key: () => 'k',
+    get: () => readEntry,
+    set: () => null,
+    run: async (_key, loader) => loader(flightEntry),
+  };
+  const result = await sendReads(
+    readPlan('/repos/o/r/issues/7'),
+    (request) => {
+      sentEtag = request.headers?.['if-none-match'] ?? null;
+      return { status: 304, headers: { etag: sentEtag } };
+    },
+    { cache, subject: token('t') },
+  );
+  assert.equal(sentEtag, 'W/"read"', 'the validator came from the entry the gate read');
+  assert.deepEqual(result.sent[0].body, { title: 'read' }, 'the receipt body came from that same entry');
+});
+
+test('a 304 answered without a validator is refused, even when the cache holds an entry', async () => {
+  const cache = {
+    key: () => 'k',
+    get: () => ({ body: { title: 'no etag' }, status: 200 }),
+    set: () => null,
+    run: async (_key, loader) => loader(null),
+  };
+  await assert.rejects(
+    sendReads(readPlan('/repos/o/r/issues/7'), () => ({ status: 304, headers: {} }), { cache, subject: token('t') }),
+    code('bad_event'),
+  );
+});
+
 test('a cache entry is copied once, so its body and status cannot change between store and receipt', async () => {
   let bodyReads = 0;
   let statusReads = 0;
