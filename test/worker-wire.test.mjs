@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +35,19 @@ const events = [
 ];
 
 const rendering = () => resolveRendering(createRenderings(), 'virtual', {});
+// A worker pack still declares an entry, even though this engine never imports
+// it. The declaration is what names the source the child runs.
+const foreignManifest = (dir, body = {}) => {
+  writeFileSync(join(dir, 'pack.json'), JSON.stringify({
+    schemaVersion: 1,
+    name: 'wire-demo',
+    description: 'A pack decided by the Python child behind the worker wire.',
+    version: '0.1.0',
+    entry: 'worker.py',
+    ...body,
+  }));
+  writeFileSync(join(dir, 'worker.py'), 'print("the host runs this file, not the engine")\n');
+};
 const scratch = (body) => {
   const dir = mkdtempSync(join(tmpdir(), 'pipestruct-wire-'));
   const path = join(dir, 'pack.json');
@@ -68,6 +81,26 @@ test('a Python decider produces the receipts this engine would produce', () => {
   }).receipts;
 
   assert.deepEqual(there, here);
+});
+
+test('the shipped Python worker pack produces the receipts its table declares', () => {
+  const packDir = join(root, 'packs', 'public', 'pipe-python-rules');
+  const rules = JSON.parse(readFileSync(join(packDir, 'rules.json'), 'utf8'));
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-shipped-foreign-'));
+  const eventsPath = join(dir, 'events.json');
+  writeFileSync(eventsPath, JSON.stringify(events));
+  const result = spawnSync(process.execPath, [join(root, 'bin', 'cli.mjs'), 'run', '--pack', packDir, '--events', eventsPath, '--budget', '2'], {
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+
+  const here = runPipe({
+    pack: packFromTable(rules),
+    events,
+    rendering: rendering(),
+    budget: createBudget(2),
+  }).receipts;
+  assert.deepEqual(JSON.parse(result.stdout).receipts, here);
 });
 
 test('a child decision JSON cannot carry is a worker_protocol refusal, not a dead child', () => {
@@ -223,7 +256,7 @@ test('the Python child refuses a pack that is not a table', () => {
 
 test('a pack directory that names a foreign decider runs through the CLI', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pipestruct-foreign-'));
-  writeFileSync(join(dir, 'pack.json'), JSON.stringify({ name: 'wire-demo', title: 'wire demo' }));
+  foreignManifest(dir, { title: 'wire demo' });
   writeFileSync(join(dir, 'rules.json'), JSON.stringify(spec));
   writeFileSync(join(dir, 'worker.json'), JSON.stringify({ command: ['python3', child], label: 'rules.json' }));
   const eventsPath = join(dir, 'events.json');
@@ -278,9 +311,29 @@ test('a foreign pack whose pack.json is not an object refuses on replay too, not
   }
 });
 
+test('a foreign pack still needs an entry that exists inside the pack', () => {
+  for (const manifest of [
+    { name: 'wire-demo' },
+    { name: 'wire-demo', entry: 'ghost.py' },
+    { name: 'wire-demo', entry: '../outside.py' },
+  ]) {
+    const dir = mkdtempSync(join(tmpdir(), 'pipestruct-foreign-entry-'));
+    writeFileSync(join(dir, 'pack.json'), JSON.stringify(manifest));
+    writeFileSync(join(dir, 'worker.json'), JSON.stringify({ command: ['pipestruct-no-such-binary-xyz'] }));
+    const eventsPath = join(dir, 'events.json');
+    writeFileSync(eventsPath, JSON.stringify([events[0]]));
+    const result = spawnSync(process.execPath, [join(root, 'bin', 'cli.mjs'), 'run', '--pack', dir, '--events', eventsPath], {
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 2, `${JSON.stringify(manifest)}: ${result.stdout}\n${result.stderr}`);
+    assert.match(result.stderr, /bad_manifest/, `${JSON.stringify(manifest)}: the refusal names the manifest`);
+    assert.doesNotMatch(result.stderr, /worker_failed/, `${JSON.stringify(manifest)}: the child never ran`);
+  }
+});
+
 test('a worker.json that names a missing executable refuses rather than skipping the pack', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pipestruct-foreign-'));
-  writeFileSync(join(dir, 'pack.json'), JSON.stringify({ name: 'wire-demo' }));
+  foreignManifest(dir);
   writeFileSync(join(dir, 'worker.json'), JSON.stringify({ command: ['pipestruct-no-such-binary-xyz'] }));
   const eventsPath = join(dir, 'events.json');
   writeFileSync(eventsPath, JSON.stringify([events[0]]));
@@ -294,7 +347,7 @@ test('a worker.json that names a missing executable refuses rather than skipping
 
 test('a worker.json that is not a command refuses as bad_manifest', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pipestruct-foreign-'));
-  writeFileSync(join(dir, 'pack.json'), JSON.stringify({ name: 'wire-demo' }));
+  foreignManifest(dir);
   writeFileSync(join(dir, 'worker.json'), JSON.stringify({ command: 'python3 worker.py' }));
   const eventsPath = join(dir, 'events.json');
   writeFileSync(eventsPath, JSON.stringify([events[0]]));
@@ -343,7 +396,7 @@ test('a worker command and label are argv, not an injection point', () => {
 
 test('a foreign pack replays a trace with the same decisions', () => {
   const dir = mkdtempSync(join(tmpdir(), 'pipestruct-foreign-'));
-  writeFileSync(join(dir, 'pack.json'), JSON.stringify({ name: 'wire-demo' }));
+  foreignManifest(dir);
   writeFileSync(join(dir, 'rules.json'), JSON.stringify(spec));
   writeFileSync(join(dir, 'worker.json'), JSON.stringify({ command: ['python3', child], label: 'rules.json' }));
 

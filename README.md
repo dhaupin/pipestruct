@@ -1,4 +1,4 @@
-# pipestruct 1.0.0
+# pipestruct 1.1.0
 
 > **Dangerous things, done safely.**
 > A broker for privileged operations: your extension asks, the frame holds the credential and the socket, and every answer is a receipt you can read later.

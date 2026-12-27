@@ -1,2 +1,0 @@
-### Changed
-- **The docs lane is `docs-deploy.yml`** (`.github/workflows/docs-deploy.yml`): the repo now uses the family's thin caller instead of its own `docs.yml`. The caller gains a `sync-check` job so a stale generated docs surface is refused before a deploy, a pull-request build trigger so a dependency bump is validated on its own PR, and `site.config.js` in the path filter so an identity-only edit is not skipped. The deploy half stays gated to `main`.

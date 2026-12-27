@@ -7,7 +7,7 @@ date: 2026-12-21
 last_modified_at: 2026-12-21
 permalink: /
 layout: default
-version: 1.0.0
+version: 1.1.0
 ---
 
 # pipestruct
@@ -48,7 +48,7 @@ Two writes to one key become one call. The run prints a receipt for each event a
 
 ## What it is
 
-A request goes from A to B through a declared channel, and the channel carries the policy. The engine ships the harness that owns the decisions, six packs that exercise it, two gates that refuse a policy or an extension which breaks the contract, and the records that prove what happened.
+A request goes from A to B through a declared channel, and the channel carries the policy. The engine ships the harness that owns the decisions, seven packs that exercise it, two gates that refuse a policy or an extension which breaks the contract, and the records that prove what happened.
 
 It is a mitigation layer and a CI frame before it is anything else. The extensions it is built for are security and QoS: a header policy a consumer cannot forget, a credential stripped before it leaves, a response refused because its CORS pair cannot work, a burst held because the forge will ban it. [What ships](/pipestruct/what/) is the inventory, and [Why a broker](/pipestruct/why/) is the argument.
 

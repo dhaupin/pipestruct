@@ -7,7 +7,7 @@ date: 2026-12-17
 last_modified_at: 2026-12-17
 permalink: reference/classifiers
 layout: default
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Classifiers
