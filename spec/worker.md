@@ -26,7 +26,7 @@ A traveler handle that carries `permissions` in any shape but a list of non-empt
 
 `init` is first and is a gate, not a formality. A child that does not understand the role, or that needs a permission it was not granted, must answer `refused` with `worker_role` and exit non-zero. The parent kills the process on timeout, so a child that never answers cannot hold a run open.
 
-`ready` carries the pipe id the child believes it is serving. The parent compares it with the manifest name and refuses `worker_mismatch` on disagreement, because the registry granted a name and a worker that answers to another name is not the pack that was allowed. An id or a worker version that cannot be printed is named through `show`, so a hostile value is `worker_mismatch` or `worker_protocol` rather than a `TypeError` in the parent, and a child's own fault detail names its id the same way.
+`ready` carries the pipe id the child believes it is serving. The parent compares it with the manifest name and refuses `worker_mismatch` on disagreement, because the registry granted a name and a worker that answers to another name is not the pack that was allowed. An id or a worker version that cannot be printed is named through `show`, so a hostile value is `worker_mismatch` or `worker_protocol` rather than a `TypeError` in the parent, and a child's own fault detail names its id the same way. A non-string or empty id is refused before `ready`, because turning it into a string could let it wear the manifest name.
 
 A child writes its lines synchronously before it exits. A decision queued on a pipe and a later `process.exit` can leave the refusal that caused the exit off the wire, so the child does not rely on the runtime to flush.
 
@@ -58,7 +58,7 @@ This is a capability boundary, not a memory sandbox: the child runs as the same 
 | a first line that is not `ready` | `worker_protocol`, unless the first line is the child's own `refused` |
 | a kind other than `ready`, `decided`, `refused` or `done`, or any message after `done` | `worker_protocol` |
 | more `decided` lines than `event` lines | `worker_protocol`, with both counts |
-| `ready` with another id, no id or an empty id | `worker_mismatch` |
+| `ready` with another id, no id, an empty id or a non-string id | `worker_mismatch` |
 | `ready` with another worker version | `worker_protocol` |
 | nothing before the timeout | `worker_timeout` |
 | a non-zero exit with no output | `worker_failed` |
