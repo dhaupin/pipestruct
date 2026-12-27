@@ -107,7 +107,7 @@ The boundary enforces the contract on the way back:
 |---|---|
 | a verdict and action in the vocabulary | settled by the core |
 | a refusal | propagated with the pack's own code |
-| anything else | `worker_protocol` |
+| anything else, including a decision count that does not match the event count | `worker_protocol`, before anything is settled |
 | a fault in `appliesTo`, not a refusal | `worker_failed`, naming the pack and the predicate |
 | an id other than the manifest name, a non-string id or an empty id | `worker_mismatch` |
 | no answer within the timeout | `worker_timeout`, and the process is killed |
