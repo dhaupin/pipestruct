@@ -39,6 +39,9 @@ const ALLOW = new Set([
   'parse_request', 'get_refreshed_fragments',
   // the WordPress function a reader greps for, not a code
   'add_action',
+  // the Jekyll filter the docs layout resolves the font URL through, named in
+  // theme.md. It is a template filter, not a code the engine can throw.
+  'relative_url',
   // the agent schema's own field and permission values (schemas/agent.json),
   // named in docs/reference/agents.md. They are data a definition carries, not
   // codes the engine throws.

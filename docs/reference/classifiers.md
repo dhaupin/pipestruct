@@ -10,6 +10,8 @@ layout: default
 version: 1.0.0
 ---
 
+# Classifiers
+
 A classifier answers one question about an operation: **what is the identity
 of this write?** Everything the gate does follows from the answer.
 

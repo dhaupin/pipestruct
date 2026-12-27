@@ -103,9 +103,16 @@ export default {
     defaultScheme: 'petrol',
   },
 
+  // The web half. This site uses the shell's own landing under `web/`, so
+  // `update` keeps writing its source and the output gates read `web/dist`.
+  web: {
+    mode: 'shell',
+  },
+
   // --- build lifecycle (the site's engine runs inside the shell) ----------
   build: {
     prebuild: [],
+    postbuild: [],
     check: [],
     verify: [],
   },

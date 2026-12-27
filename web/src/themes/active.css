@@ -44,6 +44,13 @@
   --text-8: 13px; --text-9: 13.5px; --text-10: 14px; --text-11: 15px; --text-12: 16px; --text-13: 17px; --text-14: 18px;
   --text-15: 22px; --text-16: 24px; --text-17: 26px; --text-18: 30px; --text-19: 32px; --text-20: 46px;
   --leading-tight: 1.15; --leading-snug: 1.2; --leading-normal: 1.5;
+  /* The face ships in web/public/fonts (SIL OFL, latin subset, one variable
+     file) and the pack names it here. A pack may swap --font-display for a
+     different language as long as it ships the file. */
+  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --leading-display: 1.06;
   --leading-relaxed: 1.6; --leading-loose: 1.7;
   --z-sticky: 10; --z-overlay: 40; --z-modal: 50; --z-tooltip: 60;
   --dur-fast: .25s; --dur-base: .28s;
