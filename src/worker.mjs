@@ -315,10 +315,12 @@ function exchange({ command, init, events, name, timeoutMs, maxBuffer }) {
 // end here and a foreign worker produces the receipts this engine would produce.
 function settle({ name, decisions, events, rendering, budget, tier, at, fabric, traveler, guard, mode }) {
   // The wire is one decision per event, in order, so a surplus is a child that
-  // answered twice - and positional matching means the surplus would land on a
-  // later event rather than being noticed. Refused before a single one is
-  // settled, because a plan built from shifted answers is worse than none.
-  if (decisions.length > events.length) {
+  // answered twice and a short stream is a child that answered only some. Both
+  // are refused before a single one is settled: positional matching would land
+  // a surplus on a later event, and a short stream used to settle the answers
+  // it did send before the missing one was found, which could forward an event
+  // the child never decided.
+  if (decisions.length !== events.length) {
     refuse('worker_protocol', `${name}: ${decisions.length} decisions for ${events.length} events`);
   }
   let index = 0;
