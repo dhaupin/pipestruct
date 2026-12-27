@@ -1,5 +1,5 @@
 import { audit, fromJSON } from './trace.mjs';
-import { accessSync, constants, existsSync, lstatSync, readdirSync } from 'node:fs';
+import { accessSync, constants, existsSync, lstatSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { LAYER_PERMISSIONS, OBJECT_KINDS, PERMISSIONS, createFabric } from './fabric.mjs';
@@ -7,6 +7,7 @@ import { STAGE_NAMES, createStage } from './stages.mjs';
 import { HOOKS, POINTS } from './hooks.mjs';
 import { lintCore, lintLayers } from './layers.mjs';
 import { lintPacks } from './lint.mjs';
+import { confineEntry } from './surface.mjs';
 import { loadPack, loadPacks } from './packs.mjs';
 import { createBudget } from './levers.mjs';
 import { createFileLedger, createLedgerBudget } from './ledger.mjs';
@@ -19,12 +20,15 @@ import { CODES, PREFIX, isRefusal, pathExists, readJsonFile, refuse, writeBytesF
 import { TIERS } from './tiers.mjs';
 import { AGENT_TOOLS, PERMISSION_MODES, agentFromFile } from './agent.mjs';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 
 // A foreign pack is named by its manifest, and both the live path and the
 // replay path read that name. The check lives here so a second door cannot
 // read `.name` off whatever `pack.json` parsed to and turn a bad file into a
-// TypeError out of the verb.
+// TypeError out of the verb. The entry is checked at this door too: a worker
+// pack's entry may be a host-native file, but it is still required, still
+// inside the pack, and still a regular file. The worker profile changes who
+// runs it, not whether the manifest declares one.
 const manifestName = (packDir) => {
   const manifestPath = join(packDir, 'pack.json');
   const manifest = readJsonFile(manifestPath, 'bad_manifest', { noFollow: true }).value;
@@ -34,6 +38,17 @@ const manifestName = (packDir) => {
   if (typeof manifest.name !== 'string' || manifest.name.length === 0) {
     refuse('bad_manifest', `${manifestPath} needs a name`);
   }
+  if (typeof manifest.entry !== 'string' || manifest.entry.length === 0) {
+    refuse('bad_manifest', `${manifestPath} needs an entry`);
+  }
+  const entryPath = confineEntry(packDir, manifest.entry);
+  let info;
+  try {
+    info = statSync(entryPath);
+  } catch (error) {
+    refuse('bad_manifest', `${entryPath}: ${errorText(error)}`);
+  }
+  if (!info.isFile()) refuse('bad_manifest', `${entryPath} is not a regular file`);
   return manifest.name;
 };
 
@@ -291,6 +306,10 @@ const verbs = {
         guard,
         budget: spend,
         tier,
+        // argv is resolved against the pack directory, so `python3 worker.py`
+        // names the file beside the manifest rather than a file in the caller's
+        // working directory.
+        cwd: packDir,
       })
       : runPipe({
         pack,
@@ -347,6 +366,7 @@ const verbs = {
         budget,
         tier: replayTier,
         mode: 'simulate',
+        cwd: packDir,
       })
       : runPipe({
         pack,

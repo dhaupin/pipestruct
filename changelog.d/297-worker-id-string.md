@@ -1,2 +1,0 @@
-### Fixed
-- **A sandboxed pack id is a name, not a stringification** (`src/worker-child.mjs`): the child sent `show(packId)` for a non-string id, so an entry whose id was `7` passed a pack named `"7"` while the in-process loader refused the same entry as `bad_pack`. The child now refuses a non-string or empty id before `ready` as `worker_mismatch`, naming the value, so the sandbox and the loader agree that an id is a name.

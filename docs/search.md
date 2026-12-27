@@ -6,7 +6,7 @@ lang: "en"
 date: 2026-10-23
 last_modified_at: 2026-10-23
 layout: default
-version: 1.0.0
+version: 1.1.0
 permalink: search
 ---
 

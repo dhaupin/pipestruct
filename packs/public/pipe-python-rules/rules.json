@@ -1,0 +1,27 @@
+{
+  "id": "pipe-python-rules",
+  "fallback": {
+    "verdict": "HELD",
+    "action": "forward",
+    "reason": "no python rule matches this event"
+  },
+  "rules": [
+    {
+      "when": { "class": "coalescible" },
+      "then": {
+        "verdict": "SHAPED",
+        "action": "merge",
+        "reason": "coalescible work merges on the key",
+        "extra": { "mergeMode": "coalesce" }
+      }
+    },
+    {
+      "when": { "class": "serial" },
+      "then": {
+        "verdict": "BOUNDED",
+        "action": "forward",
+        "reason": "serial work is paced"
+      }
+    }
+  ]
+}

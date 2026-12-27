@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "pipe-python-rules",
+  "description": "A table of pipe decisions applied by a Python child behind the worker wire. Serial work is paced, coalescible work merges on its key, and every event that matches no rule takes the table's declared fallback.",
+  "version": "0.1.0",
+  "entry": "worker.py"
+}

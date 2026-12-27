@@ -1,2 +1,0 @@
-### Fixed
-- **A short worker stream is refused before it settles anything** (`src/worker.mjs`): the wire promised one decision per event and matched answers by position, but only a surplus was refused before settling. A child that answered once for two events had its first event forward before the missing answer was found, so a partial plan could dial. The parent now compares both counts and refuses `worker_protocol` with both numbers before the first receipt or the first send. `test/worker-wire.test.mjs` holds a spy rendering that proves no call happened.

@@ -7,7 +7,7 @@ date: 2026-12-17
 last_modified_at: 2026-12-17
 permalink: reference/runtime
 layout: default
-version: 1.0.0
+version: 1.1.0
 ---
 
 # The runtime
@@ -123,11 +123,11 @@ A pack directory names its child in `worker.json`, beside `pack.json`:
 { "command": ["python3", "worker.py"], "label": "rules.json" }
 ```
 
-The spec is read through the same bounded regular-file door, so a device or a FIFO named as `worker.json` is `pipestruct_bad_manifest` rather than a read that never returns. `command` is argv rather than a shell string, so there is nothing to quote and nothing to escape. `label` is optional, resolved against the pack directory, and opaque to this engine: the child decides whether it is a module path, a directory or an environment name. A label that leaves the pack directory, by `..`, by an absolute path or by a symlink, is `bad_manifest`, because the pack directory is the unit of trust. `pack.json` still names the pipe, so the registry gate and the id check are the same as they are for a JavaScript pack.
+The spec is read through the same bounded regular-file door, so a device or a FIFO named as `worker.json` is `pipestruct_bad_manifest` rather than a read that never returns. `command` is argv rather than a shell string, so there is nothing to quote and nothing to escape, and it runs with the pack directory as its working directory. `label` is optional, resolved against the pack directory, and opaque to this engine: the child decides whether it is a module path, a directory or an environment name. A label that leaves the pack directory, by `..`, by an absolute path or by a symlink, is `bad_manifest`, because the pack directory is the unit of trust. `pack.json` still names the pipe, so the registry gate and the id check are the same as they are for a JavaScript pack.
 
 The receipt is the proof. `test/worker-wire.test.mjs` runs a Python decider through this engine and compares the receipts with an in-process run, field for field, which is what makes "the pack may live elsewhere" a claim instead of a hope.
 
-One limit worth naming: the pack gate requires `entry` to name an existing file, and packstruct's `pipe` profile keeps that rule, so a *shipped* pack still needs a JavaScript entry. The wire is this engine's transport for operator packs, not a way around the manifest.
+The manifest still declares `entry`, and the entry stays required, relative, inside the pack and a regular file. The `worker` profile (packstruct 1.4.0, SPEC v1.5.0 row 11) names that entry as a host-native program rather than an ES module: `packstruct lint` reports `entry-foreign` as a warning, and `--deep` does not import it. `packs/public/pipe-python-rules` is the shipped instance, and `test/worker-wire.test.mjs` runs it through this engine and compares its receipts with the table in process.
 
 `replay` reads the same file, so a trace recorded from a foreign pack replays through the same child and the determinism claim covers the wire. The comparison is the whole decision, not only the action, because a changed reason or key is the disagreement a replay exists to catch.
 
