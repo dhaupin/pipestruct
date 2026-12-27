@@ -1,2 +1,0 @@
-### Fixed
-- **A directory named `pack.json` is refused by the lint instead of disappearing from the tree** (`src/lint.mjs`): the walk recognized a pack only when `pack.json` was a regular file, so a manifest directory, a FIFO or a device was skipped while the loader refused the same directory. Any entry named `pack.json` now makes the directory a pack, and the manifest read refuses the shape the loader refuses. `test/lint-cli.test.mjs` pins the directory case beside a clean pack.

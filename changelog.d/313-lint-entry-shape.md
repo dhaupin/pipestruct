@@ -1,2 +1,0 @@
-### Fixed
-- **A pack entry that is not a regular file is refused by the lint, not only by the runner** (`src/lint.mjs`): the manifest check proved the entry existed and stayed inside the pack, so a directory or a FIFO named by `entry` passed the gate while the CLI refused the same pack as `bad_manifest` for not being a regular file. The lint reads the runner's shape now, and `test/lint-cli.test.mjs` and `test/worker-wire.test.mjs` pin both doors.

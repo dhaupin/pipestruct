@@ -7,7 +7,7 @@ date: 2026-12-17
 last_modified_at: 2026-12-21
 permalink: guides/run-node
 layout: default
-version: 1.1.0
+version: 1.1.1
 ---
 # Run it on Node
 

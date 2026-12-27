@@ -20,7 +20,7 @@ import { CODES, PREFIX, isRefusal, pathExists, readJsonFile, refuse, writeBytesF
 import { TIERS } from './tiers.mjs';
 import { AGENT_TOOLS, PERMISSION_MODES, agentFromFile } from './agent.mjs';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.1.1';
 
 // A foreign pack is named by its manifest, and both the live path and the
 // replay path read that name. The check lives here so a second door cannot

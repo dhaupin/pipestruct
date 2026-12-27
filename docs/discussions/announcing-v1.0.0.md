@@ -3,7 +3,7 @@ permalink: discussions/announcing-v1.0.0/
 layout: default
 title: Announcing pipestruct v1.0.0
 description: pipestruct v1.0.0 names the surface it will not move, receipts one action over many calls, and turns the first walk through the docs into a path a new user can follow.
-version: 1.1.0
+version: 1.1.1
 ---
 
 # Announcing pipestruct v1.0.0

@@ -7,7 +7,7 @@ date: 2026-12-17
 last_modified_at: 2026-12-17
 permalink: reference/what-it-is
 layout: default
-version: 1.1.0
+version: 1.1.1
 ---
 
 # What it is
