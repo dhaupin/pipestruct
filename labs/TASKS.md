@@ -1119,6 +1119,11 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `src/records.mjs`: sparse trace entries and fan-out attempts lists are refused by index.
 - [x] Tests and docs cover each edge; no version change and no tag.
 
+## 1.1.0 - docs lane and worker short stream (2026-12-27, promoted at #301 and #302)
+- [x] `.github/workflows/docs-deploy.yml` replaces `docs.yml`: the family caller adds a `sync-check` job, a pull-request build trigger, and `site.config.js` in the path filter while the deploy stays gated to `main`. Live references and the changelog fragment name the new lane.
+- [x] `src/worker.mjs`: a short worker stream is refused as `worker_protocol` with both counts before the first receipt or send. A child that answered once for two events used to settle the first event, so a partial plan could dial; `test/worker-wire.test.mjs` holds a spy rendering that proves no call happened.
+- [x] The generated `docs/apps.md` stays out because coreforge now fixes the generator (`dhaupin/coreforge#521`): `app` is a protected CLI verb and `coreforge.provider`, `coreforge.providers`, `coreforge.plan` and `coreforge.recipe` stay the tool's namespace. `docs/packages.md` stays out because this tree has no `docs.packages` and no npm workspace roster.
+
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
 - **0.9.0 remains available**: on npm (`v0.9.0` at `9fe2d7d`), GitHub release with the same tarball. The trusted publisher is configured for `publish.yml`, and the 1.0.0 tag run's `verify` leg passed, so the 0.x provenance gap is not on the current path.
