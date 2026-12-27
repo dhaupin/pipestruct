@@ -325,3 +325,16 @@ test('readJsonFile can refuse a symlink while the default still follows one', (t
   assert.deepEqual(readJsonFile(link, 'bad_event').value, { ok: true });
   assert.throws(() => readJsonFile(link, 'bad_event', { noFollow: true }), code('bad_event'));
 });
+
+test('readJsonFile refuses a dangling symlink under noFollow without waiting for open', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-dangling-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const link = join(dir, 'gone.json');
+  try {
+    symlinkSync(join(dir, 'absent.json'), link);
+  } catch {
+    t.skip('symlinks are not available');
+    return;
+  }
+  assert.throws(() => readJsonFile(link, 'bad_event', { noFollow: true }), code('bad_event'));
+});

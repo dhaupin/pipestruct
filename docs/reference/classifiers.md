@@ -231,7 +231,7 @@ const { sent, deferred } = await sendReads(plan, transport, {
 - **The transport sees `headers['if-none-match']`.** A transport that ignores the header still gets a `200`, so the cache degrades to single-flight and storing rather than breaking.
 - **The cap evicts the oldest entry.** A cache is not a budget: forgetting a cached body costs a call, and forgetting a spend costs a limit.
 
-`test/response-cache.test.mjs` is the proof: two identical reads are one call, a cached etag revalidates and a 304 reuses the body, a 304 without an etag is refused, a response without an etag is not cached, the subject is in the key, a full budget still revalidates a conditional read, the in-flight cap applies to reads, and a custom cache key or a malformed stored status is refused.
+`test/response-cache.test.mjs` is the proof: two identical reads are one call, a cached etag revalidates and a 304 reuses the body, a 304 without an etag is refused, a response without an etag is not cached, the subject is in the key, a full budget still revalidates a conditional read, the in-flight cap applies to reads, and a custom cache key or a malformed stored status is refused. A cache loader has no timer: its `run` loader is the transport call, a loader that never settles is a transport that never settles, and the deadline belongs to the caller. The frame does not add a clock to the cache.
 
 ## What a registry will not take twice: `immutableKey`
 
