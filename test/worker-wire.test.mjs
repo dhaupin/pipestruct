@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -316,8 +316,10 @@ test('a foreign pack still needs an entry that exists inside the pack', () => {
     { name: 'wire-demo' },
     { name: 'wire-demo', entry: 'ghost.py' },
     { name: 'wire-demo', entry: '../outside.py' },
+    { name: 'wire-demo', entry: 'subdir' },
   ]) {
     const dir = mkdtempSync(join(tmpdir(), 'pipestruct-foreign-entry-'));
+    if (manifest.entry === 'subdir') mkdirSync(join(dir, 'subdir'));
     writeFileSync(join(dir, 'pack.json'), JSON.stringify(manifest));
     writeFileSync(join(dir, 'worker.json'), JSON.stringify({ command: ['pipestruct-no-such-binary-xyz'] }));
     const eventsPath = join(dir, 'events.json');
