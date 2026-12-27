@@ -114,7 +114,15 @@ const main = async () => {
     die('bad_manifest', `${packPath} appliesTo is not a function`);
   }
 
-  const announced = typeof packId === 'string' ? packId : show(packId ?? 'nothing');
+  // A pack id is a name, and the manifest name it must match is a string.
+  // `show` used to turn a non-string id into a string the parent could compare,
+  // so an id of `7` passed a pack named `"7"` while the in-process loader
+  // refused the same entry. Refuse here, before `ready`, so a non-string id
+  // cannot wear the manifest's name.
+  if (typeof packId !== 'string' || packId.length === 0) {
+    die('worker_mismatch', `${packPath}: entry id is ${show(packId ?? 'nothing')}, not a name`);
+  }
+  const announced = packId;
   const name = announced;
   emit({ kind: 'ready', worker: 1, id: announced });
 
