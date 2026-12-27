@@ -30,13 +30,30 @@ function childEnv() {
   return env;
 }
 
-function assertEventList(events, where) {
+function copyEventList(events, where) {
   if (!Array.isArray(events)) refuse('bad_event', `${where} needs a list of events`);
-  for (let index = 0; index < events.length; index += 1) {
-    // A sparse list has a slot that map skips, so the child would be asked
-    // fewer questions than the caller thinks it handed over.
-    if (!(index in events)) refuse('bad_event', `${where} event list has an empty slot at ${index}`);
+  let length;
+  try {
+    length = events.length;
+  } catch (error) {
+    refuse('bad_event', `${where} event list could not be read: ${errorText(error)}`);
   }
+  if (!Number.isInteger(length) || length < 0) {
+    refuse('bad_event', `${where} event list has no length`);
+  }
+  const copy = [];
+  for (let index = 0; index < length; index += 1) {
+    try {
+      // A sparse list has a slot that map skips, so the child would be asked
+      // fewer questions than the caller thinks it handed over.
+      if (!(index in events)) refuse('bad_event', `${where} event list has an empty slot at ${index}`);
+      copy.push(events[index]);
+    } catch (error) {
+      if (isRefusal(error)) throw error;
+      refuse('bad_event', `${where} event list could not be read: ${errorText(error)}`);
+    }
+  }
+  return copy;
 }
 
 function assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler }) {
@@ -136,7 +153,7 @@ export function runWorker(options = {}) {
     mode = 'live',
   } = assertOptions(options, 'runWorker');
   if (typeof packDir !== 'string' || packDir.length === 0) refuse('bad_manifest', 'runWorker needs a pack directory');
-  assertEventList(events, 'runWorker');
+  const list = copyEventList(events, 'runWorker');
   assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler });
   const permissions = workerPermissions(traveler);
   const manifestPath = join(packDir, 'pack.json');
@@ -167,7 +184,7 @@ export function runWorker(options = {}) {
   // The child decides on the event the frame records, not on whatever the
   // caller wrote. Normalize before the wire, because a pack in another process
   // cannot be handed a different event than the same pack would see in process.
-  const normalized = events.map(normalizeEvent);
+  const normalized = list.map(normalizeEvent);
   const decisions = exchange({
     command: [process.execPath, CHILD, entry],
     init: {
@@ -372,12 +389,12 @@ export function runForeignWorker(options = {}) {
   if (label !== null && (typeof label !== 'string' || !label || label.includes('\0'))) {
     refuse('bad_usage', 'a foreign worker label is a non-empty string without a NUL');
   }
-  assertEventList(events, 'a foreign worker');
+  const list = copyEventList(events, 'a foreign worker');
   assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler });
   const permissions = workerPermissions(traveler);
   if (fabric) assertTravelerDecide(traveler, id);
 
-  const normalized = events.map(normalizeEvent);
+  const normalized = list.map(normalizeEvent);
   const decisions = exchange({
     command: argvCopy,
     init: {

@@ -16,8 +16,27 @@ from pipestruct.refusals import Refusal  # noqa: E402
 from pipestruct.table import pack_from_table  # noqa: E402
 
 
+def _reject_constant(value):
+    # `json` accepts NaN and Infinity by default. They are not JSON, and the
+    # JavaScript parent rejects the line they produce, so the port refuses the
+    # document here rather than putting a value on the wire that the other
+    # implementation cannot parse.
+    raise ValueError("not JSON: %s" % value)
+
+
+def _loads(text):
+    return json.loads(text, parse_constant=_reject_constant)
+
+
 def emit(message):
-    sys.stdout.write(json.dumps(message) + "\n")
+    try:
+        line = json.dumps(message, allow_nan=False)
+    except (TypeError, ValueError):
+        line = '{"kind":"refused","code":"worker_protocol","detail":"a worker message could not be serialized"}'
+        sys.stdout.write(line + "\n")
+        sys.stdout.flush()
+        sys.exit(2)
+    sys.stdout.write(line + "\n")
     sys.stdout.flush()
 
 
@@ -32,7 +51,7 @@ def main():
         die("worker_protocol", "no init message")
 
     try:
-        init = json.loads(lines.pop(0))
+        init = _loads(lines.pop(0))
     except ValueError:
         die("worker_protocol", "the first message was not JSON")
     if not isinstance(init, dict):
@@ -52,7 +71,7 @@ def main():
     label = init.get("pack")
     try:
         with open(label, encoding="utf-8") as handle:
-            pack = pack_from_table(json.load(handle))
+            pack = pack_from_table(_loads(handle.read()))
     except (OSError, ValueError, Refusal) as error:
         die("bad_manifest", "%s: %s" % (label, error))
 
@@ -60,7 +79,7 @@ def main():
 
     for line in lines:
         try:
-            message = json.loads(line)
+            message = _loads(line)
         except ValueError:
             die("worker_protocol", "an event was not JSON")
         if not isinstance(message, dict):

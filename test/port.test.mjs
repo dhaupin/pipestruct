@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -574,4 +574,23 @@ print(json.dumps(out))
   assert.equal(result.error, undefined, 'python3 is not on PATH');
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(JSON.parse(result.stdout), ['bad_event', ['e1', 'e2']]);
+});
+
+test('the Python child refuses a table carrying a JSON constant it cannot send', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-python-nan-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const table = join(dir, 'pack.json');
+  writeFileSync(table, '{"id":"nan","rules":[],"fallback":{"verdict":"HELD","action":"forward","reason":"x","extra":{"x":NaN}}}');
+  const init = { kind: 'init', worker: 1, role: 'packs', permissions: ['observe', 'decide'], pack: table };
+  const event = { kind: 'event', event: { id: 'e1', class: 'serial', seq: 0, payload: {} } };
+  const result = spawnSync('python3', [join(portDir, 'pipestruct', 'worker.py')], {
+    cwd: portDir,
+    input: `${JSON.stringify(init)}\n${JSON.stringify(event)}\n`,
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 2, result.stderr);
+  assert.doesNotMatch(result.stdout, /:NaN/, 'a value JSON cannot carry never reaches the wire as a value');
+  const messages = result.stdout.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line));
+  assert.equal(messages[0].kind, 'refused');
+  assert.equal(messages[0].code, 'bad_manifest');
 });

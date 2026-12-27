@@ -701,3 +701,22 @@ export default {
   assert.match(run.stdout, /\{"kind":"refused","code":"worker_protocol"/, 'the refusal was on the wire before exit');
   assert.ok(run.stdout.length > 1000000, 'the decision before the refusal was not truncated');
 });
+
+test('a worker event list whose length getter throws is bad_event, not a stack', () => {
+  const hostile = new Proxy([], {
+    get(target, property, receiver) {
+      if (property === 'length') throw new Error('length boom');
+      return Reflect.get(target, property, receiver);
+    },
+  });
+  assert.throws(
+    () => runForeignWorker({
+      id: 'wire-demo',
+      command: ['node', '-e', 'process.exit(0)'],
+      events: hostile,
+      rendering: rendering(),
+      budget: createBudget(2),
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_event',
+  );
+});
