@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-27 (thirty-sixth refresh, packstruct 1.3.0 pinned at #306: 956 tests, version 1.0.0, doctor PASS, the `pipe` profile published there, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-27 (thirty-seventh refresh: 962 tests, version 1.1.1, doctor PASS, v1.1.1 tagged and published, two lint fixes folded into the patch)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1124,9 +1124,15 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `src/worker.mjs`: a short worker stream is refused as `worker_protocol` with both counts before the first receipt or send. A child that answered once for two events used to settle the first event, so a partial plan could dial; `test/worker-wire.test.mjs` holds a spy rendering that proves no call happened.
 - [x] The generated `docs/apps.md` stays out because coreforge now fixes the generator (`dhaupin/coreforge#521`): `app` is a protected CLI verb and `coreforge.provider`, `coreforge.providers`, `coreforge.plan` and `coreforge.recipe` stay the tool's namespace. `docs/packages.md` stays out because this tree has no `docs.packages` and no npm workspace roster.
 
+## 1.1.1 - the lint/loader pass (2026-12-27, promoted at #313, #315 and #318)
+- [x] `src/lint.mjs`: a pack entry that is a directory or a FIFO is `bad_manifest` in the lint, not only in the runner. The manifest check proved existence and confinement and not the shape `statSync` names.
+- [x] `src/lint.mjs`: any entry named `pack.json` marks a pack. The walk tested `Dirent.isFile()`, which is false for a directory, a leaf link, a FIFO and a device, so a malformed manifest was walked past while `loadPack` refused the same directory.
+- [x] `test/lint-cli.test.mjs` pins both, and `test/worker-wire.test.mjs` adds the directory entry to the CLI cases that already hold a missing entry and an escaping one.
+- [x] `version:set 1.1.1` folds both fragments, the announcement post is live, and no new surface, wire or vocabulary ships.
+
 ## Queue watch (autopilot)
-- **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.
+- **1.1.1 is published and released**: `v1.1.1` tagged at `6e6b984` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.1.1. 1.1.0 and 1.0.0 remain available.
 - **0.9.0 remains available**: on npm (`v0.9.0` at `9fe2d7d`), GitHub release with the same tarball. The trusted publisher is configured for `publish.yml`, and the 1.0.0 tag run's `verify` leg passed, so the 0.x provenance gap is not on the current path.
 - Zero open issues. The three Dependabot PRs are taken as one tested PR: `actions/checkout` 4 to 7.0.1, `actions/setup-node` 4 to 7.2.0, and the freestruct docs lane 1.5 to 1.6. The action pins match what `publish.yml` has run since 0.9.0, so the tag lane already proves them.
 - Nothing from packstruct is waiting on us; its `entry` rule is answered (required), and packstruct 1.4.0 publishes the `worker` profile, so the shipped foreign pack is `packs/public/pipe-python-rules`. coreforge 1.11.0 is installed and the lane is re-rendered; the only lane gap left is the 0.x token-provenance check for a manual cut, and 1.x is OIDC, so it is not on the path.
-- Next pass through the clay: a 1.1.x patch, or the next extension-surface hardening pass. The shipped foreign pack is done.
+- Next pass through the clay: the next extension-surface hardening pass. The shipped foreign pack is done and the two lint doors are closed.
