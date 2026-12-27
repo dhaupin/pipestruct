@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (two-hundred-twenty-seventh and two-hundred-twenty-eighth hardening passes promoted at #295, `a4c60b36`: 953 tests, version 1.0.0, doctor PASS, hundred and twenty-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-27 (thirty-sixth refresh, packstruct 1.3.0 pinned at #306: 956 tests, version 1.0.0, doctor PASS, the `pipe` profile published there, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -34,7 +34,7 @@ The queue is ordered so that no item needs a later item to be true. P0 needs no 
 
 ### P1 - the spec surface (no harness needed)
 
-- [ ] `packstruct/profiles/pipe.md` plus the section 3 row. Write it the way `scenario.md` is written: declare the module shape here, link to the authoritative contract in this repo, never copy it. Gate: `npx packstruct lint packs/` over this repo's own packs.
+- [x] `packstruct/profiles/pipe.md` plus the section 3 row. Write it the way `scenario.md` is written: declare the module shape here, link to the authoritative contract in this repo, never copy it. Done in packstruct 1.3.0 (`#147`, SPEC v1.4.0 row 10); this repo pins 1.3.0 in #306, and `test/packstruct.test.mjs` reads the installed page. Gate: `npx packstruct lint packs/` over this repo's own packs.
 - [x] `docs/reference/pipe-contract.md`, the host-owned authority: what `ctx` carries, the five normative properties from PRD section 6, the verdict vocabulary, the ledger shape, and the two honest non-verdicts. Done: the page ships, and `npm run lint:docs` is green over it.
 - [x] `spec/refusals.json` with namespaced `pipestruct_*` codes, and a `src/refusals.mjs` that refuses to emit an unregistered code. Copy monoforge's shape: a typo cannot become a logged refusal. Exit codes 0/1/2. Done: 23 codes registered, and an unregistered code raises `unregistered_code` rather than logging.
 - [x] `spec/trace.md`: the trace record, the three postures (live, simulate, audit), and the four disclosure tiers, with the rule that a tier never widens silently. The trace shape is a marker (`trace: 1`), because a replay that disagrees with its record is the failure mode worth naming.
