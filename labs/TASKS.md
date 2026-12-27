@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (two-hundred-eleventh through two-hundred-nineteenth hardening passes promoted at #287, `b9b5b79`: 938 tests, version 1.0.0, doctor PASS, hundred and eighteen changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (two-hundred-twentieth through two-hundred-twenty-third hardening passes staged after #288, `62e5414`: 946 tests, version 1.0.0, doctor PASS, hundred and nineteen changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1095,6 +1095,12 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `src/worker-child.mjs`: a thrown refusal whose fields throw is `worker_failed`, not a child stack.
 - [x] `src/cache.mjs` and the connector gate: a flight reads its entry at start, and only `run` may be async.
 - [x] `src/surface.mjs`: a linked `package.json` does not decide the entry module type.
+- [x] Tests and docs cover each edge; no version change and no tag.
+
+## 1.1.0 - hardening passes two-hundred-twentieth through two-hundred-twenty-third (2026-12-21)
+- [x] `connectors/github-rest/gate.js`: a transport response has a status from 100 to 599 and headers as an object or null, on reads, writes and cache flights.
+- [x] `src/worker-child.mjs`: each line is written before exit, so a refusal cannot be lost in a queued stdout buffer.
+- [x] `src/worker.mjs`: a throwing traveler id or assert getter is `unknown_traveler`, and assert is read once.
 - [x] Tests and docs cover each edge; no version change and no tag.
 
 ## Queue watch (autopilot)

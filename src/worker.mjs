@@ -7,7 +7,7 @@ import { assertDecision } from './contract.mjs';
 import { PERMISSION } from './fabric.mjs';
 import { normalizeEvent, runPipe } from './harness.mjs';
 import { LAYER } from './layers.mjs';
-import { payloadJson, readJsonFile, assertOptions, refuse, errorText, show } from './refusals.mjs';
+import { payloadJson, readJsonFile, assertOptions, isRefusal, refuse, errorText, show } from './refusals.mjs';
 import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
 
 const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
@@ -45,12 +45,38 @@ function assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler }) 
   if (guard !== null && typeof guard !== 'function') refuse('bad_usage', 'a worker guard is a function');
   if (fabric !== null && (typeof fabric !== 'object' || Array.isArray(fabric))) refuse('bad_usage', 'a worker fabric is an object');
   if (traveler !== null) {
-    if (typeof traveler !== 'object' || typeof traveler.id !== 'string' || traveler.id.length === 0) {
+    if (typeof traveler !== 'object') refuse('unknown_traveler', 'a worker traveler handle names its id');
+    let id;
+    try {
+      id = traveler.id;
+    } catch (error) {
+      refuse('unknown_traveler', `a worker traveler id could not be read: ${errorText(error)}`);
+    }
+    if (typeof id !== 'string' || id.length === 0) {
       refuse('unknown_traveler', 'a worker traveler handle names its id');
     }
-    if (fabric && typeof traveler.assert !== 'function') {
-      refuse('unknown_traveler', 'a worker traveler under a fabric has assert()');
-    }
+  }
+}
+
+// The traveler is extension code, so `assert` is read once and called through
+// that copy. Reading it at validation and again at the gate let a stateful
+// getter show a function to the check and throw at the call.
+function assertTravelerDecide(traveler, name) {
+  if (!traveler) refuse('unknown_traveler', `pipe ${name} needs a traveler`);
+  let assert;
+  try {
+    assert = traveler.assert;
+  } catch (error) {
+    refuse('unknown_traveler', `a worker traveler assert could not be read: ${errorText(error)}`);
+  }
+  if (typeof assert !== 'function') {
+    refuse('unknown_traveler', 'a worker traveler under a fabric has assert()');
+  }
+  try {
+    assert.call(traveler, PERMISSION.DECIDE, `pipe:${name}`);
+  } catch (error) {
+    if (isRefusal(error)) throw error;
+    refuse('unknown_traveler', `a worker traveler assert failed: ${errorText(error)}`);
   }
 }
 
@@ -136,10 +162,7 @@ export function runWorker(options = {}) {
   // than by a rule about imports.
   assertSurface(entry, { name });
 
-  if (fabric) {
-    if (!traveler) refuse('unknown_traveler', `pipe ${name} needs a traveler`);
-    traveler.assert(PERMISSION.DECIDE, `pipe:${name}`);
-  }
+  if (fabric) assertTravelerDecide(traveler, name);
 
   // The child decides on the event the frame records, not on whatever the
   // caller wrote. Normalize before the wire, because a pack in another process
@@ -352,10 +375,7 @@ export function runForeignWorker(options = {}) {
   assertEventList(events, 'a foreign worker');
   assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler });
   const permissions = workerPermissions(traveler);
-  if (fabric) {
-    if (!traveler) refuse('unknown_traveler', `pipe ${id} needs a traveler`);
-    traveler.assert(PERMISSION.DECIDE, `pipe:${id}`);
-  }
+  if (fabric) assertTravelerDecide(traveler, id);
 
   const normalized = events.map(normalizeEvent);
   const decisions = exchange({

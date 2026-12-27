@@ -644,3 +644,60 @@ process.stdout.write('null\\n');
     (error) => error instanceof PipeRefusal && error.code === 'worker_protocol',
   );
 });
+
+test('a traveler id getter that throws is unknown_traveler, not a stack', () => {
+  const traveler = { get id() { throw new Error('id boom'); } };
+  assert.throws(
+    () => runForeignWorker({
+      id: 'wire-demo',
+      command: ['node', '-e', 'process.exit(0)'],
+      events: [events[0]],
+      rendering: rendering(),
+      budget: createBudget(2),
+      traveler,
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'unknown_traveler',
+  );
+});
+
+test('a traveler assert getter that throws is unknown_traveler, not a stack', () => {
+  const traveler = {
+    id: 't1',
+    get assert() { throw new Error('assert boom'); },
+  };
+  assert.throws(
+    () => runForeignWorker({
+      id: 'wire-demo',
+      command: ['node', '-e', 'process.exit(0)'],
+      events: [events[0]],
+      rendering: rendering(),
+      budget: createBudget(2),
+      fabric: {},
+      traveler,
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'unknown_traveler',
+  );
+});
+
+test('a child refusal after a large decision still reaches the parent before exit', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-worker-flush-'));
+  const entry = join(dir, 'index.mjs');
+  writeFileSync(entry, `
+export default {
+  id: 'flush-demo',
+  decide() {
+    return { verdict: 'HELD', action: 'forward', reason: 'x'.repeat(1000000) };
+  },
+};
+`);
+  const init = { kind: 'init', worker: 1, role: 'packs', permissions: ['observe', 'decide'], pack: entry };
+  const event = { kind: 'event', event: { id: 'e1', class: 'serial', seq: 0, payload: {} } };
+  const run = spawnSync(process.execPath, [join(root, 'src', 'worker-child.mjs'), entry], {
+    input: `${JSON.stringify(init)}\n${JSON.stringify(event)}\n${JSON.stringify({ kind: 'nope' })}\n`,
+    encoding: 'utf8',
+    maxBuffer: 20 * 1024 * 1024,
+  });
+  assert.equal(run.status, 2, run.stderr);
+  assert.match(run.stdout, /\{"kind":"refused","code":"worker_protocol"/, 'the refusal was on the wire before exit');
+  assert.ok(run.stdout.length > 1000000, 'the decision before the refusal was not truncated');
+});

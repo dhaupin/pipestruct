@@ -1,0 +1,6 @@
+### Security
+- **A transport response is a response at both doors** (`connectors/github-rest/gate.js`): a response was copied but never checked, so a transport that returned `null`, a bare string or `{ status: '200' }` was recorded as a sent call with no usable reply. A response now has a whole-number status from 100 to 599 and headers as an object or null, on a write as well as a read, and a cache flight crosses the same door.
+- **A child writes its lines before it exits** (`src/worker-child.mjs`): `process.stdout.write` is queued on a pipe, so a later `process.exit` could drop the refusal that caused the exit. The known case is a large decision followed by a malformed message: the parent saw a truncated stream and no refusal. Each line is now written synchronously.
+### Fixed
+- **A worker traveler id or assert getter that throws is `unknown_traveler`** (`src/worker.mjs`): validation read `traveler.id` and `traveler.assert` directly, and the gate read `assert` again, so a stateful getter could pass the check and throw at the call. The id is read once behind a guard, and `assert` is read once and called through that copy.
+- **Tests**: `test/response-cache.test.mjs`, `test/worker-wire.test.mjs`; `spec/SPEC.md`, `spec/worker.md`, `docs/reference/runtime.md` and `docs/reference/pipe-contract.md` record the rules.

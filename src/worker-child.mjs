@@ -3,6 +3,7 @@
 // no credential, no fabric. Everything that makes a decision consequential
 // stays in the parent, so a pack that goes wrong here can only go wrong about
 // what it decided, never about what was recorded or what was sent.
+import { writeSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 import { errorText, show } from './refusals.mjs';
@@ -18,10 +19,14 @@ const emit = (message) => {
     // A pack can answer with a value JSON cannot carry. The child's job is to
     // report that on the wire, not to die with a stack and an empty stdout.
     line = '{"kind":"refused","code":"worker_protocol","detail":"a worker message could not be serialized"}';
-    process.stdout.write(`${line}\n`);
+    writeSync(1, `${line}\n`);
     process.exit(2);
   }
-  process.stdout.write(`${line}\n`);
+  // stdout is a pipe and `write` is queued, so a later `process.exit` can drop
+  // a decision that was already accepted. A synchronous write puts the line on
+  // the wire before the child leaves, which is what makes a refusal the child
+  // exits on still reach the parent.
+  writeSync(1, `${line}\n`);
 };
 
 const die = (code, detail) => {

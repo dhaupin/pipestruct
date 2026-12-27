@@ -308,6 +308,25 @@ function assertTransportRequest(entry, id) {
   }
 }
 
+// A transport answers with a response, and a response has a status. A
+// transport that returns null, a bare string or `{ status: '200' }` used to be
+// recorded as a sent call with no usable answer, so the receipt named a request
+// that never had a reply. The shape is checked at the transport door and at the
+// cache flight door, because both hand the gate a value from extension code.
+function assertResponseShape(response, id) {
+  if (response === null || typeof response !== 'object' || Array.isArray(response)) {
+    refuse('bad_event', `${id}: a transport response is an object`);
+  }
+  if (!Number.isInteger(response.status) || response.status < 100 || response.status > 599) {
+    refuse('bad_event', `${id}: a transport response status is a whole number from 100 to 599, got ${show(response.status)}`);
+  }
+  if (response.headers !== undefined && response.headers !== null
+    && (typeof response.headers !== 'object' || Array.isArray(response.headers))) {
+    refuse('bad_event', `${id}: transport response headers are an object or null`);
+  }
+  return response;
+}
+
 function copyResponse(response, id) {
   if (response === null || response === undefined) return response;
   if (typeof response !== 'object') return response;
@@ -653,7 +672,7 @@ export async function sendPlan(plan, transport, options = {}) {
         if (isRefusal(error)) throw error;
         refuse('transport_failed', `${entry.id}: the transport threw: ${errorText(error)}`);
       }
-      const response = copyResponse(rawResponse, entry.id);
+      const response = assertResponseShape(copyResponse(rawResponse, entry.id), entry.id);
       let wait;
       try {
         wait = backoff(response ?? {}, Math.floor(at / 1000));
@@ -843,7 +862,7 @@ export async function sendReads(plan, transport, options = {}) {
           if (isRefusal(error)) throw error;
           refuse('transport_failed', `${request.id}: the transport threw: ${errorText(error)}`);
         }
-        return { cached, response: copyResponse(rawResponse, request.id) };
+        return { cached, response: assertResponseShape(copyResponse(rawResponse, request.id), request.id) };
       };
       let flight;
       if (cacheKey) {
@@ -870,7 +889,7 @@ export async function sendReads(plan, transport, options = {}) {
       } catch (error) {
         refuse('bad_event', `${request.id}: a flight response could not be read: ${errorText(error)}`);
       }
-      const response = copyResponse(rawResponse, request.id);
+      const response = assertResponseShape(copyResponse(rawResponse, request.id), request.id);
       if (response === null || typeof response !== 'object' || Array.isArray(response)) {
         refuse('bad_event', `${request.id}: a cache flight carries a response object`);
       }
