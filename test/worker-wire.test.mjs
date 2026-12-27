@@ -413,6 +413,42 @@ test('a child that answers twice for one event is refused, not lined up by posit
   );
 });
 
+// Fewer answers than events used to settle the answers that did arrive, so the
+// first event could be forwarded before the missing one was found. The short
+// stream is now refused before the first receipt or the first dial.
+const short = (ready) => ['node', '-e', `
+const lines = require('node:fs').readFileSync(0, 'utf8').split('\\n').filter((line) => line.trim());
+process.stdout.write(JSON.stringify(${JSON.stringify(ready)}) + '\\n');
+process.stdout.write(JSON.stringify({ kind: 'decided', decision: { verdict: 'HELD', action: 'forward', reason: 'only one' } }) + '\\n');
+`];
+
+test('a child that answers once for two events is refused before anything settles', () => {
+  let sends = 0;
+  const spy = {
+    name: 'spy',
+    dials: true,
+    send: () => {
+      sends += 1;
+      return { ok: true, status: 200, headers: {}, body: 'ok' };
+    },
+  };
+  const two = [
+    { id: 'e1', key: 'a', class: 'serial', seq: 0, payload: {} },
+    { id: 'e2', key: 'b', class: 'serial', seq: 1, payload: {} },
+  ];
+  assert.throws(
+    () => runForeignWorker({
+      id: 'wire-demo',
+      command: short({ kind: 'ready', worker: 1, id: 'wire-demo' }),
+      events: two,
+      rendering: spy,
+      budget: createBudget(2),
+    }),
+    (error) => error.code === 'worker_protocol' && /1 decisions for 2 events/.test(error.detail),
+  );
+  assert.equal(sends, 0, 'the first event was not settled before the short stream was noticed');
+});
+
 // The Python child read the first line and called `.get` on it. A line that was
 // `null` was an AttributeError with a traceback and an empty stdout, which is
 // neither a refusal nor a decision: the parent sees exit 1 and nothing to read.

@@ -57,7 +57,7 @@ This is a capability boundary, not a memory sandbox: the child runs as the same 
 | a line that is JSON but not an object (`null`, a number, a string, an array) | `worker_protocol`, naming the line, in both directions |
 | a first line that is not `ready` | `worker_protocol`, unless the first line is the child's own `refused` |
 | a kind other than `ready`, `decided`, `refused` or `done`, or any message after `done` | `worker_protocol` |
-| more `decided` lines than `event` lines | `worker_protocol`, with both counts |
+| more or fewer `decided` lines than `event` lines | `worker_protocol`, with both counts, before anything is settled |
 | `ready` with another id, no id, an empty id or a non-string id | `worker_mismatch` |
 | `ready` with another worker version | `worker_protocol` |
 | nothing before the timeout | `worker_timeout` |
@@ -96,5 +96,5 @@ A pack directory declares its child in `worker.json`, beside `pack.json`:
 ## Not covered in `worker: 1`
 
 - **One process per run.** The wire has no pooling and no backpressure beyond the timeout. A long-lived worker that serves many pipes is a later version, and it needs a session id before it needs anything else.
-- **No streaming decisions.** One `decided` per `event`, in order. A child that answers out of order is `worker_protocol`, and so is a child that answers more than once per event: the parent matches answers by position, so a surplus would shift every later answer onto the wrong event. The parent refuses the surplus before it settles a single decision.
+- **No streaming decisions.** One `decided` per `event`, in order. A child that answers out of order is `worker_protocol`, and so is a child that answers more or fewer times than it was asked: the parent matches answers by position, so a surplus would shift every later answer onto the wrong event, and a short stream used to settle the answers it did send before the missing one was found. The parent compares the two counts before it settles a single decision.
 - **No child-to-parent calls.** The child cannot ask the frame anything. A decision that needs more than the event is a decision that belongs in the parent.

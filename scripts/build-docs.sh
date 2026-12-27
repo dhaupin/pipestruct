@@ -3,7 +3,7 @@
 # Invoke as: sh ./scripts/build-docs.sh   (hosted builders drop the executable bit)
 # Expects: ruby + bundler (Gemfile lives inside docs/) and node >= 20.
 # Pagefind via npx fallback is local-dev OK only; CI uses the musl tarball
-# (the npx path died in CI once - see .github/workflows/docs.yml note).
+# (the npx path died in CI once - see .github/workflows/docs-deploy.yml note).
 set -e
 cd "$(dirname "$0")/.."
 ( cd docs && bundle exec jekyll build )
