@@ -23,3 +23,25 @@ test('a verb that needs no options still answers with none', () => {
   assert.equal(verbTable.tiers().ok, true);
   assert.equal(verbTable.refusals().ok, true);
 });
+
+test('a dangling worker.json is bad_manifest, not an in-process pack', async (t) => {
+  const { mkdtempSync, rmSync, symlinkSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-dangling-worker-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, 'pack.json'), JSON.stringify({ name: 'p', title: 'p', entry: 'index.mjs' }));
+  writeFileSync(join(dir, 'index.mjs'), "export default { id: 'p', title: 'p', properties: [], decide() { return { verdict: 'HELD', action: 'forward', reason: 'ok' }; } };\n");
+  const events = join(dir, 'events.json');
+  writeFileSync(events, '[]');
+  try {
+    symlinkSync(join(dir, 'gone.json'), join(dir, 'worker.json'));
+  } catch {
+    t.skip('symlinks are not available');
+    return;
+  }
+  await assert.rejects(
+    verbTable.run({ packDir: dir, eventsPath: events }),
+    code('bad_manifest'),
+  );
+});

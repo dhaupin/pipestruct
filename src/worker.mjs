@@ -7,7 +7,7 @@ import { assertDecision } from './contract.mjs';
 import { PERMISSION } from './fabric.mjs';
 import { normalizeEvent, runPipe } from './harness.mjs';
 import { LAYER } from './layers.mjs';
-import { payloadJson, readJsonFile, assertOptions, isRefusal, refuse, errorText, show } from './refusals.mjs';
+import { payloadJson, readJsonFile, assertOptions, isRefusal, pathExists, refuse, errorText, show } from './refusals.mjs';
 import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
 
 const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
@@ -157,7 +157,7 @@ export function runWorker(options = {}) {
   assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler });
   const permissions = workerPermissions(traveler);
   const manifestPath = join(packDir, 'pack.json');
-  if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
+  if (!pathExists(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
   const manifest = readJsonFile(manifestPath, 'bad_manifest', { noFollow: true }).value;
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
     refuse('bad_pack', `${manifestPath}: pack.json is not an object`);

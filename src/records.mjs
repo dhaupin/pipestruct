@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { copyFrozen } from './copy.mjs';
-import { assertOptions, readJsonFile, refuse, show } from './refusals.mjs';
+import { assertOptions, pathExists, readJsonFile, refuse, show } from './refusals.mjs';
 import { fromJSON } from './trace.mjs';
 
 // A trace is a receipt, and `.this` already has a shape for one: a record is
@@ -201,15 +201,29 @@ export function actionOf(trace) {
   } catch (error) {
     refuse('trace_missing', `an action could not read the entries list: ${show(error)}`);
   }
-  if (!Array.isArray(entries)
-    || entries.some((entry) => !entry || typeof entry !== 'object' || Array.isArray(entry))) {
+  let length;
+  try {
+    length = entries.length;
+  } catch (error) {
+    refuse('trace_missing', `an action could not read the entries list: ${show(error)}`);
+  }
+  if (!Array.isArray(entries) || !Number.isInteger(length) || length < 0) {
     refuse('trace_missing', 'an action is read from a trace with an entries list of objects');
+  }
+  // `some` and `for...of` skip a hole, so a sparse list passed the shape check
+  // and then handed the loop an undefined entry. Read every index explicitly.
+  for (let index = 0; index < length; index += 1) {
+    const entry = entries[index];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      refuse('trace_missing', 'an action is read from a trace with an entries list of objects');
+    }
   }
   const actions = new Set();
   // One pass: a plan names a decision, and a settle names what happened. A
   // forward that settled as a deferral never made the call, so a run whose
   // only forwards deferred is a deferral however the plans read.
-  for (const entry of entries) {
+  for (let index = 0; index < length; index += 1) {
+    const entry = entries[index];
     if (entry.phase === 'plan') {
       if (!SEVERITY.includes(entry.action)) {
         refuse('trace_missing', `a plan action is one of ${SEVERITY.join(', ')}, got ${show(entry.action)}`);
@@ -273,7 +287,7 @@ export function recipeFor(packDir, options = {}) {
   const recipeProducer = assertName('a recipe producer', producer);
   const recipeForge = assertName('a recipe forge', forge);
   const manifestPath = join(packDir, 'pack.json');
-  if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
+  if (!pathExists(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
   const { bytes, value: manifest } = readJsonFile(manifestPath, 'bad_manifest', { noFollow: true });
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
     refuse('bad_manifest', `${manifestPath} is not a manifest object`);
@@ -367,7 +381,16 @@ export function fanoutFor(options = {}) {
   if (typeof action !== 'string' || !ACTION_ID.test(action)) {
     refuse('bad_usage', 'a fan-out names its action with a non-empty id of letters, digits, dot, underscore, colon or dash');
   }
-  if (!Array.isArray(traces) || traces.length === 0) {
+  if (!Array.isArray(traces)) {
+    refuse('bad_usage', 'a fan-out needs at least one trace, because an action with no attempt is a claim with no evidence');
+  }
+  let tracePaths;
+  try {
+    tracePaths = Array.from(traces);
+  } catch (error) {
+    refuse('bad_usage', `a fan-out could not read its traces: ${show(error)}`);
+  }
+  if (tracePaths.length === 0) {
     refuse('bad_usage', 'a fan-out needs at least one trace, because an action with no attempt is a claim with no evidence');
   }
   if (typeof location !== 'string' || location.length === 0) {
@@ -375,7 +398,7 @@ export function fanoutFor(options = {}) {
   }
   const fanoutBy = assertName('a fan-out by', by);
   const fanoutProducer = assertName('a fan-out producer', producer);
-  const attempts = traces.map((path) => {
+  const attempts = tracePaths.map((path) => {
     const { hash, trace } = readTrace(path);
     const plans = trace.entries.filter((entry) => entry.phase === 'plan');
     const settles = trace.entries.filter((entry) => entry.phase === 'settle');

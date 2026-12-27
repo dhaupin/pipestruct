@@ -15,7 +15,7 @@ import { createRenderings, resolveRendering } from './renderings.mjs';
 import { runPipe } from './harness.mjs';
 import { readWorkerSpec, runForeignWorker } from './worker.mjs';
 import { fanoutFor, recordsFor } from './records.mjs';
-import { CODES, PREFIX, isRefusal, readJsonFile, refuse, writeBytesFile, writeJsonFile, errorText } from './refusals.mjs';
+import { CODES, PREFIX, isRefusal, pathExists, readJsonFile, refuse, writeBytesFile, writeJsonFile, errorText } from './refusals.mjs';
 import { TIERS } from './tiers.mjs';
 import { AGENT_TOOLS, PERMISSION_MODES, agentFromFile } from './agent.mjs';
 
@@ -222,10 +222,10 @@ const verbs = {
       refuse('bad_usage', 'pipestruct run --trace <file>');
     }
     const manifestPath = join(packDir, 'pack.json');
-    if (!existsSync(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
+    if (!pathExists(manifestPath)) refuse('bad_manifest', `${packDir} has no pack.json`);
     // A pack may be decided elsewhere (`spec/worker.md`). The manifest still
     // names the pipe, so the registry gate and the id check are unchanged.
-    const foreign = existsSync(join(packDir, 'worker.json')) ? readWorkerSpec(packDir) : null;
+    const foreign = pathExists(join(packDir, 'worker.json')) ? readWorkerSpec(packDir) : null;
     // The in-process loader checks the manifest it reads. A foreign pack used
     // to skip that door and read `.name` off whatever pack.json parsed to, so a
     // document that was `null` was a TypeError out of `run` rather than a
@@ -318,7 +318,7 @@ const verbs = {
     // A pack decided elsewhere replays the same way it runs: the child answers
     // the recorded events and this engine settles them, so the determinism
     // claim covers the wire rather than only the in-process path.
-    const foreign = existsSync(join(packDir, 'worker.json')) ? readWorkerSpec(packDir) : null;
+    const foreign = pathExists(join(packDir, 'worker.json')) ? readWorkerSpec(packDir) : null;
     const foreignName = foreign ? manifestName(packDir) : null;
     const pack = foreign ? null : await loadPack(packDir);
     const renderings = createRenderings();

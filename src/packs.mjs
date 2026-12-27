@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { copyFrozen } from './copy.mjs';
-import { errorText, readJsonFile, refuse, show } from './refusals.mjs';
+import { errorText, pathExists, readJsonFile, refuse, show } from './refusals.mjs';
 import { isHook } from './hooks.mjs';
 import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
 
@@ -11,7 +11,7 @@ import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
 export async function loadPack(dir) {
   if (typeof dir !== 'string' || dir.length === 0) refuse('bad_manifest', 'a pack is loaded from a directory');
   const manifestPath = join(dir, 'pack.json');
-  if (!existsSync(manifestPath)) refuse('bad_manifest', `${dir} has no pack.json`);
+  if (!pathExists(manifestPath)) refuse('bad_manifest', `${dir} has no pack.json`);
 
   const manifest = readJsonFile(manifestPath, 'bad_manifest', { noFollow: true }).value;
   if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
