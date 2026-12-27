@@ -7,7 +7,7 @@ date: 2026-12-19
 last_modified_at: 2026-12-19
 permalink: reference/agents
 layout: default
-version: 1.1.0
+version: 1.1.1
 ---
 
 # Agents

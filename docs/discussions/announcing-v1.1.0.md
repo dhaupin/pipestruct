@@ -3,7 +3,7 @@ permalink: discussions/announcing-v1.1.0/
 layout: default
 title: Announcing pipestruct v1.1.0
 description: pipestruct v1.1.0 ships a pack whose decision lives in Python, publishes the worker profile with packstruct 1.4.0, and runs a worker command from the pack it belongs to.
-version: 1.1.0
+version: 1.1.1
 ---
 
 # Announcing pipestruct v1.1.0
