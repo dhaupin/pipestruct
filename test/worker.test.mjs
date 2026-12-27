@@ -173,6 +173,20 @@ export default {
   );
 });
 
+test('a numeric sandbox id cannot wear the manifest name', () => {
+  const packDir = makePack('7', `
+export default {
+  id: 7,
+  decide() { return { verdict: 'HELD', action: 'forward', reason: 'numeric id' }; },
+};
+`);
+
+  assert.throws(
+    () => runWorker({ packDir, events: [event()], rendering: rendering(), budget: createBudget(10) }),
+    (error) => error instanceof PipeRefusal && error.code === 'worker_mismatch' && /numeric id|entry id is 7/.test(error.detail),
+  );
+});
+
 test('a non-string sandbox id is worker_mismatch, not a TypeError', () => {
   const packDir = makePack('pipe-symbol-id', `
 export default {
