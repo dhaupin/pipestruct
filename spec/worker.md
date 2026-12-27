@@ -14,6 +14,8 @@ parent -> child    {"kind":"event", "event":{...}}
 parent -> child    {"kind":"event", "event":{...}}
                    ... one per event, then EOF
 
+The wire is JSON, not JavaScript or Python notation: `NaN` and `Infinity` are not values a line may carry, and the Python child rejects them at parse time rather than emitting a line the JavaScript parent cannot parse. A decision the child cannot serialize is `worker_protocol`.
+
 The frame is newline-delimited JSON in both directions, so an event the parent cannot serialize - a cycle, a `BigInt` - is refused as `bad_event` naming the event **before the child is spawned**, rather than thrown out of `JSON.stringify` with no operation attached to it. A payload a wire cannot carry is not a payload a child can be asked about.
 child  -> parent   {"kind":"ready", "worker":1, "id":"pipe-write-coalesce"}
 child  -> parent   {"kind":"decided", "decision":{"verdict":"HELD","action":"merge","reason":"..."}}
