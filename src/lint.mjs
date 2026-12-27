@@ -158,7 +158,11 @@ function findPackDirs(root, found = [], depth = 0, broken = []) {
   } catch {
     return found;
   }
-  if (entries.some((entry) => entry.isFile() && entry.name === 'pack.json')) {
+  // Any entry named pack.json makes this directory a pack, whatever the entry
+  // is. The manifest read refuses a link, a directory, a device and a FIFO, and
+  // testing only `isFile()` let the walk pass over each of them while the
+  // loader refused the same directory by name.
+  if (entries.some((entry) => entry.name === 'pack.json')) {
     found.push(root);
     return found;
   }

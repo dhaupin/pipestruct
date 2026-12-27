@@ -166,6 +166,26 @@ test('a foreign entry without a worker declaration is still not a module', (t) =
   assert.match(result.refusals[0].detail, /not an ES module file/);
 });
 
+test('a pack.json that is a directory is a refusal, not an invisible pack', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-lint-manifest-dir-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const good = join(dir, 'packs', 'public', 'good-pack');
+  mkdirSync(good, { recursive: true });
+  writeFileSync(join(good, 'pack.json'), JSON.stringify({
+    schemaVersion: 1,
+    name: 'good-pack',
+    description: 'A normal pack beside the malformed directory.',
+    version: '1.0.0',
+    entry: 'index.mjs',
+  }));
+  writeFileSync(join(good, 'index.mjs'), 'export default { id: "good-pack", decide: () => ({}) };\n');
+  mkdirSync(join(dir, 'packs', 'public', 'dir-manifest', 'pack.json'), { recursive: true });
+
+  const result = lintPacks(join(dir, 'packs'));
+  assert.equal(result.ok, false);
+  assert.ok(result.refusals.some((refusal) => /dir-manifest/.test(refusal.detail)), JSON.stringify(result.refusals));
+});
+
 test('a dangling linked pack is a finding, not a clean tree', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'pipestruct-lint-link-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
