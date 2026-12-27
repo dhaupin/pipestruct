@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (two-hundred-twenty-seventh and two-hundred-twenty-eighth hardening passes staged after #294, `c2ac81c`: 953 tests, version 1.0.0, doctor PASS, hundred and twenty-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (two-hundred-twenty-seventh and two-hundred-twenty-eighth hardening passes promoted at #295, `a4c60b36`: 953 tests, version 1.0.0, doctor PASS, hundred and twenty-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1113,7 +1113,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] The cache loader's lack of a timer is recorded as a settled call: timeout belongs to the transport.
 - [x] Test and docs cover the edge; no version change and no tag.
 
-## 1.1.0 - hardening passes two-hundred-twenty-seventh and two-hundred-twenty-eighth (2026-12-21)
+## 1.1.0 - hardening passes two-hundred-twenty-seventh and two-hundred-twenty-eighth (2026-12-21, promoted at #295)
 - [x] `src/verbs.mjs` and the control-file doors: a dangling `worker.json` is `bad_manifest`, not an in-process pack, through `lstat`-based `pathExists`.
 - [x] `bin/cli.mjs`: only `--budget` is coerced to a number, so numeric filenames and action ids work.
 - [x] `src/records.mjs`: sparse trace entries and fan-out attempts lists are refused by index.
