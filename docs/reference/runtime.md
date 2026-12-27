@@ -127,7 +127,7 @@ The spec is read through the same bounded regular-file door, so a device or a FI
 
 The receipt is the proof. `test/worker-wire.test.mjs` runs a Python decider through this engine and compares the receipts with an in-process run, field for field, which is what makes "the pack may live elsewhere" a claim instead of a hope.
 
-One limit worth naming: the pack gate requires `entry` to name an existing file, so a *shipped* pack still needs a JavaScript entry. The wire is for operator packs until that question is settled with packstruct.
+One limit worth naming: the pack gate requires `entry` to name an existing file, and packstruct's `pipe` profile keeps that rule, so a *shipped* pack still needs a JavaScript entry. The wire is this engine's transport for operator packs, not a way around the manifest.
 
 `replay` reads the same file, so a trace recorded from a foreign pack replays through the same child and the determinism claim covers the wire. The comparison is the whole decision, not only the action, because a changed reason or key is the disagreement a replay exists to catch.
 

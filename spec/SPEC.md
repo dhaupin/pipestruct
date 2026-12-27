@@ -10,7 +10,7 @@ One host, one profile. This document is normative for any implementation that ru
 
 This spec covers the part of a host that decides and settles: the entry module a pipe pack exports, the decision it returns, the order the frame applies it in, and the record the frame leaves.
 
-It does not cover the manifest. The manifest is [packstruct](https://github.com/dhaupin/packstruct) SPEC section 2, frozen for v1, and a conforming pipestruct host loads packs that already conform to it. This page is the authoritative module-shape contract for the `pipe` profile that packstruct SPEC section 3 declares, which is why it lives here and not there: doc drift is worse than indirection, and the contract belongs with the engine that holds it.
+It does not cover the manifest. The manifest is [packstruct](https://github.com/dhaupin/packstruct) SPEC section 2, frozen for v1, and a conforming pipestruct host loads packs that already conform to it. This page is the host-side contract for the `pipe` profile that packstruct SPEC section 3 declares. packstruct carries the one-page profile summary; this page carries what the host enforces, because doc drift between the two is worse than indirection.
 
 The packstruct rows this host relies on, without restating them:
 

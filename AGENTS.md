@@ -160,7 +160,7 @@ The next pass asked the same question of the worker wire, the trace door, the li
 - `coreforge update --check` lists `added:` lines for the files this stamp deliberately did not take - dependabot, `docs/apps.md`, `docs/packages.md`, `staging-ff-sync.yml`, `packs/`. Read them as intent, not as drift. `docs/apps.md` is skipped because the generated page names `pipestruct app`, which is not a verb this package ships; `docs/packages.md` is skipped because the site declares no `docs.packages`; `packs/` is site-owned and `packs/README.md` is this repo's extension-surface page, not the shell's preset slot.
 
 ## Sibling specs
-- packstruct declares the manifest grammar and the entry profiles. pipestruct's entry shape is the `pipe` profile (draft: dhaupin/packstruct#147, SPEC v1.4.0 row 10). A change to `src/packs.mjs` or the `decide` contract is a change to a published profile, so check the row before moving a rule.
+- packstruct declares the manifest grammar and the entry profiles. pipestruct's entry shape is the `pipe` profile (packstruct 1.3.0, SPEC v1.4.0 row 10, `profiles/pipe.md`). A change to `src/packs.mjs` or the `decide` contract is a change to a published profile, so check the row before moving a rule.
 - railyard holds the name roster (`packs/public/family/family.json`). pipestruct is reserved there; a new pack id does not need a roster row, but a new *name* does.
 
 ## The port

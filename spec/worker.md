@@ -87,7 +87,7 @@ A pack directory declares its child in `worker.json`, beside `pack.json`:
 
 `command` is argv, not a shell string: no quoting rules, no shell, nothing to escape. `label` is optional and resolved against the pack directory; without one the child receives the directory itself. A label that resolves outside the pack directory, whether by `..`, an absolute path or a symlink, is `bad_manifest`: the pack directory is the unit of trust, and a child beside the pack is not the pack. `pack.json` still names the pipe, so the registry gate, the id check and the refusal vocabulary are the same as they are for a JavaScript pack.
 
-`worker.json` is this engine's transport and not part of the pack manifest, so it is not in packstruct's schema: a port reads `pack.json` and ignores the wire. One consequence is worth naming rather than hiding. The pack gate requires `entry` to name an existing file, so a **shipped** foreign pack still needs a JavaScript entry today. The wire is for operator packs until that question is settled with packstruct.
+`worker.json` is this engine's transport and not part of the pack manifest, so it is not in packstruct's schema: a port reads `pack.json` and ignores the wire. One consequence is worth naming rather than hiding. The pack gate requires `entry` to name an existing file, and packstruct's `pipe` profile keeps that rule, so a **shipped** foreign pack still needs a JavaScript entry. The wire is for operator packs, not a way around the manifest.
 
 ## Replay
 
