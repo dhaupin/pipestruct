@@ -26,6 +26,8 @@ A traveler handle that carries `permissions` in any shape but a list of non-empt
 
 `ready` carries the pipe id the child believes it is serving. The parent compares it with the manifest name and refuses `worker_mismatch` on disagreement, because the registry granted a name and a worker that answers to another name is not the pack that was allowed. An id or a worker version that cannot be printed is named through `show`, so a hostile value is `worker_mismatch` or `worker_protocol` rather than a `TypeError` in the parent, and a child's own fault detail names its id the same way.
 
+A child writes its lines synchronously before it exits. A decision queued on a pipe and a later `process.exit` can leave the refusal that caused the exit off the wire, so the child does not rely on the runtime to flush.
+
 `worker: 1` is the contract marker, in both directions: the parent sends it in `init`, the child echoes it in `ready`. A child that speaks a different version is refused as `worker_protocol` rather than being guessed at. Additive fields inside a version are fine; a changed shape is a bump.
 
 ## What the child never sees

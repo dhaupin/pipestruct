@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { planWrites, sendReads } from '../connectors/github-rest/gate.js';
+import { planWrites, sendPlan, sendReads } from '../connectors/github-rest/gate.js';
 import { SUBJECT, createSubjectBudgets } from '../src/budget.mjs';
 import { createResponseCache } from '../src/cache.mjs';
 import { createInFlight } from '../src/levers.mjs';
@@ -647,6 +647,41 @@ test('a cache whose set is async is bad_event, and its rejection is disowned', a
   };
   await assert.rejects(
     sendReads(readPlan('/repos/o/r/issues/7'), () => ({ status: 200, headers: { etag: 'W/"v1"' } }), { cache, subject: token('ghp_1') }),
+    code('bad_event'),
+  );
+});
+
+test('a transport that returns no response is bad_event, not a sent call with no reply', async () => {
+  await assert.rejects(
+    sendReads(readPlan('/repos/o/r/issues/7'), () => null, { subject: token('ghp_1') }),
+    code('bad_event'),
+  );
+});
+
+test('a transport response without a whole-number status is bad_event', async () => {
+  await assert.rejects(
+    sendReads(readPlan('/repos/o/r/issues/7'), () => ({ status: '200' }), { subject: token('ghp_1') }),
+    code('bad_event'),
+  );
+});
+
+test('a transport response with array headers is bad_event', async () => {
+  await assert.rejects(
+    sendReads(readPlan('/repos/o/r/issues/7'), () => ({ status: 200, headers: [] }), { subject: token('ghp_1') }),
+    code('bad_event'),
+  );
+});
+
+test('a write transport that returns no response is bad_event, not a spent write with no reply', async () => {
+  await assert.rejects(
+    sendPlan(planWrites([{ id: 'w1', method: 'POST', path: '/repos/o/r/issues' }]), () => null, { subject: token('ghp_1') }),
+    code('bad_event'),
+  );
+});
+
+test('a write transport response without a whole-number status is bad_event', async () => {
+  await assert.rejects(
+    sendPlan(planWrites([{ id: 'w1', method: 'POST', path: '/repos/o/r/issues' }]), () => ({ status: '201' }), { subject: token('ghp_1') }),
     code('bad_event'),
   );
 });
