@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +38,14 @@ test('the shipped packs are clean under the published packstruct, shallow and de
   const deep = packstruct(['lint', 'packs', '--deep']);
   assert.equal(deep.status, 0, deep.stderr || deep.stdout);
   assert.match(deep.stdout, /6 pack\(s\) checked .* 6 module\(s\) probed/);
+});
+
+test('the published packstruct carries the pipe profile this engine implements', { skip: !cli && 'packstruct is not installed' }, () => {
+  const dir = dirname(require.resolve('packstruct/package.json'));
+  const page = readFileSync(join(dir, 'profiles', 'pipe.md'), 'utf8');
+  assert.match(page, /^# The pipe profile/m);
+  assert.match(page, /pipestruct/);
+  assert.match(page, /MUST equal the manifest `name`/);
 });
 
 test('entry is required, and a foreign entry is the one wall the deep probe still holds', { skip: !cli && 'packstruct is not installed' }, (t) => {
