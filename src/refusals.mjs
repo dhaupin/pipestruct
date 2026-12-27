@@ -179,6 +179,17 @@ function readBoundedBytes(path, code, options, label) {
   return bytes;
 }
 
+// `existsSync` follows a link, so a dangling control-file link reads as absent.
+// A control file that is a link is a refusal, not a file the caller did not name.
+export function pathExists(path) {
+  try {
+    lstatSync(path);
+    return true;
+  } catch (error) {
+    return error?.code !== 'ENOENT';
+  }
+}
+
 export function readJsonFile(path, code, options = {}) {
   const bytes = readBoundedBytes(path, code, options, 'readJsonFile');
   try {

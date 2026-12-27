@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (two-hundred-twenty-sixth hardening pass promoted at #293, `be0c8054`: 949 tests, version 1.0.0, doctor PASS, hundred and twenty-one changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (two-hundred-twenty-seventh and two-hundred-twenty-eighth hardening passes staged after #294, `c2ac81c`: 953 tests, version 1.0.0, doctor PASS, hundred and twenty-two changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1112,6 +1112,12 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `src/refusals.mjs`: `noFollow` uses an `lstat` precheck where `O_NOFOLLOW` is unavailable, so a control-file link is refused on every platform.
 - [x] The cache loader's lack of a timer is recorded as a settled call: timeout belongs to the transport.
 - [x] Test and docs cover the edge; no version change and no tag.
+
+## 1.1.0 - hardening passes two-hundred-twenty-seventh and two-hundred-twenty-eighth (2026-12-21)
+- [x] `src/verbs.mjs` and the control-file doors: a dangling `worker.json` is `bad_manifest`, not an in-process pack, through `lstat`-based `pathExists`.
+- [x] `bin/cli.mjs`: only `--budget` is coerced to a number, so numeric filenames and action ids work.
+- [x] `src/records.mjs`: sparse trace entries and fan-out attempts lists are refused by index.
+- [x] Tests and docs cover each edge; no version change and no tag.
 
 ## Queue watch (autopilot)
 - **1.0.0 is published and released**: `v1.0.0` tagged at `63fc95d` from `main`; the tag run published over OIDC with provenance, the GitHub release carries the same tarball, and npm `latest` is 1.0.0. The shell is coreforge 1.10.3 and the lane is the 1.10.3 render.

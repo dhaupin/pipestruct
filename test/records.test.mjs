@@ -319,3 +319,12 @@ test('a record payload whose field throws is schema_violation', () => {
     at: new Date().toISOString(), payload, meta: { action: 'forward', moved: 'm', by: 'b' },
   }), code('schema_violation'));
 });
+
+test('a sparse entries list is trace_missing, not an undefined phase', () => {
+  assert.throws(() => actionOf({ entries: new Array(1) }), code('trace_missing'));
+});
+
+test('a sparse fan-out trace list is bad_usage, not a body with a hole', () => {
+  const traces = new Array(1);
+  assert.throws(() => fanoutFor({ action: 'one-action', traces, location: 'private/fanout.json' }), code('bad_usage'));
+});

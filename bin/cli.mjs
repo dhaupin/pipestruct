@@ -74,7 +74,7 @@ function parse(argv) {
       if (next === undefined || next.startsWith('--')) {
         args[key] = true;
       } else {
-        args[key] = coerce(next);
+        args[key] = coerce(next, key);
         index += 1;
       }
     } else {
@@ -89,7 +89,10 @@ function parse(argv) {
   return args;
 }
 
-function coerce(value) {
-  if (/^\d+$/.test(value)) return Number(value);
+function coerce(value, key) {
+  // Only a count is a number. A file named `123`, a pack directory named
+  // `123`, or an action id `123` is a string the caller typed, and turning it
+  // into a number made a valid path or id impossible to pass.
+  if (key === 'budget' && /^\d+$/.test(value)) return Number(value);
   return value;
 }

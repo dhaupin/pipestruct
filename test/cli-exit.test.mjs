@@ -371,3 +371,10 @@ test('a trace path that is a dangling symlink is refused before the run', (t) =>
   assert.match(result.stderr, /pipestruct_bad_usage/);
   assert.match(result.stderr, /not a regular file/);
 });
+
+test('a numeric filename is a path, not a budget', () => {
+  const trace = file('12345', JSON.stringify({ schema: 'trace: 1', pipe: 'p', tier: 'private', entries: [] }));
+  const result = spawnSync(process.execPath, [cli, 'receipt', '12345'], { cwd: scratch, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /"verb": "receipt"/);
+});
