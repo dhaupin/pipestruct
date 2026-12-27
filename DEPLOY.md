@@ -65,6 +65,6 @@ The lane runs the repo's own `prepublishOnly`, which runs the full battery, so T
 
 ## Docs site (GitHub Pages via Actions, docs.creadev.org/pipestruct)
 
-- `.github/workflows/docs.yml`: docs-truth gates first (the six ported checkers), Jekyll, `freestruct --strict` (basePath-aware), `pagefind` from the proven musl tarball, official artifact deploy. First run needs the Pages source set to "GitHub Actions" in repo settings.
+- `.github/workflows/docs-deploy.yml`: the thin caller of freestruct's docs lane. It runs `coreforge sync --check` first, then Jekyll, `freestruct --strict` (basePath-aware), `pagefind` from the proven musl tarball, and the official artifact deploy. It builds on pull requests and deploys only from `main`. First run needs the Pages source set to "GitHub Actions" in repo settings.
 - The rig is the shell's: `docs/_layouts/default.html` and `docs/_includes/apps-menu.html` come from coreforge, the theme CSS is projected from the theme pack by `npm run sync`, and the sidebar is `docs/_data/nav.yml`. Do not hand-edit a synced file: `npm run sync:check` refuses the drift. The pages this repo owns are `docs/index.md`, `docs/guides/`, `docs/reference/`, `docs/discussions/` and `docs/search.md`.
 - Release posts: one `docs/discussions/announcing-vX.Y.Z.md` per released version, listed in `docs/discussions/index.md`. The post is drafted against the published version, so a version that is not on npm yet is marked as a draft in that index.
