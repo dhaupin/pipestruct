@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (two-hundred-twenty-fourth and two-hundred-twenty-fifth hardening passes staged after #290, `732889d`: 948 tests, version 1.0.0, doctor PASS, hundred and twenty changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (two-hundred-twenty-fourth and two-hundred-twenty-fifth hardening passes promoted at #291, `e707dbb2`: 948 tests, version 1.0.0, doctor PASS, hundred and twenty changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1103,7 +1103,7 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `src/worker.mjs`: a throwing traveler id or assert getter is `unknown_traveler`, and assert is read once.
 - [x] Tests and docs cover each edge; no version change and no tag.
 
-## 1.1.0 - hardening passes two-hundred-twenty-fourth and two-hundred-twenty-fifth (2026-12-21)
+## 1.1.0 - hardening passes two-hundred-twenty-fourth and two-hundred-twenty-fifth (2026-12-21, promoted at #291)
 - [x] `ports/python/pipestruct/worker.py`: a JSON constant is refused at parse time, and an unserializable decision is `worker_protocol`.
 - [x] `src/worker.mjs`: a hostile event list is copied behind a guard, so a throwing length or index trap is `bad_event`.
 - [x] Tests and docs cover each edge; no version change and no tag.
