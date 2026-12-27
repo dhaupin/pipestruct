@@ -7,7 +7,7 @@ date: 2026-12-17
 last_modified_at: 2026-12-21
 permalink: reference/writing-a-pack
 layout: default
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Writing a pack
@@ -42,7 +42,7 @@ The module's `id` must equal the manifest `name`, because the registry grants th
 
 A hook table is read once too: the validated copy is the table that returns, so a stateful getter cannot pass the gate and then throw or change when the loader builds its result.
 
-The entry is an ES module. Name it `.mjs` unless the nearest `package.json` sets `"type": "module"`; Node reads a `.js` file as CommonJS otherwise, and the import fails before the pack can decide. The loader refuses that case with `bad_manifest` and names the fix.
+The entry is an ES module. Name it `.mjs` unless the nearest `package.json` sets `"type": "module"`; Node reads a `.js` file as CommonJS otherwise, and the import fails before the pack can decide. The loader refuses that case with `bad_manifest` and names the fix. A worker pack is the exception: its entry is the host-native program the child runs, declared beside the manifest in `worker.json`, and `packstruct lint` reports it as `entry-foreign` rather than importing it.
 
 ## The pipe
 

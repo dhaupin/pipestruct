@@ -207,7 +207,7 @@ export function runWorker(options = {}) {
 // speaks it (`spec/worker.md`). Everything that makes a decision consequential
 // stays here: the child is asked one question per event and its answers are
 // checked before they are allowed to mean anything.
-function exchange({ command, init, events, name, timeoutMs, maxBuffer }) {
+function exchange({ command, init, events, name, timeoutMs, maxBuffer, cwd = null }) {
   const input = [
     JSON.stringify(init),
     ...events.map((event) => payloadJson({ kind: 'event', event }, { id: event?.id ?? 'an event', where: 'the worker wire' })),
@@ -220,6 +220,10 @@ function exchange({ command, init, events, name, timeoutMs, maxBuffer }) {
     maxBuffer,
     encoding: 'utf8',
     env: childEnv(),
+    // A command like ["python3", "worker.py"] names a file beside the manifest.
+    // Without this the child looked for it in whatever directory the caller
+    // happened to be in, which is not a property of the pack.
+    cwd: cwd ?? undefined,
   });
 
   if (result.error?.code === 'ETIMEDOUT') refuse('worker_timeout', `${name} exceeded ${timeoutMs}ms`);
@@ -371,6 +375,7 @@ export function runForeignWorker(options = {}) {
     maxBuffer = 8 * 1024 * 1024,
     guard = null,
     mode = 'live',
+    cwd = null,
   } = assertOptions(options, 'runForeignWorker');
   if (typeof id !== 'string' || id.length === 0) refuse('bad_usage', 'a foreign worker needs an id');
   if (!Array.isArray(command)) {
@@ -390,6 +395,9 @@ export function runForeignWorker(options = {}) {
   }
   if (label !== null && (typeof label !== 'string' || !label || label.includes('\0'))) {
     refuse('bad_usage', 'a foreign worker label is a non-empty string without a NUL');
+  }
+  if (cwd !== null && (typeof cwd !== 'string' || !cwd || cwd.includes('\0'))) {
+    refuse('bad_usage', 'a foreign worker cwd is a non-empty path without a NUL');
   }
   const list = copyEventList(events, 'a foreign worker');
   assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler });
@@ -412,6 +420,7 @@ export function runForeignWorker(options = {}) {
     name: id,
     timeoutMs,
     maxBuffer,
+    cwd,
   });
 
   return settle({ name: id, decisions, events: normalized, rendering, budget, tier, at, fabric, traveler, guard, mode });

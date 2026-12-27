@@ -7,7 +7,7 @@ date: 2026-12-17
 last_modified_at: 2026-12-17
 permalink: guides/run-python
 layout: default
-version: 1.0.0
+version: 1.1.0
 ---
 # Run it in Python
 
@@ -51,7 +51,9 @@ A pack can also be decided by real Python code. Put `worker.json` beside `pack.j
 { "command": ["python3", "worker.py"], "label": "rules.json" }
 ```
 
-`spec/worker.md` is the wire: one JSON object per line, an init gate, then one event at a time. The child answers with a decision and never sees the frame's state, budget, trace or rendering, because none of those are in its process or in the protocol. `test/worker-wire.test.mjs` runs the Python child and compares its receipts with an in-process run, field for field.
+The command runs with the pack directory as its working directory, so `worker.py` is the file beside the manifest. The manifest still declares `entry`, and for a worker pack that entry is the Python program, not an ES module. `packstruct lint` reports it as the advisory warning `entry-foreign`, and `--deep` leaves execution to pipestruct.
+
+`spec/worker.md` is the wire: one JSON object per line, an init gate, then one event at a time. The child answers with a decision and never sees the frame's state, budget, trace or rendering, because none of those are in its process or in the protocol. `packs/public/pipe-python-rules` is a shipped worker pack, and `test/worker-wire.test.mjs` runs it and compares its receipts with the same table in process, field for field.
 
 ## What this port claims
 

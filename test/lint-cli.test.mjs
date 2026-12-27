@@ -102,6 +102,51 @@ test('a symlinked entry that leaves the pack is refused by lint too', () => {
   }
 });
 
+test('a worker pack is checked by the declaration beside its manifest', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-lint-worker-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const packDir = join(dir, 'packs', 'public', 'worker-pipe');
+  mkdirSync(packDir, { recursive: true });
+  writeFileSync(join(packDir, 'pack.json'), JSON.stringify({
+    schemaVersion: 1,
+    name: 'worker-pipe',
+    description: 'A pack whose decision is made by a child process.',
+    version: '0.1.0',
+    entry: 'worker.py',
+  }));
+  writeFileSync(join(packDir, 'worker.py'), 'print("decided elsewhere")\n');
+  writeFileSync(join(packDir, 'worker.json'), JSON.stringify({ command: ['python3', 'worker.py'] }));
+
+  const clean = lintPacks(join(dir, 'packs'));
+  assert.equal(clean.ok, true, JSON.stringify(clean.refusals));
+  assert.deepEqual(clean.verdicts, [{ pack: 'worker-pipe', verdict: 'HELD' }]);
+
+  // A worker declaration the runner would refuse is a refusal here too. One
+  // reader for the gate and the runner is the only way the report stays true.
+  writeFileSync(join(packDir, 'worker.json'), JSON.stringify({ command: [] }));
+  const broken = lintPacks(join(dir, 'packs'));
+  assert.equal(broken.ok, false);
+  assert.match(broken.refusals[0].detail, /worker.json is not usable/);
+});
+
+test('a foreign entry without a worker declaration is still not a module', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-lint-foreign-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const packDir = join(dir, 'packs', 'public', 'foreign-pipe');
+  mkdirSync(packDir, { recursive: true });
+  writeFileSync(join(packDir, 'pack.json'), JSON.stringify({
+    schemaVersion: 1,
+    name: 'foreign-pipe',
+    description: 'A pack with a foreign entry and no declared child.',
+    version: '0.1.0',
+    entry: 'worker.py',
+  }));
+  writeFileSync(join(packDir, 'worker.py'), 'print("nobody declared who runs this")\n');
+  const result = lintPacks(join(dir, 'packs'));
+  assert.equal(result.ok, false);
+  assert.match(result.refusals[0].detail, /not an ES module file/);
+});
+
 test('a dangling linked pack is a finding, not a clean tree', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'pipestruct-lint-link-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

@@ -5,7 +5,7 @@
 // is still text, before the import that would run it.
 
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import test from 'node:test';
@@ -44,7 +44,12 @@ test('every shipped pack keeps to the decision vocabulary', () => {
   const dirs = readdirSync(join(root, 'packs', 'public'));
   assert.ok(dirs.length > 0, 'expected shipped packs to check');
   for (const name of dirs) {
-    const report = scanSurface(join(root, 'packs', 'public', name, 'index.js'));
+    const packDir = join(root, 'packs', 'public', name);
+    const manifest = JSON.parse(readFileSync(join(packDir, 'pack.json'), 'utf8'));
+    // A worker pack's entry is a host-native program, not JavaScript. Its
+    // boundary is the child process, and the pack gate checks the declaration.
+    if (!/\.(?:mjs|js|cjs)$/i.test(manifest.entry)) continue;
+    const report = scanSurface(join(packDir, manifest.entry));
     assert.deepEqual(report.findings, [], `${name} reaches outside the vocabulary`);
     assert.ok(report.files.length >= 1, `${name} was not read`);
   }

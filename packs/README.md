@@ -1,6 +1,6 @@
 # packs/ - the extension-surface directory
 
-This directory holds packs: self-contained policy bundles that teach the frame what to do with an event. It is not empty. Six packs ship in `packs/public`, and they are the examples the docs run.
+This directory holds packs: self-contained policy bundles that teach the frame what to do with an event. It is not empty. Seven packs ship in `packs/public`, and they are the examples the docs run.
 
 ## The shape
 
@@ -8,15 +8,15 @@ This directory holds packs: self-contained policy bundles that teach the frame w
 packs/public/<pack-name>/     tracked, shipped packs
 packs/local/<pack-name>/      gitignored, private packs (same semantics, different visibility)
   pack.json                   required manifest (schemaVersion 1)
-  <entry>                     required - the module pack.json's "entry" names
+  <entry>                     required - the file pack.json's "entry" names
   README.md                   the rule, stated before the module is described
 ```
 
 `pack.json` at SPEC v1: `schemaVersion` (must be 1), `name` (kebab case, must match its directory), `description`, `version` (the pack's own semver, never bumped for an engine release), `entry` (a relative path that must exist), optional `armedByKey`, plus the host-owned keys the spec acknowledges. Extra files are allowed.
 
-The entry is an ES module. Name it `index.mjs` unless the nearest `package.json` sets `"type": "module"`; Node reads a `.js` file as CommonJS otherwise, and the loader refuses that case with `bad_manifest` and names the fix.
+The entry is an ES module, except in a worker pack, where it is the host-native program the child runs. Name a module `index.mjs` unless the nearest `package.json` sets `"type": "module"`; Node reads a `.js` file as CommonJS otherwise, and the loader refuses that case with `bad_manifest` and names the fix.
 
-## The six that ship
+## The seven that ship
 
 | pack | class it handles | what it decides |
 | --- | --- | --- |
@@ -26,6 +26,7 @@ The entry is an ES module. Name it `index.mjs` unless the nearest `package.json`
 | `pipe-conditional-cache` | read | remembers an etag per key and sends `If-None-Match`; a `304` reuses the body and does not spend |
 | `pipe-header-policy` | read with headers | baseline security headers, a CSP for HTML, a refusal for a CORS pair that cannot hold |
 | `pipe-secret-scan` | any | refuses a payload carrying a credential shape, naming the pattern and the path and never the value |
+| `pipe-python-rules` | coalescible and serial | a Python child applies a table: coalescible work merges on its key, serial work is paced, and an unmatched event takes the declared fallback |
 
 Every pack has a `README.md` beside its manifest with its full rule.
 

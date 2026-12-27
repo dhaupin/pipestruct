@@ -7,7 +7,7 @@ date: 2026-12-17
 last_modified_at: 2026-12-17
 permalink: reference/extension-layers
 layout: default
-version: 1.0.0
+version: 1.1.0
 ---
 
 # The extension layers
@@ -87,7 +87,7 @@ The clock is injected so a test can move time without sleeping. That is the same
 
 ## The default is not a limit
 
-`packs/public/` ships four packs and now a fifth, the header policy. It is a starting set, not a boundary. Nothing in the frame restricts which packs may be added, and that is deliberate: a limit would have to be a list, and a list of what is allowed is a list someone has to maintain against a community that will not wait for it.
+`packs/public/` ships seven packs. It is a starting set, not a boundary. Nothing in the frame restricts which packs may be added, and that is deliberate: a limit would have to be a list, and a list of what is allowed is a list someone has to maintain against a community that will not wait for it.
 
 What the frame does instead is make each contribution's authority visible and cheap to check. A new pack is three files, a manifest, an entry and a README, and the gate says whether it stayed inside its layer. The tier in the manifest is the disclosure claim, and widening a tier needs a grant, so a public pack cannot quietly become a private one.
 

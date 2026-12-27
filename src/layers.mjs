@@ -115,8 +115,10 @@ export function assertService(options = {}) {
 }
 
 // Entries are directories with an entry point, but a layer may tier them
-// (`packs/public/<id>`), so the walk descends until it finds an index.js.
-// A directory with neither an entry nor children is a named finding.
+// (`packs/public/<id>`), so the walk descends until it finds an index.js or a
+// pack manifest. A worker pack has no index.js, and descending past it left the
+// pack out of the layer tree entirely. A directory with neither an entry nor
+// children is a named finding.
 function collect(dir, prefix = '', root = dir, escaped = []) {
   const found = [];
   const stray = [];
@@ -150,7 +152,7 @@ function collect(dir, prefix = '', root = dir, escaped = []) {
       isDirectory = true;
     }
     if (!isDirectory) continue;
-    if (existsSync(join(sub, 'index.js'))) {
+    if (existsSync(join(sub, 'index.js')) || existsSync(join(sub, 'pack.json'))) {
       found.push({ id, dir: sub });
       continue;
     }
@@ -192,9 +194,25 @@ export function lintLayers(root) {
     }
 
     for (const entry of entries) {
+      // A pack names its entry in the manifest. A worker pack's entry is a
+      // host-native program, so there is no JavaScript surface to scan; the
+      // process boundary is what constrains it. The pack still belongs in the
+      // layer tree, and `lintPacks` checks the declaration that runs it.
+      let sourcePath = join(entry.dir, 'index.js');
+      if (layer === LAYER.PACKS && existsSync(join(entry.dir, 'pack.json'))) {
+        let manifest;
+        try {
+          manifest = JSON.parse(readFileSync(join(entry.dir, 'pack.json'), 'utf8'));
+        } catch {
+          manifest = null;
+        }
+        if (!manifest || typeof manifest.entry !== 'string') continue;
+        sourcePath = join(entry.dir, manifest.entry);
+        if (!/\.(?:mjs|js|cjs)$/i.test(manifest.entry)) continue;
+      }
       let source;
       try {
-        source = readFileSync(join(entry.dir, 'index.js'), 'utf8');
+        source = readFileSync(sourcePath, 'utf8');
       } catch (error) {
         findings.push({
           code: 'layer_capability',

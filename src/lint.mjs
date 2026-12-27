@@ -2,6 +2,7 @@ import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { basename, join, resolve, sep } from 'node:path';
 import { errorText, readJsonFile } from './refusals.mjs';
 import { scanSurface, moduleEntryProblem } from './surface.mjs';
+import { readWorkerSpec } from './worker.mjs';
 
 const SEMVER = /^\d+\.\d+\.\d+/;
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -101,8 +102,24 @@ export function lintPacks(root) {
       }
     }
 
+    // A worker pack decides elsewhere (`spec/worker.md`). Its entry is the
+    // program the host runs, not an ES module, so the module gate and the
+    // surface scan do not apply. The declaration beside the manifest is the
+    // part this engine can check, and it is checked by the same reader the
+    // runner uses, so a clean report names a pack the runner would accept.
+    const foreign = existsSync(join(dir, 'worker.json'));
+    if (foreign) {
+      try {
+        readWorkerSpec(dir);
+      } catch (error) {
+        problems.push(`worker.json is not usable: ${errorText(error)}`);
+      }
+    }
+
     if (problems.length) {
       refusals.push({ code: 'pipestruct_bad_manifest', detail: `${name}: ${problems.join('; ')}` });
+    } else if (foreign) {
+      verdicts.push({ pack: manifest.name, verdict: 'HELD' });
     } else {
       // A manifest can be perfect and the module can still reach for the host,
       // or fail to load as a module at all. The lint reads the same entry rule

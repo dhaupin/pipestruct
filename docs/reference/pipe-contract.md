@@ -7,7 +7,7 @@ date: 2026-12-17
 last_modified_at: 2026-12-21
 permalink: reference/pipe-contract
 layout: default
-version: 1.0.0
+version: 1.1.0
 ---
 
 # The pipe contract
@@ -43,7 +43,7 @@ Every pack directory holds a `pack.json` that satisfies SPEC v1.
 
 The name must be kebab case and must match the directory. The entry must exist and must be a string: there is no `index.js` default, because a default is a second opinion about a manifest the lint already refuses. Two packs may not claim one id. `pipestruct lint <tree>` enforces all four rules, walks a tiered tree, and exits non-zero on any refusal, and the loader and the sandboxed runner refuse the same manifest rather than reading it more generously. A pack that decides through `worker.json` is held to that manifest door too: a `pack.json` that is `null` or carries no name is `pipestruct_bad_manifest`, not a `TypeError` out of the run. `run` and `replay` read that name through one helper, so a `null` manifest is refused on the replay path as well.
 
-The entry is an ES module. Inside a package whose `package.json` does not set `"type": "module"`, name it `.mjs` so Node loads it as one; the loader refuses the CommonJS case with `bad_manifest` and names the fix.
+The entry is an ES module in the default pack. Inside a package whose `package.json` does not set `"type": "module"`, name it `.mjs` so Node loads it as one; the loader refuses the CommonJS case with `bad_manifest` and names the fix. A worker pack names a host-native program instead: the entry is still required, relative, contained and a regular file, `packstruct lint` reports `entry-foreign`, and the runner executes it from the pack directory.
 
 ## The pack module
 
