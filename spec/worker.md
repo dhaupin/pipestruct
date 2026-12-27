@@ -36,6 +36,7 @@ The child receives one event and the permissions it was granted. It never receiv
 - the trace, the receipts, or the clock;
 - the rendering, the transport, or a credential;
 - the fabric, the traveler, or the registry document;
+- the parent's environment. The child gets `PATH`, `HOME`, `LANG`, `LC_ALL`, `TMPDIR`, `TEMP`, `TMP` and the Windows system names, and nothing else, so `process.env` is not a second copy of every credential the parent holds;
 - the other events.
 
 That list is the boundary. A decision that needs the budget is a decision the child cannot make, by construction, which is why the frame settles budget, coalescing, deferral and pacing itself. The child cannot spend, cannot dial, and cannot record. `docs/reference/runtime.md` has the same table from the parent's side.
@@ -59,6 +60,7 @@ This is a capability boundary, not a memory sandbox: the child runs as the same 
 | a non-zero exit with no output | `worker_failed` |
 | a non-zero exit after output | `worker_failed`, because the run did not finish |
 | a fault in `appliesTo`, not a refusal | `worker_failed`, naming the pack and the predicate |
+| a thrown value whose `code` or `detail` getter throws | `worker_failed`, because the fields are read behind a guard |
 | `refused` | re-raises that code, if the file carries it |
 
 An unregistered code from a child becomes `unregistered_code` like any other invention, so a child cannot mint vocabulary.

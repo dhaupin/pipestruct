@@ -403,7 +403,10 @@ export function moduleEntryProblem(entryPath) {
     if (existsSync(manifest)) {
       let type;
       try {
-        type = readJsonFile(manifest, 'bad_manifest').value?.type;
+        // package.json decides how Node reads the entry, so it is a control
+        // file: a link to another package's manifest is not this pack's
+        // answer about its own module type.
+        type = readJsonFile(manifest, 'bad_manifest', { noFollow: true }).value?.type;
       } catch {
         return `${manifest} is not a readable JSON file, so ${file} cannot be read as a module`;
       }

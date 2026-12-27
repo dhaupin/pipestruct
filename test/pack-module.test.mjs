@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { loadPack } from '../src/packs.mjs';
 import { runWorker } from '../src/worker.mjs';
 import { lintPacks } from '../src/lint.mjs';
+import { moduleEntryProblem } from '../src/surface.mjs';
 import { PipeRefusal } from '../src/refusals.mjs';
 
 // A pack entry is an ES module, and Node decides what a .js file is by the
@@ -196,4 +197,20 @@ test('a manifest that is a symlink is refused, because the manifest is authority
     return;
   }
   await refusesAsync(loadPack(dir), 'bad_manifest');
+});
+
+test('a package.json that is a link does not decide the entry module type', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'pipestruct-package-link-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const entry = join(root, 'index.js');
+  writeFileSync(entry, 'export default {};\n');
+  const outside = join(root, 'outside-package.json');
+  writeFileSync(outside, JSON.stringify({ type: 'module' }));
+  try {
+    symlinkSync(outside, join(root, 'package.json'));
+  } catch {
+    t.skip('symlinks are not available');
+    return;
+  }
+  assert.ok(moduleEntryProblem(entry), 'the linked manifest is not a readable package.json for this pack');
 });
