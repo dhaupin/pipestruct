@@ -10,7 +10,7 @@ version: 1.1.0
 
 pipestruct is the engine an extension calls when it needs something dangerous done: the frame holds the credential and the socket, the extension holds an intent. v1.1.0 makes the worker wire a shipped surface rather than an operator technique.
 
-This post describes 1.1.0, which is staged for the registry. The `v1.1.0` tag publishes it through the OIDC trusted publisher and cuts the GitHub release.
+This post describes 1.1.0, which is on the registry as `latest`. The `v1.1.0` tag published it through the OIDC trusted publisher and cut the GitHub release with the same tarball attached.
 
 ## A pack decided in Python
 
