@@ -1,4 +1,4 @@
-import { closeSync, constants, fstatSync, ftruncateSync, openSync, readFileSync, readSync, writeSync } from 'node:fs';
+import { closeSync, constants, fstatSync, ftruncateSync, lstatSync, openSync, readFileSync, readSync, writeSync } from 'node:fs';
 
 const spec = JSON.parse(
   readFileSync(new URL('../spec/refusals.json', import.meta.url), 'utf8'),
@@ -120,6 +120,20 @@ function readBoundedBytes(path, code, options, label) {
   let bytes;
   let fd;
   try {
+    // O_NOFOLLOW is the atomic door on Unix, but Node does not expose it on
+    // every platform. An lstat first makes the same refusal available where
+    // the flag is absent; O_NOFOLLOW still closes the race where it exists.
+    if (noFollow) {
+      let link;
+      try {
+        link = lstatSync(path);
+      } catch {
+        // A missing or unreadable path gets the same refusal from open below.
+      }
+      if (link?.isSymbolicLink()) {
+        refuse(code, `${path}: is a symbolic link, and this file must be a regular file`);
+      }
+    }
     // O_NONBLOCK keeps the open from parking on a FIFO that replaced a regular
     // file after the stat, and the fstat below judges the descriptor that is
     // actually read rather than the path that was named.
