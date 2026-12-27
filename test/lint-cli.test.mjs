@@ -129,6 +129,25 @@ test('a worker pack is checked by the declaration beside its manifest', (t) => {
   assert.match(broken.refusals[0].detail, /worker.json is not usable/);
 });
 
+test('a foreign entry that is not a regular file is refused by the lint', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-lint-entry-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const packDir = join(dir, 'packs', 'public', 'directory-pipe');
+  mkdirSync(join(packDir, 'worker.py'), { recursive: true });
+  writeFileSync(join(packDir, 'pack.json'), JSON.stringify({
+    schemaVersion: 1,
+    name: 'directory-pipe',
+    description: 'A pack whose entry is a directory rather than a program.',
+    version: '1.0.0',
+    entry: 'worker.py',
+  }));
+  writeFileSync(join(packDir, 'worker.json'), JSON.stringify({ command: ['python3', 'worker.py'] }));
+
+  const result = lintPacks(join(dir, 'packs'));
+  assert.equal(result.ok, false);
+  assert.match(result.refusals[0].detail, /entry must name a regular file/);
+});
+
 test('a foreign entry without a worker declaration is still not a module', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'pipestruct-lint-foreign-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

@@ -76,6 +76,11 @@ export function lintPacks(root) {
         const target = realpathSync(join(dir, manifest.entry));
         if (!target.startsWith(`${base}${sep}`)) {
           problems.push('entry must stay inside the pack directory');
+        } else if (!statSync(target).isFile()) {
+          // The runner opens the entry as a file. A directory or a FIFO that
+          // sits inside the pack passes the existence and confinement checks
+          // and then fails at the door, so the lint reads the same shape.
+          problems.push('entry must name a regular file');
         }
       } catch {
         problems.push('entry must name an existing file');
