@@ -614,3 +614,39 @@ test('a custom cache flight with a throwing response is bad_event, not a stack',
     code('bad_event'),
   );
 });
+
+test('a flight hands its loader the entry held when the flight started', async () => {
+  const cache = createResponseCache({ maxEntries: 1 });
+  cache.set('k', { etag: 'W/"A"', body: { v: 'A' }, status: 200 });
+  let seen;
+  const flight = cache.run('k', (entry) => { seen = entry; return 'done'; });
+  cache.delete('k');
+  assert.equal(await flight, 'done');
+  assert.equal(seen?.etag, 'W/"A"', 'the loader saw the entry the flight started with');
+});
+
+test('a cache whose get is async is bad_event, not an entry that answers nothing', async () => {
+  const cache = {
+    key: () => 'k',
+    get: async () => ({ etag: 'W/"v1"' }),
+    set: () => {},
+    run: async (_key, load) => load(),
+  };
+  await assert.rejects(
+    sendReads(readPlan('/repos/o/r/issues/7'), () => ({ status: 200 }), { cache, subject: token('ghp_1') }),
+    code('bad_event'),
+  );
+});
+
+test('a cache whose set is async is bad_event, and its rejection is disowned', async () => {
+  const cache = {
+    key: () => 'k',
+    get: () => null,
+    set: async () => { throw new Error('store down'); },
+    run: async (_key, load) => load(),
+  };
+  await assert.rejects(
+    sendReads(readPlan('/repos/o/r/issues/7'), () => ({ status: 200, headers: { etag: 'W/"v1"' } }), { cache, subject: token('ghp_1') }),
+    code('bad_event'),
+  );
+});

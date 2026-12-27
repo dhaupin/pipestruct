@@ -1,6 +1,6 @@
 # labs/TASKS.md - pipestruct
 
-Last updated: 2026-12-21 (two-hundred-first through two-hundred-tenth hardening passes promoted at #285, `a07363f`: 929 tests, version 1.0.0, doctor PASS, hundred and seventeen changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
+Last updated: 2026-12-21 (two-hundred-eleventh through two-hundred-nineteenth hardening passes staged after #286, `9cc1cdd`: 938 tests, version 1.0.0, doctor PASS, hundred and eighteen changelog fragments open, v1.0.0 tagged, next cut 1.1.0)
 
 The queue is ordered so that no item needs a later item to be true. P0 needs no code. P1 needs no harness. P2 is the first thing that runs.
 
@@ -1088,6 +1088,13 @@ Roadmap: `labs/plan.md`. Marketing lanes: `labs/prd-marketing.md`.
 - [x] `src/cache.mjs` and the connector gate: a failed store is atomic and a custom flight is copied before it is read.
 - [x] `src/worker.mjs`: ready ordering, unknown message kinds, whitespace-only exits, dangling labels and sparse permissions are refusals.
 - [x] `src/lint.mjs`: dangling and file-linked packs are findings.
+- [x] Tests and docs cover each edge; no version change and no tag.
+
+## 1.1.0 - hardening passes two-hundred-eleventh through two-hundred-nineteenth (2026-12-21)
+- [x] `src/worker.mjs`: the child environment is an allowlist, sparse event and command lists are refused, and non-object wire lines are `worker_protocol`.
+- [x] `src/worker-child.mjs`: a thrown refusal whose fields throw is `worker_failed`, not a child stack.
+- [x] `src/cache.mjs` and the connector gate: a flight reads its entry at start, and only `run` may be async.
+- [x] `src/surface.mjs`: a linked `package.json` does not decide the entry module type.
 - [x] Tests and docs cover each edge; no version change and no tag.
 
 ## Queue watch (autopilot)

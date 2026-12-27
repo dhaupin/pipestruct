@@ -29,6 +29,26 @@ const die = (code, detail) => {
   process.exit(2);
 };
 
+// A pack may throw any value, including a Proxy whose `code` or `detail` getter
+// throws. Reading those fields in the catch block turned a reported child fault
+// into an unhandled child stack, so the refusal fields are read behind a guard
+// and a value that is not a string code is not a refusal the frame knows.
+const refusalOf = (error) => {
+  let code;
+  let detail;
+  try {
+    code = error?.code;
+  } catch {
+    return null;
+  }
+  try {
+    detail = error?.detail;
+  } catch {
+    detail = null;
+  }
+  return typeof code === 'string' && code.length > 0 ? { code, detail } : null;
+};
+
 const readStdin = async () => {
   const chunks = [];
   for await (const chunk of process.stdin) chunks.push(chunk);
@@ -107,8 +127,9 @@ const main = async () => {
     try {
       applicable = packApplies ? packApplies(event) : true;
     } catch (error) {
-      if (error?.code) {
-        emit({ kind: 'refused', code: error.code, detail: error.detail ?? errorText(error) });
+      const refusal = refusalOf(error);
+      if (refusal) {
+        emit({ kind: 'refused', code: refusal.code, detail: refusal.detail ?? errorText(error) });
         continue;
       }
       emit({ kind: 'refused', code: 'worker_failed', detail: `${name}.appliesTo: ${errorText(error)}` });
@@ -125,8 +146,9 @@ const main = async () => {
     } catch (error) {
       // A refusal is a decision the frame understands. Anything else is a
       // fault, and a fault is reported rather than guessed at.
-      if (error?.code) {
-        emit({ kind: 'refused', code: error.code, detail: error.detail ?? errorText(error) });
+      const refusal = refusalOf(error);
+      if (refusal) {
+        emit({ kind: 'refused', code: refusal.code, detail: refusal.detail ?? errorText(error) });
         continue;
       }
       emit({ kind: 'refused', code: 'worker_failed', detail: `${name}.decide: ${errorText(error)}` });

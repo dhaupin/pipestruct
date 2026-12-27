@@ -550,3 +550,97 @@ test('a sparse worker permission list is refused before the child is spawned', (
     (error) => error instanceof PipeRefusal && error.code === 'unknown_traveler',
   );
 });
+
+test('a worker child does not inherit the parent environment', () => {
+  const previous = process.env.PIPESTRUCT_TEST_SECRET;
+  process.env.PIPESTRUCT_TEST_SECRET = 'should-not-reach-the-child';
+  try {
+    const script = `
+const lines = require('node:fs').readFileSync(0, 'utf8').split('\\n').filter((line) => line.trim());
+process.stdout.write(JSON.stringify({ kind: 'ready', worker: 1, id: 'wire-demo' }) + '\\n');
+for (const _ of lines.slice(1)) {
+  const reason = process.env.PIPESTRUCT_TEST_SECRET ?? 'clean';
+  process.stdout.write(JSON.stringify({ kind: 'decided', decision: { verdict: 'HELD', action: 'forward', reason } }) + '\\n');
+}
+`;
+    const run = runForeignWorker({
+      id: 'wire-demo',
+      command: ['node', '-e', script],
+      events: [events[0]],
+      rendering: rendering(),
+      budget: createBudget(2),
+    });
+    assert.equal(run.receipts[0].reason, 'clean');
+  } finally {
+    if (previous === undefined) delete process.env.PIPESTRUCT_TEST_SECRET;
+    else process.env.PIPESTRUCT_TEST_SECRET = previous;
+  }
+});
+
+test('a sparse worker event list is refused before the child is spawned', () => {
+  assert.throws(
+    () => runForeignWorker({
+      id: 'wire-demo',
+      command: ['node', '-e', 'process.exit(0)'],
+      events: new Array(1),
+      rendering: rendering(),
+      budget: createBudget(2),
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_event',
+  );
+});
+
+test('a sparse foreign worker command is refused before anything is spawned', () => {
+  assert.throws(
+    () => runForeignWorker({
+      id: 'wire-demo',
+      command: new Array(2),
+      events: [events[0]],
+      rendering: rendering(),
+      budget: createBudget(2),
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'bad_usage',
+  );
+});
+
+test('a pack refusal whose code getter throws is a worker_failed refusal, not a child stack', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pipestruct-worker-refusal-getter-'));
+  const entry = join(dir, 'index.mjs');
+  writeFileSync(entry, `
+export default {
+  id: 'getter-fault',
+  decide() {
+    throw new Proxy({}, { get() { throw new Error('boom'); } });
+  },
+};
+`);
+  const init = { kind: 'init', worker: 1, role: 'packs', permissions: ['observe', 'decide'], pack: entry };
+  const event = { kind: 'event', event: { id: 'e1', class: 'serial', seq: 0, payload: {} } };
+  const run = spawnSync(process.execPath, [join(root, 'src', 'worker-child.mjs'), entry], {
+    input: `${JSON.stringify(init)}\n${JSON.stringify(event)}\n`,
+    encoding: 'utf8',
+  });
+  assert.equal(run.status, 0, run.stderr);
+  assert.doesNotMatch(run.stderr, /TypeError|Error:/, 'a child stack is not a refusal');
+  const messages = run.stdout.trim().split('\n').map((line) => JSON.parse(line));
+  assert.equal(messages[0].kind, 'ready');
+  assert.equal(messages[1].kind, 'refused');
+  assert.equal(messages[1].code, 'worker_failed');
+});
+
+test('a non-object line after ready is worker_protocol, not a parent TypeError', () => {
+  const script = `
+process.stdout.write(JSON.stringify({ kind: 'ready', worker: 1, id: 'wire-demo' }) + '\\n');
+process.stdout.write('null\\n');
+`;
+  assert.throws(
+    () => runForeignWorker({
+      id: 'wire-demo',
+      command: ['node', '-e', script],
+      events: [events[0]],
+      rendering: rendering(),
+      budget: createBudget(2),
+    }),
+    (error) => error instanceof PipeRefusal && error.code === 'worker_protocol',
+  );
+});

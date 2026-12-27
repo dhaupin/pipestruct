@@ -137,9 +137,14 @@ export function createResponseCache(options = {}) {
       // The flight is registered before the loader can run. The async body used
       // to start synchronously, so a loader that asked for the same key again
       // saw no flight and recursed.
+      // The entry is read now, not after the first await. A flight that looked
+      // the key up when the loader finally ran could hand the loader null after
+      // an eviction, while the caller had already built a conditional request
+      // from the entry the flight was supposed to carry.
+      const flightEntry = entries.get(key) ?? null;
       const flight = (async () => {
         await Promise.resolve();
-        return loader(entries.get(key) ?? null);
+        return loader(flightEntry);
       })();
       flights.set(key, flight);
       try {

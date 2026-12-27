@@ -433,6 +433,25 @@ function readCache(cache) {
   });
 }
 
+// A response cache is synchronous on get, set and key; only run returns a
+// promise. An async method would be silently treated as an entry object or as
+// a store that answered nothing, and its rejection would surface as an
+// unhandled promise. The thenable is disowned first, then refused by name.
+function assertSyncCacheValue(value, id, what) {
+  if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return value;
+  let then;
+  try {
+    then = value.then;
+  } catch (error) {
+    refuse('bad_event', `${id}: a cache ${what} could not be read: ${errorText(error)}`);
+  }
+  if (typeof then === 'function') {
+    Promise.resolve(value).catch(() => {});
+    refuse('bad_event', `${id}: a cache ${what} is synchronous, and it returned a promise`);
+  }
+  return value;
+}
+
 // One call spends from one row. A merge whose members disagree about the row is
 // a merge of two different budgets, which is not a merge at all. A member that
 // names no subject spends from the default row, so it agrees with `token`.
@@ -757,6 +776,7 @@ export async function sendReads(plan, transport, options = {}) {
       } catch (error) {
         refuse('bad_event', `${request.id}: a cache key could not be made: ${errorText(error)}`);
       }
+      cacheKey = assertSyncCacheValue(cacheKey, request.id, 'key');
       if (typeof cacheKey !== 'string' || cacheKey.length === 0) {
         refuse('bad_event', `${request.id}: a cache key is a non-empty string`);
       }
@@ -773,6 +793,7 @@ export async function sendReads(plan, transport, options = {}) {
       } catch (error) {
         refuse('bad_event', `${request.id}: the cache entry could not be read: ${errorText(error)}`);
       }
+      cachedEntry = assertSyncCacheValue(cachedEntry, request.id, 'get');
       if (cachedEntry !== null && cachedEntry !== undefined) {
         if (typeof cachedEntry !== 'object' || Array.isArray(cachedEntry)) {
           refuse('bad_event', `${request.id}: a cache entry is an object`);
@@ -882,7 +903,11 @@ export async function sendReads(plan, transport, options = {}) {
           refuse('bad_event', `${request.id}: the cached body could not be read: ${errorText(error)}`);
         }
         try {
-          store.set(cacheKey, { etag: response.headers?.etag ?? validated.etag, body, status: validated.status });
+          assertSyncCacheValue(
+            store.set(cacheKey, { etag: response.headers?.etag ?? validated.etag, body, status: validated.status }),
+            request.id,
+            'set',
+          );
         } catch (error) {
           if (isRefusal(error)) throw error;
           refuse('bad_event', `${request.id}: the cache could not be updated: ${errorText(error)}`);
@@ -901,7 +926,11 @@ export async function sendReads(plan, transport, options = {}) {
       }
       if (cacheKey && response && Number.isInteger(response.status) && response.status >= 200 && response.status < 300) {
         try {
-          store.set(cacheKey, { etag: response.headers?.etag, body: response.body ?? null, status: response.status });
+          assertSyncCacheValue(
+            store.set(cacheKey, { etag: response.headers?.etag, body: response.body ?? null, status: response.status }),
+            request.id,
+            'set',
+          );
         } catch (error) {
           if (isRefusal(error)) throw error;
           refuse('bad_event', `${request.id}: the cache could not be stored: ${errorText(error)}`);

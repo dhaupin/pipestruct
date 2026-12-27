@@ -12,6 +12,33 @@ import { assertModuleEntry, assertSurface, confineEntry } from './surface.mjs';
 
 const CHILD = join(dirname(fileURLToPath(import.meta.url)), 'worker-child.mjs');
 
+// The child is a capability boundary, and a child that inherits the parent's
+// environment inherits every credential the parent holds. The protocol says a
+// pack never receives a token; `process.env` was the door that said otherwise.
+// These names are enough for a runtime to find its interpreter, its home and
+// its temporary directory, and nothing else is forwarded.
+const CHILD_ENV = Object.freeze([
+  'PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR', 'TEMP', 'TMP',
+  'SystemRoot', 'WINDIR', 'COMSPEC',
+]);
+
+function childEnv() {
+  const env = {};
+  for (const key of CHILD_ENV) {
+    if (process.env[key] !== undefined) env[key] = process.env[key];
+  }
+  return env;
+}
+
+function assertEventList(events, where) {
+  if (!Array.isArray(events)) refuse('bad_event', `${where} needs a list of events`);
+  for (let index = 0; index < events.length; index += 1) {
+    // A sparse list has a slot that map skips, so the child would be asked
+    // fewer questions than the caller thinks it handed over.
+    if (!(index in events)) refuse('bad_event', `${where} event list has an empty slot at ${index}`);
+  }
+}
+
 function assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler }) {
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1) refuse('bad_usage', 'a worker timeout is a positive whole number of milliseconds, because zero disables the timeout');
   if (!Number.isInteger(maxBuffer) || maxBuffer < 1) refuse('bad_usage', 'a worker buffer is a positive whole number of bytes');
@@ -83,7 +110,7 @@ export function runWorker(options = {}) {
     mode = 'live',
   } = assertOptions(options, 'runWorker');
   if (typeof packDir !== 'string' || packDir.length === 0) refuse('bad_manifest', 'runWorker needs a pack directory');
-  if (!Array.isArray(events)) refuse('bad_event', 'runWorker needs a list of events');
+  assertEventList(events, 'runWorker');
   assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler });
   const permissions = workerPermissions(traveler);
   const manifestPath = join(packDir, 'pack.json');
@@ -152,6 +179,7 @@ function exchange({ command, init, events, name, timeoutMs, maxBuffer }) {
     timeout: timeoutMs,
     maxBuffer,
     encoding: 'utf8',
+    env: childEnv(),
   });
 
   if (result.error?.code === 'ETIMEDOUT') refuse('worker_timeout', `${name} exceeded ${timeoutMs}ms`);
@@ -214,6 +242,11 @@ function exchange({ command, init, events, name, timeoutMs, maxBuffer }) {
   // done either, because done is the end of the answer stream.
   let done = false;
   for (const message of messages.slice(1)) {
+    // A foreign child can write `null` or a bare value on a line. Reading
+    // `.kind` on null was the parent stack this wire exists to convert.
+    if (message === null || typeof message !== 'object' || Array.isArray(message)) {
+      refuse('worker_protocol', `${name}: a worker message is an object, got ${show(message)}`);
+    }
     if (message.kind === 'done') {
       if (done) refuse('worker_protocol', `${name}: done twice`);
       done = true;
@@ -298,13 +331,25 @@ export function runForeignWorker(options = {}) {
     mode = 'live',
   } = assertOptions(options, 'runForeignWorker');
   if (typeof id !== 'string' || id.length === 0) refuse('bad_usage', 'a foreign worker needs an id');
-  if (!Array.isArray(command) || command.length === 0 || command.some((part) => typeof part !== 'string' || !part || part.includes('\0'))) {
+  if (!Array.isArray(command)) {
+    refuse('bad_usage', 'a foreign worker needs a command as a non-empty list of strings without a NUL');
+  }
+  // `some` skips a hole in a sparse command, and destructuring the original
+  // array then hands `spawnSync` an undefined program. Copy first, then judge
+  // the copy that is actually spawned.
+  let argvCopy;
+  try {
+    argvCopy = [...command];
+  } catch (error) {
+    refuse('bad_usage', `a foreign worker command could not be read: ${errorText(error)}`);
+  }
+  if (argvCopy.length === 0 || argvCopy.some((part) => typeof part !== 'string' || !part || part.includes('\0'))) {
     refuse('bad_usage', 'a foreign worker needs a command as a non-empty list of strings without a NUL');
   }
   if (label !== null && (typeof label !== 'string' || !label || label.includes('\0'))) {
     refuse('bad_usage', 'a foreign worker label is a non-empty string without a NUL');
   }
-  if (!Array.isArray(events)) refuse('bad_event', 'a foreign worker needs a list of events');
+  assertEventList(events, 'a foreign worker');
   assertWorkerOptions({ timeoutMs, maxBuffer, guard, fabric, traveler });
   const permissions = workerPermissions(traveler);
   if (fabric) {
@@ -314,7 +359,7 @@ export function runForeignWorker(options = {}) {
 
   const normalized = events.map(normalizeEvent);
   const decisions = exchange({
-    command,
+    command: argvCopy,
     init: {
       kind: 'init',
       worker: 1,
