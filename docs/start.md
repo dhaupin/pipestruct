@@ -7,7 +7,7 @@ date: 2026-12-21
 last_modified_at: 2026-12-21
 permalink: start
 layout: default
-version: 1.1.0
+version: 1.1.1
 ---
 
 # Start here

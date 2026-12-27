@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-27
+
+### Fixed
+- **A pack entry that is not a regular file is refused by the lint, not only by the runner** (`src/lint.mjs`): the manifest check proved the entry existed and stayed inside the pack, so a directory or a FIFO named by `entry` passed the gate while the CLI refused the same pack as `bad_manifest` for not being a regular file. The lint reads the runner's shape now, and `test/lint-cli.test.mjs` and `test/worker-wire.test.mjs` pin both doors.
+- **A directory named `pack.json` is refused by the lint instead of disappearing from the tree** (`src/lint.mjs`): the walk recognized a pack only when `pack.json` was a regular file, so a manifest directory, a FIFO or a device was skipped while the loader refused the same directory. Any entry named `pack.json` now makes the directory a pack, and the manifest read refuses the shape the loader refuses. `test/lint-cli.test.mjs` pins the directory case beside a clean pack.
+
 ## [1.1.0] - 2026-12-27
 
 ### Added
@@ -671,7 +677,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - 0.9.x is the manual npm release ladder; publish.yml refuses 0.x.
 - 1.0.0 flips OIDC trusted publishing.
 
-[Unreleased]: https://github.com/dhaupin/pipestruct/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/dhaupin/pipestruct/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/dhaupin/pipestruct/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/dhaupin/pipestruct/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/dhaupin/pipestruct/compare/v0.9.0...v1.0.0
 [0.9.0]: https://github.com/dhaupin/pipestruct/compare/v0.4.0...v0.9.0
