@@ -96,6 +96,6 @@
     "coreforge": "1.11.0",
     "eyestruct": "^1.5.0",
     "packstruct": "1.4.0",
-    "poststruct": "1.6.0"
+    "poststruct": "1.7.0"
   }
 }
