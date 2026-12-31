@@ -61,3 +61,5 @@ One tenant at its limit does not stop another: exhaustion defers with the reason
 ## What it is not
 
 The table does not dial, does not read the environment, and does not know what a GitHub App is. Minting is the caller's function because minting is a network call and a private key, and neither belongs in a module that a test can drive with a fixed clock. The connector still owns the destination, and it refuses a token it cannot send as a header, so the credential is checked at both doors: where it is chosen and where it is written.
+
+[Auth refresh and the levers](/pipestruct/reference/auth-refresh) says which levers cover a refresh throttle, a Retry-After hold and one refresh at a time, and why a needs-reauth state is a refusal rather than a deferral.

@@ -55,6 +55,8 @@
     url: /reference/extension-layers
   - title: Tenants
     url: /reference/tenants
+  - title: Auth refresh and the levers
+    url: /reference/auth-refresh
   - title: The registry
     url: /reference/registry
   - title: Stages

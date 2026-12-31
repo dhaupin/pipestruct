@@ -1,0 +1,2 @@
+### Added
+- **A reference note on auth refresh and the levers** (`docs/reference/auth-refresh.md`): it maps the existing budget, in flight cap, Retry-After, tenant mint and cache single flight shapes to a refresh throttle, a service hold and one refresh at a time, names the two suspected gaps as a credential store question and a terminal state question, and records the rules a reacquisition design must refuse. Docs only, no engine change.
